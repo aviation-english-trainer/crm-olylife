@@ -1369,7 +1369,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       </div>
       <div class="ofilter-row evt-filt-row" id="ofilter-evt-row">
         <select id="ofil-evt" onchange="oFilt()"><option value="">🎪 Tous les événements</option></select>
-        <select id="ofil-evt-st" onchange="oFilt()" title="Participation"><option value="">Toute participation</option><option value="invite">✉️ Invités</option><option value="inscrit">✅ Inscrits</option><option value="present">🙋 Présents</option><option value="absent">🚫 Absents</option><option value="__sans__">Sans rattachement</option></select>
+        <select id="ofil-evt-st" onchange="oFilt()" title="Participation"><option value="">Toute participation</option><option value="invite">✉️ Invités</option><option value="inscrit">✅ Inscrits</option><option value="present">🙋 Présents</option><option value="absent">🚫 Absents</option><option value="orga">🎤 Organisateurs / équipe</option><option value="__sans__">Sans rattachement</option></select>
         <button class="ob bgh" type="button" onclick="oEvtOpen()">🎪 Événements</button>
       </div>
       <div class="ofilters" id="ofilter-chips">
@@ -2625,7 +2625,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.2 · 28/11';
+var APP_VERSION='v3.63.3 · 28/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -6647,7 +6647,7 @@ function oBulkPanel(kind){
   var modes=kind==='sui'?[['add','Ajouter'],['set','Remplacer'],['del','Retirer']]:kind==='evt'?[['add','Rattacher'],['del','Retirer']]:[['add','Ajouter'],['set','Remplacer']];
   var seg='<div class="seg" style="margin:4px 0 10px">'+modes.map(function(m,i){return'<label style="display:flex"><input type="radio" name="bk-mode" value="'+m[0]+'"'+(i===0?' checked':'')+' style="display:none" onchange="this.closest(\'.seg\').querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.nextElementSibling.classList.add(\'on\')"><button type="button" class="'+(i===0?'on':'')+'" onclick="this.previousElementSibling.click()">'+m[1]+'</button></label>';}).join('')+'</div>';
   if(kind==='evt'){
-    p.innerHTML=seg+'<select class="ofc" id="bk-evt">'+evtOptions('')+'</select><div style="margin-top:8px">'+evtStatutSeg('bk-evt-st','inscrit')+'</div>'+(can('evenementsGerer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
+    p.innerHTML=seg+'<select class="ofc" id="bk-evt">'+evtOptions('')+'</select><div style="margin-top:8px">'+evtStatutSeg('bk-evt-st',(Object.keys(SEL).length&&Object.keys(SEL).every(function(id){var c=OC.find(function(x){return x.id===id;});return c&&cStatut(c)==='reseau';}))?'orga':'inscrit')+'</div><div style="font-size:11px;color:var(--t3);margin-top:6px">🎤 Organisateur / équipe = déjà chez OlyLife, jamais relancé.</div>'+(can('evenementsGerer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
   }else if(kind==='sui'){
     p.innerHTML=seg+'<div style="display:flex;flex-wrap:wrap;gap:6px">'+gestionnaires().map(function(g){return'<label class="oprd" onclick="oTP(this)"><input type="checkbox" class="bk-sui" value="'+esc(g)+'"> '+esc(g)+'</label>';}).join('')+'</div>';
   }else{
@@ -6685,7 +6685,7 @@ function oBulkDel(){
 // ═════════════════ v3.64 — ÉVÉNEMENTS (présentations, Zoom, ateliers, salons) ═════════════════
 // Les événements vivent dans CFG.evenements (serveur : config.evenements, op saveEvenements — admin + gestionnaire).
 // Chaque fiche porte c.evenements = [{id, statut:'invite'|'inscrit'|'present'|'absent', par, le}].
-var EVT_ST={invite:{l:'Invité',ic:'✉️'},inscrit:{l:'Inscrit',ic:'✅'},present:{l:'Présent',ic:'🙋'},absent:{l:'Absent',ic:'🚫'}};
+var EVT_ST={invite:{l:'Invité',ic:'✉️'},inscrit:{l:'Inscrit',ic:'✅'},present:{l:'Présent',ic:'🙋'},absent:{l:'Absent',ic:'🚫'},orga:{l:'Organisateur / équipe',ic:'🎤',equipe:true}};   // v3.63.3 — orga : déjà chez OlyLife (référent, gestionnaire, client) → jamais relancé, hors statistiques de conversion
 var EVT_TYPES=['Présentation','Réunion Zoom','Atelier / démonstration','Salon / stand','Formation équipe','Autre'];
 var EVT_PICK_CID='',EVT_SHOW_PAST=false,EVT_EDIT_ID=null;
 function EVTS(){return(CFG&&Array.isArray(CFG.evenements))?CFG.evenements:[];}
@@ -6748,8 +6748,8 @@ function evtDetach(c,id,silent){
 function evtSetSt(cid,eid,v){var c=OC.find(function(x){return x.id===cid;});if(!c)return;if(evtAttach(c,eid,v,true)){oPush([c]);oT('🎪 Participation : '+EVT_ST[v].l,'s');}oOpenF(cid);}
 function evtRm(cid,eid){var c=OC.find(function(x){return x.id===cid;});if(!c)return;var ev=evtById(eid);if(!confirm('Retirer '+(c.prenom||c.nom)+' de « '+(ev?ev.nom:'cet événement')+' » ?'))return;if(evtDetach(c,eid,true))oPush([c]);oOpenF(cid);}
 function evtCounts(id){
-  var n={total:0,invite:0,inscrit:0,present:0,absent:0,conv:0,ids:[]};
-  OC.forEach(function(c){var e=evtOf(c).find(function(x){return x.id===id;});if(!e)return;n.total++;n[e.statut]=(n[e.statut]||0)+1;n.ids.push(c.id);if(cStatut(c)==='reseau')n.conv++;});
+  var n={total:0,invite:0,inscrit:0,present:0,absent:0,orga:0,conv:0,ids:[]};
+  OC.forEach(function(c){var e=evtOf(c).find(function(x){return x.id===id;});if(!e)return;n[e.statut]=(n[e.statut]||0)+1;n.ids.push(c.id);if(e.statut==='orga')return;n.total++;if(cStatut(c)==='reseau')n.conv++;});
   return n;
 }
 // ── Section de la fiche ──
@@ -6757,7 +6757,7 @@ function evtHtml(c){
   var l=evtOf(c).filter(function(e){return evtById(e.id);});
   if(!l.length&&!can('evenements'))return'';
   var rows=l.map(function(e){var ev=evtById(e.id),st=EVT_ST[e.statut]||EVT_ST.inscrit;
-    return'<div class="od-row" style="align-items:center;gap:8px"><span class="od-lbl" style="flex:1;min-width:0;max-width:none"><b style="color:var(--tx)">'+esc(ev.nom)+'</b>'+(evtIsPast(ev)?' <span class="obdg bgy">terminé</span>':'')+'<br><small style="color:var(--t3)">'+esc(evtDateTxt(ev))+(ev.lieu?' · '+esc(ev.lieu):'')+(e.par?' · '+st.ic+' '+st.l+' (par '+esc(e.par)+(e.le?' le '+fD(e.le):'')+')':'')+'</small></span>'
+    return'<div class="od-row" style="align-items:center;gap:8px"><span class="od-lbl" style="flex:1;min-width:0;max-width:none"><b style="color:var(--tx)">'+esc(ev.nom)+'</b>'+(evtIsPast(ev)?' <span class="obdg bgy">terminé</span>':'')+'<br><small style="color:var(--t3)">'+esc(evtDateTxt(ev))+(ev.lieu?' · '+esc(ev.lieu):'')+(e.par?' · '+st.ic+' '+st.l+' (par '+esc(e.par)+(e.le?' le '+fD(e.le):'')+')':'')+(st.equipe?' · <i>jamais relancé(e)</i>':'')+'</small></span>'
       +(can('evenements')?'<span style="display:flex;gap:4px;align-items:center;flex:0 0 auto"><select class="ofc" style="padding:5px 8px;font-size:12px;width:auto" onchange="evtSetSt(\''+c.id+'\',\''+ev.id+'\',this.value)">'+Object.keys(EVT_ST).map(function(k){return'<option value="'+k+'"'+(k===e.statut?' selected':'')+'>'+EVT_ST[k].ic+' '+EVT_ST[k].l+'</option>';}).join('')+'</select><button type="button" class="ob bgh" style="padding:4px 9px;min-height:30px" title="Retirer de l\'événement" onclick="evtRm(\''+c.id+'\',\''+ev.id+'\')">✕</button></span>':'<span class="od-val">'+st.ic+' '+st.l+'</span>')+'</div>';}).join('');
   var body=(rows||'<div style="padding:10px 16px;font-size:12px;color:var(--t3)">Aucun événement rattaché pour l\'instant.</div>')
     +(can('evenements')?'<div style="padding:8px 16px 12px"><button type="button" class="ob baqua bfull" style="min-height:42px" onclick="oEvtPick(\''+c.id+'\')">➕ Rattacher à un événement</button></div>':'');
@@ -6774,7 +6774,7 @@ function oEvtPick(cid){
   document.getElementById('octx-st').innerHTML='';document.getElementById('octx-btns').innerHTML='';
   var p=document.getElementById('octx-panel');
   p.innerHTML='<input class="ofc" id="ev-pk-q" placeholder="🔍 Rechercher un événement (nom, lieu, type)…" oninput="oEvtPickList()" style="margin-bottom:8px">'
-    +'<div style="font-size:11px;color:var(--t3);margin-bottom:4px">Participation :</div>'+evtStatutSeg('ev-pk-st','inscrit')
+    +'<div style="font-size:11px;color:var(--t3);margin-bottom:4px">Participation :</div>'+evtStatutSeg('ev-pk-st',cStatut(c)==='reseau'?'orga':'inscrit')+'<div style="font-size:11px;color:var(--t3);margin-top:4px">🎤 <b>Organisateur / équipe</b> : pour les partenaires et clients qui animent l\'événement — ils ne reçoivent ni relance J+2 ni message groupé « participants », et ne comptent pas dans la conversion.</div>'
     +'<div id="ev-pk-list" style="margin-top:10px;max-height:42vh;overflow:auto"></div>'
     +(can('evenementsGerer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
   p.style.display='block';oEvtPickList();oSheetOpen('octx');
@@ -6824,10 +6824,10 @@ function evtCardHtml(e){
     +'<div class="evt-t">'+esc(e.nom)+(e.type?'<span class="obdg bpu">'+esc(e.type)+'</span>':'')+(e.clos?'<span class="obdg bgy">clos</span>':past?'<span class="obdg bgy">terminé</span>':'')+'</div>'
     +'<div class="evt-m">📅 '+esc(evtDateTxt(e))+(e.fin&&e.fin!==e.date?' → '+fD(e.fin):'')+(e.lieu?' · 📍 '+esc(e.lieu):'')+(e.lien?' · <a href="'+esc(e.lien)+'" target="_blank" rel="noopener" style="color:var(--aqua)">lien visio ↗</a>':'')+'</div>'
     +(e.note?'<div class="evt-m" style="white-space:pre-wrap">'+esc(e.note)+'</div>':'')+media
-    +'<div class="evt-stats"><a onclick="oEvtFilter(\''+e.id+'\',\'\')" style="background:var(--goldp);border-color:var(--gold)">👥 <b>'+n.total+'</b> contact'+(n.total>1?'s':'')+'</a>'+chip('invite','invités','✉️')+chip('inscrit','inscrits','✅')+chip('present','présents','🙋')+chip('absent','absents','🚫')+(n.total?'<a title="Contacts de cet événement aujourd\'hui « Dans le réseau » (clients / partenaires)" style="cursor:default">🌳 <b>'+n.conv+'</b> dans le réseau ('+Math.round(100*n.conv/n.total)+' %)</a>':'')+'</div>'
+    +'<div class="evt-stats"><a onclick="oEvtFilter(\''+e.id+'\',\'\')" style="background:var(--goldp);border-color:var(--gold)">👥 <b>'+n.total+'</b> contact'+(n.total>1?'s':'')+'</a>'+chip('invite','invités','✉️')+chip('inscrit','inscrits','✅')+chip('present','présents','🙋')+chip('absent','absents','🚫')+(n.orga?chip('orga','organisateurs / équipe','🎤'):'')+(n.total?'<a title="Contacts de cet événement aujourd\'hui « Dans le réseau » (clients / partenaires)" style="cursor:default">🌳 <b>'+n.conv+'</b> dans le réseau ('+Math.round(100*n.conv/n.total)+' %)</a>':'')+'</div>'
     +'<div class="evt-actions">'
       +'<button type="button" class="ob bgh" onclick="oEvtFilter(\''+e.id+'\',\'\')">👥 Voir les contacts</button>'
-      +(n.total?'<button type="button" class="ob bwa" onclick="oEvtMsg(\''+e.id+'\')">📨 Message groupé</button>':'')
+      +(n.total||n.orga?'<button type="button" class="ob bwa" onclick="oEvtMsg(\''+e.id+'\')">📨 Message groupé</button>':'')
       +(n.present||n.inscrit?'<button type="button" class="ob baqua" onclick="oEvtRelance(\''+e.id+'\')">⏰ Relance J+2</button>':'')
       +(!past&&decouverteUrl()?'<button type="button" class="ob bgh" onclick="oEvtLien(\''+e.id+'\')">🔗 Lien d\'inscription</button>':'')
       +(g?'<button type="button" class="ob bedit" onclick="oEvtEdit(\''+e.id+'\')">✏️ Modifier</button><button type="button" class="ob bgh" onclick="oEvtClos(\''+e.id+'\','+(e.clos?'false':'true')+')">'+(e.clos?'▶ Rouvrir':'⏹ Clore')+'</button><button type="button" class="ob bdel" onclick="oEvtDel(\''+e.id+'\')">🗑</button>':'')
@@ -6844,10 +6844,10 @@ function oEvtFilter(id,st){
   var ev=evtById(id);if(ev)oT('🎪 '+ev.nom+(st?' · '+EVT_ST[st].l+'s':'')+' — '+filterContacts(val('oq'),{}).length+' contact(s)','i');
 }
 function oEvtMsg(id){
-  var n=evtCounts(id);if(!n.total)return;
+  var n=evtCounts(id);if(!n.total&&!n.orga)return;
   var ev=evtById(id),st='';
-  if(n.present&&n.present<n.total){var r=prompt('À qui envoyer ?\n\n1 = tous ('+n.total+')\n2 = présents seulement ('+n.present+')\n3 = inscrits seulement ('+n.inscrit+')\n4 = absents seulement ('+n.absent+')','1');if(r===null)return;st={'2':'present','3':'inscrit','4':'absent'}[r.trim()]||'';}
-  SEL={};OC.forEach(function(c){var e=evtOf(c).find(function(x){return x.id===id;});if(e&&(!st||e.statut===st))SEL[c.id]=1;});
+  var r=prompt('À qui envoyer ?\n\n1 = tous les participants ('+n.total+')'+(n.orga?' — sans l\'équipe organisatrice':'')+'\n2 = présents seulement ('+n.present+')\n3 = inscrits seulement ('+n.inscrit+')\n4 = absents seulement ('+n.absent+')'+(n.orga?'\n5 = organisateurs / équipe seulement ('+n.orga+')':''),'1');if(r===null)return;st={'2':'present','3':'inscrit','4':'absent','5':'orga'}[r.trim()]||'';
+  SEL={};OC.forEach(function(c){var e=evtOf(c).find(function(x){return x.id===id;});if(e&&(st?e.statut===st:e.statut!=='orga'))SEL[c.id]=1;});
   oEvtFilter(id,st);oSelMode(true);setTimeout(oBulkMsg,80);
 }
 function oEvtRelance(id){
