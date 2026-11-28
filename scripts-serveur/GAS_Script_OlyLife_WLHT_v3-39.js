@@ -338,7 +338,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.63';   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
+var SRV_VERSION = '3.64';   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
 function secrets_(db) { if (!db.secrets || typeof db.secrets !== 'object') db.secrets = {}; return db.secrets; }
 function secKey_(cid, key) { return String(cid || '') + '|' + String(key || 'main'); }
 function mdpFlags_(db, cid) {
@@ -390,7 +390,7 @@ function payload_(db, user) {
     ok: true,
     user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
-    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
+    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
   if (user.role === 'admin') {
     res.users = (db.users || []).map(function (u) {
@@ -509,7 +509,8 @@ function handleLead_(db, req) {
     pieceType: S(req.pieceType, 30), pieceId: S(req.pieceId, 30), mdp: S(req.mdp, 60),
     message: S(req.message, 500), consent: !!req.consent, consentEmail: !!req.consentEmail, lang: S(req.lang, 5) || 'fr', source: 'qr',
     type: type, interets: interets,
-    via: via, lienDe: lienDe
+    via: via, lienDe: lienDe,
+    evt: S(req.evt, 40), evtNom: (function () { var ev = (db.config.evenements || []).filter(function (x) { return x.id === S(req.evt, 40); })[0]; return ev ? ev.nom : ''; })()   // v3.64 — inscrit via le lien d'un événement
   };
   db.leads = db.leads || []; db.leads.push(lead);
   if (viaContact) {                                                   // v3.16 — trace chez la personne qui a recommandé
@@ -845,7 +846,8 @@ function doPost(e) {
       var lo = userByPubToken_(db, req.r);
       if (!lo) return out_({ ok: false, error: 'lien' });
       var pl = (db.config.params && db.config.params.liens) || {};
-      return out_({ ok: true, nom: lo.nom, role: lo.role, tel: lo.tel || '', support: { tel: pl.waSupportTel || '33651001085', nom: pl.waSupportNom || ADMIN_NOM } });
+      var evI = req.e ? (db.config.evenements || []).filter(function (x) { return x.id === String(req.e); })[0] : null;   // v3.64 — lien d'inscription à un événement
+      return out_({ ok: true, nom: lo.nom, role: lo.role, tel: lo.tel || '', support: { tel: pl.waSupportTel || '33651001085', nom: pl.waSupportNom || ADMIN_NOM }, evt: evI ? { id: evI.id, nom: evI.nom, date: evI.date || '', heure: evI.heure || '', lieu: evI.lieu || '' } : null });
     }
     if (op === 'lead') return handleLead_(db, req);
     if (op === 'consentInfo' || op === 'consent') return handleConsent_(db, req, op);   // v3.20
@@ -1373,6 +1375,22 @@ function doPost(e) {
         } catch (ne) { Logger.log('essaisExt alerte : ' + ne); }
       }
       saveDB_(db); return out_({ ok: true, n: clean.length, essaisExt: clean });
+    }
+    else if (op === 'saveEvenements') {                                               // v3.64 — événements (présentations, Zoom, ateliers…) : admin + gestionnaire
+      if (user.role !== 'admin' && user.role !== 'gestionnaire') return out_({ ok: false, error: 'forbidden' });
+      var evIn = Array.isArray(req.evenements) ? req.evenements : [];
+      var S9 = function (v, m) { return String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, m || 120); };
+      var evOld = db.config.evenements || [], evNew = [];
+      evIn.forEach(function (e) {
+        if (!e || !e.id || !S9(e.nom, 80)) return;
+        var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
+        evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos,
+          creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
+      });
+      var evDel = evOld.filter(function (x) { return !evNew.some(function (y) { return y.id === x.id; }); }).map(function (x) { return x.nom; });
+      db.config.evenements = evNew;
+      adminLog_(db, user.nom, 'événements modifiés', evNew.length + ' événement(s)' + (evDel.length ? ' — supprimé(s) : ' + evDel.join(', ') : ''));
+      saveDB_(db); return out_({ ok: true, evenements: evNew });
     }
     else if (op === 'saveConfig') {
       if (user.role !== 'admin') return out_({ ok: false, error: 'forbidden' });
