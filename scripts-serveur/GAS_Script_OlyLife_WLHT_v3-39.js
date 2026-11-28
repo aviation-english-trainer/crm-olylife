@@ -847,7 +847,7 @@ function doPost(e) {
       if (!lo) return out_({ ok: false, error: 'lien' });
       var pl = (db.config.params && db.config.params.liens) || {};
       var evI = req.e ? (db.config.evenements || []).filter(function (x) { return x.id === String(req.e); })[0] : null;   // v3.64 — lien d'inscription à un événement
-      return out_({ ok: true, nom: lo.nom, role: lo.role, tel: lo.tel || '', support: { tel: pl.waSupportTel || '33651001085', nom: pl.waSupportNom || ADMIN_NOM }, evt: evI ? { id: evI.id, nom: evI.nom, date: evI.date || '', heure: evI.heure || '', lieu: evI.lieu || '' } : null });
+      return out_({ ok: true, nom: lo.nom, role: lo.role, tel: lo.tel || '', support: { tel: pl.waSupportTel || '33651001085', nom: pl.waSupportNom || ADMIN_NOM }, evt: evI ? { id: evI.id, nom: evI.nom, date: evI.date || '', heure: evI.heure || '', lieu: evI.lieu || '', affiche: (evI.affiche && evI.affiche.id) ? 'https://drive.google.com/thumbnail?id=' + evI.affiche.id + '&sz=w1200' : '' } : null });
     }
     if (op === 'lead') return handleLead_(db, req);
     if (op === 'consentInfo' || op === 'consent') return handleConsent_(db, req, op);   // v3.20
@@ -1190,8 +1190,9 @@ function doPost(e) {
       // v3.6 — témoignage audio enregistré dans l'app → dossier Drive « CRM OlyLife — Témoignages »
       lock.releaseLock();
       try {
-        var folder = null, it = DriveApp.getFoldersByName('CRM OlyLife — Témoignages');
-        folder = it.hasNext() ? it.next() : DriveApp.createFolder('CRM OlyLife — Témoignages');
+        var fName = String(req.dossier || '') === 'evenements' ? 'CRM OlyLife — Événements' : 'CRM OlyLife — Témoignages';   // v3.64 — dossier cible (affiches / photos d'événements)
+        var folder = null, it = DriveApp.getFoldersByName(fName);
+        folder = it.hasNext() ? it.next() : DriveApp.createFolder(fName);
         var bytes = Utilities.base64Decode(req.data || '');
         if (!bytes.length) return out_({ ok: false, error: 'vide' });
         if (bytes.length > 15 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd' });
@@ -1384,7 +1385,9 @@ function doPost(e) {
       evIn.forEach(function (e) {
         if (!e || !e.id || !S9(e.nom, 80)) return;
         var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
-        evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos,
+        evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300),
+          affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
+          photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
           creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
       });
       var evDel = evOld.filter(function (x) { return !evNew.some(function (y) { return y.id === x.id; }); }).map(function (x) { return x.nom; });
