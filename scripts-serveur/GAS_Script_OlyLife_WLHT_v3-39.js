@@ -1193,13 +1193,18 @@ function doPost(e) {
         var fName = String(req.dossier || '') === 'evenements' ? 'CRM OlyLife — Événements' : 'CRM OlyLife — Témoignages';   // v3.64 — dossier cible (affiches / photos d'événements)
         var folder = null, it = DriveApp.getFoldersByName(fName);
         folder = it.hasNext() ? it.next() : DriveApp.createFolder(fName);
+        if (fName === 'CRM OlyLife — Événements' && req.sousDossier) {                       // v3.64 — un sous-dossier par événement, partagé en lecture (lien ouvert par les gestionnaires)
+          var sdName = String(req.sousDossier).replace(/[\/\\:*?"<>|]/g, ' ').trim().slice(0, 80) || 'Sans nom', sit = folder.getFoldersByName(sdName);
+          folder = sit.hasNext() ? sit.next() : folder.createFolder(sdName);
+          try { folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (se2) {}
+        }
         var bytes = Utilities.base64Decode(req.data || '');
         if (!bytes.length) return out_({ ok: false, error: 'vide' });
         if (bytes.length > 15 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd' });
         var blob = Utilities.newBlob(bytes, req.mime || 'audio/webm', req.name || ('temoignage_' + Date.now() + '.webm'));
         var file = folder.createFile(blob);
         try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (se) {}
-        return out_({ ok: true, id: file.getId(), url: 'https://drive.google.com/file/d/' + file.getId() + '/preview' });
+        return out_({ ok: true, id: file.getId(), url: 'https://drive.google.com/file/d/' + file.getId() + '/preview', dossierUrl: req.sousDossier ? 'https://drive.google.com/drive/folders/' + folder.getId() : '' });
       } catch (ue) { return out_({ ok: false, error: String(ue && ue.message ? ue.message : ue) }); }
     }
     // ── v3.34 — annonce du super-admin : notification push sur tous les téléphones + bandeau dans l'app ──
@@ -1385,7 +1390,7 @@ function doPost(e) {
       evIn.forEach(function (e) {
         if (!e || !e.id || !S9(e.nom, 80)) return;
         var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
-        evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300),
+        evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300), drive: S9(e.drive || prev.drive, 300),
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
           photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
           creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
