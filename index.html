@@ -2625,7 +2625,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.3 · 28/11';
+var APP_VERSION='v3.63.4 · 29/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5053,7 +5053,7 @@ function oOpenF(id){
     '<div style="background:linear-gradient(135deg,#FFFFFF,var(--navy3));border:1px solid var(--bd);border-radius:var(--r);padding:16px;margin-bottom:12px;display:flex;align-items:center;gap:14px">'
       +'<div class="om-av" title="Photo du contact" onclick="oContactPhoto(\''+id+'\')" style="width:52px;height:52px;border-radius:50%;background:var(--goldp);color:var(--gold);font-family:Cormorant Garamond,serif;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">'+cAv(c)+'<span class="cam">📷</span></div>'
       +'<div style="min-width:0"><div style="font-family:Cormorant Garamond,serif;font-size:18px;font-weight:700;color:var(--tx)">'+c.nom+' '+c.prenom+'</div>'
-      +'<div style="font-size:11px;color:var(--t3);margin-top:2px">'+(c.pays||'')+(c.ville?' · '+c.ville:'')+(c.memberIdOlyLife?' · '+esc(c.memberIdOlyLife):'')+(c.refere?' · 🤝 parrain : <b style="color:var(--t2)">'+esc(c.refere)+'</b>':'')+(c.achatsUSD?' · 💵 '+esc(String(c.achatsUSD))+' USD d\'achats':'')+'</div>'
+      +'<div style="font-size:11px;color:var(--t3);margin-top:2px">'+(c.pays||'')+(c.ville?' · '+c.ville:'')+(c.memberIdOlyLife?' · '+esc(c.memberIdOlyLife):'')+(function(){var f=c.foyer&&OC.find(function(x){return x.id===c.foyer;});return f?' · 🏠 même foyer que <a style="color:var(--aqua);cursor:pointer" onclick="oOpenF(\''+f.id+'\')">'+esc((f.prenom||'')+' '+(f.nom||''))+'</a>':'';})()+(c.refere?' · 🤝 parrain : <b style="color:var(--t2)">'+esc(c.refere)+'</b>':'')+(c.achatsUSD?' · 💵 '+esc(String(c.achatsUSD))+' USD d\'achats':'')+'</div>'
       +'<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">'+jBdg(c)+resBdg(c)+eBdg(c.etape)+' '+qBdg(c.qualification)+rangBdg(c)+(c.essaiOk?'<span class="obdg baq">🗺️ '+essaiLbl(c)+'</span>':'')+'</div></div>'
     +'</div>'
     +'<div class="om-quick">'
@@ -5194,15 +5194,22 @@ function oSave(){
   if(!nm||!pr||!tel){oT('Nom, prénom et téléphone sont obligatoires','e');return;}
   if(EID){var ce=OC.find(function(x){return x.id===EID;});if(ce&&!canEditContact(ce)){oT('Cette fiche n\'est pas modifiable avec votre accès','w');return;}}
   if(!document.getElementById('fc-eid').value){
-    var _t9=tel9(tel);
+    var _t9=tel9(tel),data_foyer=null;
     var dup=OC.find(function(c){
       var ct=tel9(c.tel);
       if(_t9&&_t9.length>=9&&ct===_t9)return true;
       return(c.nom||'').trim().toUpperCase()===nm.toUpperCase()&&prem(c.prenom)===prem(pr);
     });
     if(dup){
-      if(_t9&&tel9(dup.tel)===_t9){oT('⛔ Doublon refusé : '+dup.prenom+' '+dup.nom+' existe déjà avec ce numéro','e');oOpenF(dup.id);return;}
-      if(!confirm('⚠️ '+dup.nom+' '+(dup.prenom||'')+' existe déjà (tél. '+(dup.tel||'—')+').\n\nOK = créer quand même une NOUVELLE fiche.\nAnnuler = ouvrir la fiche existante.')){oOpenF(dup.id);return;}
+      if(_t9&&tel9(dup.tel)===_t9){
+        var memeNom=(dup.nom||'').trim().toUpperCase()===nm.toUpperCase()&&prem(dup.prenom)===prem(pr);
+        if(memeNom){oT('⛔ Doublon refusé : '+dup.prenom+' '+dup.nom+' existe déjà avec ce numéro','e');oOpenF(dup.id);return;}
+        // v3.63.4 — même numéro mais autre personne (conjoint, même foyer, compte OlyLife au nom de l'épouse…) : création possible, confirmée et tracée
+        var rep9=prompt('📱 Ce numéro est déjà celui de '+(dup.prenom||'')+' '+(dup.nom||'')+'.\n\nS\'il s\'agit d\'une AUTRE personne du même foyer (conjoint, famille), tapez FOYER pour créer quand même la fiche de '+pr+' '+nm+' — les deux fiches seront liées.\n\nLaissez vide pour ouvrir la fiche existante.','');
+        if(!rep9||rep9.trim().toUpperCase()!=='FOYER'){oOpenF(dup.id);return;}
+        data_foyer=dup;
+      }
+      if(!data_foyer&&!confirm('⚠️ '+dup.nom+' '+(dup.prenom||'')+' existe déjà (tél. '+(dup.tel||'—')+').\n\nOK = créer quand même une NOUVELLE fiche.\nAnnuler = ouvrir la fiche existante.')){oOpenF(dup.id);return;}
     }
   }
   var prods=[];document.querySelectorAll('#opg .oprd input:checked').forEach(function(cb){prods.push(cb.value);});
@@ -5238,8 +5245,10 @@ function oSave(){
   var saved;
   var eid=document.getElementById('fc-eid').value;
   if(eid){var idx=OC.findIndex(function(x){return x.id===eid;});if(idx>=0){OC[idx]=Object.assign({},OC[idx],data);saved=OC[idx];oT(data.prenom+' '+data.nom+' mis à jour !','s');}}
-  else{saved=Object.assign({id:'c_'+Date.now(),createdAt:new Date().toISOString().split('T')[0],actions:{}},data);OC.unshift(saved);oT('Fiche de '+data.prenom+' '+data.nom+' créée !','s');}
+  else{saved=Object.assign({id:'c_'+Date.now(),createdAt:new Date().toISOString().split('T')[0],actions:{}},data);OC.unshift(saved);oT('Fiche de '+data.prenom+' '+data.nom+' créée !','s');
+    if(typeof data_foyer!=='undefined'&&data_foyer){saved.foyer=data_foyer.id;data_foyer.foyer=data_foyer.foyer||saved.id;jrnAdd(saved,'systeme','🏠 Même numéro que '+(data_foyer.prenom||'')+' '+(data_foyer.nom||'')+' — fiches liées (même foyer)');jrnAdd(data_foyer,'systeme','🏠 '+(saved.prenom||'')+' '+(saved.nom||'')+' créé(e) avec le même numéro — fiches liées (même foyer)');oPush([data_foyer]);}}
   if(saved&&payChg)jrnAdd(saved,'systeme','💳 Règlement de la commande : '+payLbl(saved.paiement));
+  if(saved&&prevC){var _ps=suivisDe(prevC).join(', '),_ns=data.suivis.join(', ');if(_ps!==_ns)jrnAdd(saved,'systeme','Gestionnaires : '+(_ps||'—')+' → '+(_ns||'—')+' (fiche)');if((prevC.refere||'')!==(data.refere||''))jrnAdd(saved,'systeme','Référé par : '+(prevC.refere||'—')+' → '+(data.refere||'—'));}   // v3.63.4 — traçabilité des changements de gestionnaire / référent depuis la fiche
   if(saved&&data.emailConsent&&!(prevC&&prevC.emailConsent))jrnAdd(saved,'systeme','📧 Consentement e-mail noté ('+data.emailConsentSrc+')');
   if(saved&&!data.emailConsent&&prevC&&prevC.emailConsent){jrnAdd(saved,'systeme','📧 Consentement e-mail retiré');if(saved.campagne&&saved.campagne.parcours&&saved.campagne.parcours!=='stop')campSync(saved,'stop','consentement retiré');}
   if(saved)oPush([saved]);
