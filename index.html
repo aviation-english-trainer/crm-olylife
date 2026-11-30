@@ -2626,7 +2626,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.5 · 30/11';
+var APP_VERSION='v3.63.6 · 30/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3769,11 +3769,11 @@ function oDone(cid,key,ck){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;c=ordView(c,ck);
   if(key&&key.indexOf('prec_')===0){
     var pk=key.slice(5);c.precTransmis=c.precTransmis||{};c.precTransmis[pk]={date:todayYMD(),par:PARTNER_NOM()};
-    jrnAdd(c,'fait','📖 Précautions d\'utilisation transmises — '+(PREC_DB[pk]?PREC_DB[pk].nom:pk));oPush([c]);oT('📖 Précautions notées comme transmises','s');oRefresh();return;
+    jrnAdd(c,'fait','📖 Précautions d\'utilisation transmises — '+(PREC_DB[pk]?PREC_DB[pk].nom:pk));oPush([c]);oT('📖 Précautions notées comme transmises','s');if(document.getElementById('omo').classList.contains('on'))oOpenF(cid);oRefresh();return;
   }
   if(key&&key.indexOf('proto_')===0){
     var pm=key.match(/^proto_(.+)_(j7|j30)$/);
-    if(pm){var pa=(c.protocoles||[]).find(function(x){return x.id===pm[1];});if(pa){pa.sent=pa.sent||{};pa.sent[pm[2]]=todayYMD();var prx=protoById(pa.protoId);jrnAdd(c,'fait','🧭 Point '+pm[2].toUpperCase().replace('J','J+')+' effectué (fiche conseils) — '+(prx?prx.titre:''));oPush([c]);oT('✅ Point protocole noté','s');oRefresh();return;}}
+    if(pm){var pa=(c.protocoles||[]).find(function(x){return x.id===pm[1];});if(pa){pa.sent=pa.sent||{};pa.sent[pm[2]]=todayYMD();var prx=protoById(pa.protoId);jrnAdd(c,'fait','🧭 Point '+pm[2].toUpperCase().replace('J','J+')+' effectué (fiche conseils) — '+(prx?prx.titre:''));oPush([c]);oT('✅ Point protocole noté','s');if(document.getElementById('omo').classList.contains('on'))oOpenF(cid);oRefresh();return;}}
   }
   if(key&&key.indexOf('avp_')===0){
     var ap=(c.avances||[]).find(function(x){return'avp_'+x.id===key;});
