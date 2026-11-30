@@ -1445,6 +1445,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <button class="ofilter-chip" onclick="oActChip(this,'Logistique')" data-val="Logistique">Logistique</button>
         <button class="ofilter-chip" onclick="oActChip(this,'Installation')" data-val="Installation">Installation</button>
         <button class="ofilter-chip" onclick="oActChip(this,'Témoignage')" data-val="Témoignage">Témoignage</button>
+        <button class="ofilter-chip" id="oact-alldone" style="margin-left:auto;border-color:var(--gr);color:var(--gr);display:none" onclick="oActAllDone()">✅ Marquer faites les actions en retard</button>
       </div>
       <div id="oacc-list"></div>
     </div>
@@ -2625,7 +2626,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.4 · 29/11';
+var APP_VERSION='v3.63.5 · 30/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3804,6 +3805,20 @@ function oFilt(){oCli();}
 
 // ── ACTIONS (VUE) ──────────────────────────────────────────────────
 var ACTIVE_ACT_FILTER='';
+// v3.63.5 — tout marquer fait d'un coup (ex. : travail déjà effectué mais perdu lors d'une restauration de la base)
+function actBulkOk(a){return a.type==='Relance'||a.key==='logistique'||a.key==='trackingEnvoye'||a.type==='Installation'||a.type==='Témoignage'||(a.key||'').indexOf('prec_')===0;}
+function oActAllDone(){
+  var list=(ACTIVE_ACT_FILTER?CURRENT_ACTIONS.filter(function(a){return a.type===ACTIVE_ACT_FILTER;}):CURRENT_ACTIONS).filter(function(a){return a.diff<0&&actBulkOk(a);});
+  if(!list.length)return;
+  var ex=list.slice(0,6).map(function(a){return'• '+(a.c.prenom||'')+' '+(a.c.nom||'')+' — '+a.label;}).join('\n')+(list.length>6?'\n… et '+(list.length-6)+' autre(s)':'');
+  if(!confirm('Marquer comme FAITES ces '+list.length+' actions en retard ?\n\n'+ex+'\n\nÀ utiliser seulement si ces messages ont réellement été envoyés (aucun message ne sera envoyé maintenant).'))return;
+  var ch={};
+  list.forEach(function(a){var c=a.c;
+    if((a.key||'').indexOf('prec_')===0){var pk=a.key.slice(5);c.precTransmis=c.precTransmis||{};c.precTransmis[pk]={date:todayYMD(),par:PARTNER_NOM()};jrnAdd(c,'fait','📖 Précautions transmises — '+(PREC_DB[pk]?PREC_DB[pk].nom:pk)+' (marqué fait en lot)');}
+    else{if(!c.actions)c.actions={};c.actions[a.key]={done:true,doneAt:new Date().toISOString(),par:PARTNER_NOM()};jrnAdd(c,'fait',a.label+' — marquée faite en lot (déjà effectuée)');}
+    var root=c._real||OC.find(function(x){return x.id===c.id;})||c;ch[root.id]=root;});
+  var arr=Object.keys(ch).map(function(k){return ch[k];});oPush(arr);oT('✅ '+list.length+' action(s) marquée(s) faite(s)','s');oRefresh();
+}
 function oActChip(btn,val){document.querySelectorAll('#oact-chips .ofilter-chip').forEach(function(b){b.classList.remove('on');});btn.classList.add('on');ACTIVE_ACT_FILTER=val;oAct();}
 function oAct(){
   renderRappels();
@@ -3815,6 +3830,7 @@ function oAct(){
   document.getElementById('rpu').textContent=u;document.getElementById('rpt').textContent=t;document.getElementById('rpk').textContent=k;
 
   var list=ACTIVE_ACT_FILTER?all.filter(function(a){return a.type===ACTIVE_ACT_FILTER;}):all;
+  var adb=document.getElementById('oact-alldone');if(adb){var nLate=list.filter(function(a){return a.diff<0&&actBulkOk(a);}).length;adb.style.display=nLate>=2?'':'none';adb.textContent='✅ Marquer faites les '+nLate+' actions en retard'+(ACTIVE_ACT_FILTER?' ('+ACTIVE_ACT_FILTER+')':'');}
   var cont=document.getElementById('oacc-list');
   if(!list.length){cont.innerHTML='<div class="oemp"><div class="oemp-i">✦</div><div class="oemp-t">Rien à traiter pour le moment !</div></div>';return;}
   cont.innerHTML=list.map(function(a){
