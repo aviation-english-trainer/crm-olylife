@@ -2126,9 +2126,11 @@ function rappelsAvances(force) {
       var rendu = (a.rembs || []).reduce(function (t, r) { return t + (+r.montant || 0); }, 0), reste = Math.max(0, planTotal_(a) - rendu);
       if (a.plan) { var nx = planProchaine_(a); if (!nx) return; a.echeance = nx.date; }   // v3.59 — échéancier : le rappel porte sur le prochain versement non soldé
       var d = diffDays(a.echeance);
-      var key = (d === 3 ? 'j3' : d === 1 ? 'j1' : d === 0 ? 'j0' : (d < 0 ? 'late' : '')) + (a.plan ? '_' + a.echeance : '');
-      if (!key || key.indexOf('_') === 0) return;
+      var base = (d === 3 ? 'j3' : d === 1 ? 'j1' : d === 0 ? 'j0' : (d < 0 ? 'late' : ''));
+      if (!base) return;
+      var key = base + '_' + a.echeance;                                                   // v3.64 — la clé porte toujours la date : un report d'échéance ré-arme les rappels, et l'ancienne date ne peut plus être rappelée
       a.sent = a.sent || {};
+      if (a.sent[base] && !a.sent[key] && !a.echeancePrec) { a.sent[key] = a.sent[base]; changed = true; }   // reprise des anciens drapeaux (sans date) pour la même échéance
       if (a.sent[key] && !force) return;
       var aOrig = a;
       if (a.plan && nx) { var pn = 'versement ' + nx.n + '/' + a.plan.nb + ' (' + nx.montant + ' ' + (a.devise || '€') + ')'; a = Object.assign({}, a, { motif: (a.motif ? a.motif + ' — ' : '') + pn }); }   // libellé du rappel : le versement concerné
