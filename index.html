@@ -2626,7 +2626,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.7 · 30/11';
+var APP_VERSION='v3.63.8 · 30/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3653,7 +3653,7 @@ function tplVars(c,lang,tone){
   return{prenom:nomAdresse(c,tone),prenomSeul:prenom1(c),civilite:c.civilite||'',nom:c.nom||'',numCommande:c.numCommande||'',logistique:OLY_SVC.logistics[lang]||OLY_SVC.logistics.fr,transporteur:c.transporteur||'—',tracking:trkClean(c.tracking)||'—',lienSuivi:suiviTxt(c)||url||'',
     tipLivraison:isFR(c)?(lang==='en'?'DHL Parcel: 01 80 14 63 32 · Colissimo/La Poste: 09 72 72 12 13. ':'DHL Parcel : 01 80 14 63 32 · Colissimo/La Poste : 09 72 72 12 13. '):'',
     sav:OLY_SVC.aftersales[lang]||OLY_SVC.aftersales.fr,savEmail:OLY_SVC.aftersales.email,moi:PARTNER_NOM()||'L\'équipe WLHT',
-    role:roleLabel(ROLE()),telMoi:(USER&&USER.tel)||'',lienRdv:rdvUrl(),nomComplet:[(tone==='pro'?c.civilite:''),prenom1(c),c.nom||''].filter(Boolean).join(' ').trim(),lienInscription:inscriptionUrl(),sansLien:inscriptionUrl()?'':'1'};
+    role:roleLabel(ROLE()),telMoi:(USER&&USER.tel)||'',lienRdv:rdvUrl(),nomComplet:[(tone==='pro'?c.civilite:''),prenom1(c),c.nom||''].filter(Boolean).join(' ').trim(),lienInscription:inscriptionUrl(c),sansLien:inscriptionUrl()?'':'1'};
 }
 function msgTpl(prefix,c,lang,tone,extra){
   lang=lang||'fr';tone=tone||c.registre||'pro';
@@ -7915,7 +7915,7 @@ function oGenea(){
 
 // ── Demande d'infos d'inscription ──────────────────────────────────
 function reqMsg(pr,nm){
-  var v=tplVars({prenom:pr||'',nom:nm||''},'fr');v.nomComplet=((pr||'')+' '+(nm||'')).trim();return renderTpl(tplText('inscription_infos'),v);
+  var v=tplVars({id:RQ_CID||'',prenom:pr||'',nom:nm||''},'fr');v.nomComplet=((pr||'')+' '+(nm||'')).trim();return renderTpl(tplText('inscription_infos'),v);
 }
 function oReqPrev(){var e=document.getElementById('rq-prev');if(e)e.textContent=reqMsg(val('rq-pr').trim()||'…',val('rq-nm').trim());}
 var RQ_CID='';
@@ -7949,7 +7949,7 @@ function oReqOpen(cid){
   document.getElementById('rq-match').style.display='none';document.getElementById('rq-sugg').style.display='none';
   if(cid){try{oDrawerClose();}catch(e){}try{oClose();}catch(e){}rqPick(cid,'rq');}
   document.getElementById('rq-sign').innerHTML='✍️ Signé : <b>'+esc(rqSignature())+'</b>'+(USER&&USER.tel?'':' — <a style="color:var(--gold);cursor:pointer" onclick="oReqClose();oProfOpen()">ajoutez votre téléphone dans Mon profil</a> pour qu\'il figure dans la signature.');
-  var lk=document.getElementById('rq-link'),iu=inscriptionUrl();if(lk)lk.innerHTML=iu?'🔗 Lien inclus : <a href="'+esc(iu)+'" target="_blank" style="color:var(--gold);word-break:break-all">'+esc(iu)+'</a>':'⚠️ Lien d\'inscription indisponible (script Google à mettre à jour) — le message demande les informations par écrit.';
+  var lk=document.getElementById('rq-link'),iu=inscriptionUrl(RQ_CID?{id:RQ_CID}:null);if(lk)lk.innerHTML=iu?'🔗 Lien inclus'+(RQ_CID?' (pré-rempli avec la fiche)':'')+' : <a href="'+esc(iu)+'" target="_blank" style="color:var(--gold);word-break:break-all">'+esc(iu)+'</a>':'⚠️ Lien d\'inscription indisponible (script Google à mettre à jour) — le message demande les informations par écrit.';
   oReqPrev();oSheetOpen('oreq');
 }
 function oReqClose(){oSheetClose('oreq');}
@@ -9821,7 +9821,7 @@ function decVars(c,interets){
 }
 function msgDecouverte(c,interets){return renderTpl(tplText('decouverte_infos'),decVars(c,interets));}
 function msgDecLien(c){return renderTpl(tplText('decouverte_lien'),decVars(c,[]));}
-function inscriptionUrl(){var tok=(USER&&USER.pubToken)||'';return tok?SITE_URL+'inscription.html?r='+encodeURIComponent(tok):'';}
+function inscriptionUrl(c){var tok=(USER&&USER.pubToken)||'';if(!tok)return'';var cid=c&&c.id&&OC.some(function(x){return x.id===c.id;})?c.id:'';return SITE_URL+'inscription.html?r='+encodeURIComponent(tok)+(cid?'&c='+encodeURIComponent(cid):'');}   // v3.63.8 — &c=<fiche> : le formulaire arrive pré-rempli avec ce que le CRM sait déjà
 function kitOf(c){var prods=(c&&c.produits)||[];for(var i=0;i<prods.length;i++){if(KITS.p90plus.rx.test(prods[i]))return KITS.p90plus;}for(var j=0;j<prods.length;j++){if(KITS.p90.rx.test(prods[j]))return KITS.p90;}return null;}
 function kitLinks(c){
   var k=kitOf(c),tok=(USER&&USER.pubToken)||'';
@@ -10152,7 +10152,7 @@ function oLeadCreate(id){
   if(suivi)item.suiviPar=suivi;
   if(l.via){var vv=l.via,vwho=[vv.prenom,vv.nom].filter(Boolean).join(' ')+(vv.tel?' ('+vv.tel+')':'');item.notes+='\nDe la part de : '+vwho+(vv.match?' — reconnu : '+vv.matchNom:' — non reconnu dans le CRM');item.recommandePar=vv.match?vv.matchNom:vwho;if(!suivi&&vv.matchSuivi)item.suiviPar=vv.matchSuivi;}
   if(l.consentEmail&&l.email){item.emailConsent=true;item.emailConsentLe=l.ts||new Date().toISOString();item.emailConsentSrc=isDec?'formulaire découverte (lien de '+(l.userNom||'')+')':'formulaire d\'inscription (QR de '+(l.userNom||'')+')';}
-  var ex=impFindExisting(item),c;
+  var ex=(l.cid&&OC.find(function(x){return x.id===l.cid;}))||impFindExisting(item),c;   // v3.63.8 — formulaire pré-rempli depuis une fiche : on complète cette fiche-là
   if(ex){
     c=ex;var adds=[];
     Object.keys(item).forEach(function(k){if(k==='notes'||k==='statut'||k==='etape'||k==='statutPar'||k==='statutLe')return;if(Array.isArray(item[k])){c[k]=c[k]||[];item[k].forEach(function(v){if(c[k].indexOf(v)<0){c[k].push(v);adds.push(k);}});return;}if(item[k]&&!c[k]){c[k]=item[k];adds.push(k);}});

@@ -510,6 +510,7 @@ function handleLead_(db, req) {
     message: S(req.message, 500), consent: !!req.consent, consentEmail: !!req.consentEmail, lang: S(req.lang, 5) || 'fr', source: 'qr',
     type: type, interets: interets,
     via: via, lienDe: lienDe,
+    cid: S(req.cid, 40),
     evt: S(req.evt, 40), evtNom: (function () { var ev = (db.config.evenements || []).filter(function (x) { return x.id === S(req.evt, 40); })[0]; return ev ? ev.nom : ''; })()   // v3.64 — inscrit via le lien d'un événement
   };
   db.leads = db.leads || []; db.leads.push(lead);
@@ -847,7 +848,9 @@ function doPost(e) {
       if (!lo) return out_({ ok: false, error: 'lien' });
       var pl = (db.config.params && db.config.params.liens) || {};
       var evI = req.e ? (db.config.evenements || []).filter(function (x) { return x.id === String(req.e); })[0] : null;   // v3.64 — lien d'inscription à un événement
-      return out_({ ok: true, nom: lo.nom, role: lo.role, tel: lo.tel || '', support: { tel: pl.waSupportTel || '33651001085', nom: pl.waSupportNom || ADMIN_NOM }, evt: evI ? { id: evI.id, nom: evI.nom, date: evI.date || '', heure: evI.heure || '', lieu: evI.lieu || '', affiche: (evI.affiche && evI.affiche.id) ? 'https://drive.google.com/thumbnail?id=' + evI.affiche.id + '&sz=w1200' : '' } : null });
+      var pfC = req.c ? (db.contacts || []).filter(function (x) { return x.id === String(req.c); })[0] : null, prefill = null;   // v3.64 — pré-remplissage depuis la fiche (coordonnées seulement, jamais la pièce d'identité)
+      if (pfC) prefill = { nom: pfC.nom || '', prenom: pfC.prenom || '', tel: pfC.tel || '', email: pfC.email || '', adresse: pfC.adresse || '', cp: pfC.cp || '', ville: pfC.ville || '', pays: pfC.pays || '' };
+      return out_({ ok: true, nom: lo.nom, role: lo.role, tel: lo.tel || '', support: { tel: pl.waSupportTel || '33651001085', nom: pl.waSupportNom || ADMIN_NOM }, evt: evI ? { id: evI.id, nom: evI.nom, date: evI.date || '', heure: evI.heure || '', lieu: evI.lieu || '', affiche: (evI.affiche && evI.affiche.id) ? 'https://drive.google.com/thumbnail?id=' + evI.affiche.id + '&sz=w1200' : '' } : null, prefill: prefill });
     }
     if (op === 'lead') return handleLead_(db, req);
     if (op === 'consentInfo' || op === 'consent') return handleConsent_(db, req, op);   // v3.20
