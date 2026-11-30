@@ -620,8 +620,8 @@ tr.qi-row td>div{overflow-wrap:anywhere;}
 .adm-log div{padding:6px 0;border-bottom:1px dashed var(--bd);}
 .adm-log b{color:var(--gold);}
 /* ── FULL-SCREEN MODAL ───────────────────────────────────────────── */
-#omo,#oimp,#oavs,#oreq,#odec,#ostk,#oevt{display:none;position:fixed;inset:0;background:rgba(246,250,246,.86);backdrop-filter:blur(3px);z-index:500;overflow-y:auto;-webkit-overflow-scrolling:touch;}
-#omo.on,#oimp.on,#oavs.on,#oreq.on,#odec.on,#ostk.on,#oevt.on{display:block;}
+#omo,#oimp,#oavs,#oreq,#odec,#ostk,#oevt,#owal{display:none;position:fixed;inset:0;background:rgba(246,250,246,.86);backdrop-filter:blur(3px);z-index:500;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+#omo.on,#oimp.on,#oavs.on,#oreq.on,#odec.on,#ostk.on,#oevt.on,#owal.on{display:block;}
 .omo-hd{background:linear-gradient(135deg,#FFFFFF,var(--navy3));padding:16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;border-bottom:1px solid var(--bd);}
 .omo-back{background:rgba(18,106,60,.09);border:none;color:var(--tx);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .omo-ttl{font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:700;color:var(--gold);flex:1;}
@@ -957,7 +957,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
   #osv .osv-card,#octx .osv-card,#ocal .osv-card{border-radius:20px;max-width:560px;max-height:88vh;}
   .osv-grab{display:none;}
   #oimp .omo-hd,#oimp .omo-body{max-width:980px;margin-left:auto;margin-right:auto;}
-  #oavs .omo-hd,#oavs .omo-body,#oreq .omo-hd,#oreq .omo-body,#odec .omo-hd,#odec .omo-body,#oevt .omo-hd,#oevt .omo-body{max-width:720px;margin-left:auto;margin-right:auto;}
+  #oavs .omo-hd,#oavs .omo-body,#oreq .omo-hd,#oreq .omo-body,#odec .omo-hd,#odec .omo-body,#oevt .omo-hd,#oevt .omo-body,#owal .omo-hd,#owal .omo-body{max-width:720px;margin-left:auto;margin-right:auto;}
   #obulk{bottom:22px;margin-left:calc(var(--side-w) / 2);}
   #eq-users-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));}
   #eq-users-list .ouser-row{border-right:1px solid var(--bd);}
@@ -1253,6 +1253,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       </div></div>
       <div class="sd-grp" data-grp="ressources"><button class="sd-gh" type="button" onclick="navGrp('ressources')" title="Ressources"><span>Ressources</span><i></i></button><div class="sd-gi">
         <button class="sd-it" data-nav="temoignages" onclick="oSw('temoignages')" title="Témoignages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg><em>Témoignages</em></button>
+        <button class="sd-it" data-nav="wallet" onclick="oWalOpen()" title="Commissions & wallet — recevoir ses commissions OlyLife"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/></svg><em>Commissions & wallet</em></button>
         <button class="sd-it" data-nav="protocoles" onclick="oSw('protocoles')" title="Fiches conseils de soins (comité scientifique)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6v4l4 9a3 3 0 0 1-2.7 4H7.7A3 3 0 0 1 5 16l4-9z"/><path d="M8 14h8"/></svg><em>Fiches conseils</em></button>
         <button class="sd-it" onclick="oFinOpen()" title="Simulateur de paiement en plusieurs fois (Klarna / PayPal)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg><span>Financement</span></button>
         <button class="sd-it" data-nav="precautions" onclick="oSw('precautions')" title="Utilisations & précautions des appareils"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 7v4m0 3h.01"/></svg><em>Précautions</em></button>
@@ -2069,6 +2070,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       </div></div>
       <div class="odr-grp" data-grp="ressources"><button class="odr-sec odr-gh" type="button" onclick="navGrp('ressources')"><span>Ressources</span><i></i></button><div class="odr-gi">
         <button class="odr-it" data-dnav="temoignages" onclick="oDrGo('temoignages')"><span class="em">🎙</span>Témoignages</button>
+        <button class="odr-it" data-dnav="wallet" onclick="oDrawerClose();setTimeout(oWalOpen,60)"><span class="em">💰</span>Commissions & wallet</button>
         <button class="odr-it" data-dnav="protocoles" onclick="oDrGo('protocoles')"><span class="em">🧭</span>Fiches conseils de soins</button>
         <button class="odr-it" data-dnav="precautions" onclick="oDrGo('precautions')"><span class="em">📖</span>Utilisations & précautions</button>
         <button class="odr-it" onclick="oDrawerClose();setTimeout(oFinOpen,60)"><span class="em">💳</span>Simulateur de financement</button>
@@ -2416,6 +2418,15 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
 </div>
 
 <!-- FEUILLE : PROPOSER LA DÉCOUVERTE (temps 1) -->
+<!-- FEUILLE : COMMISSIONS & WALLET (v3.64) -->
+<div id="owal">
+  <div class="omo-hd">
+    <button class="omo-back" onclick="oWalClose()">←</button>
+    <div class="omo-ttl">💰 Commissions & wallet</div>
+  </div>
+  <div class="omo-body" id="owal-b"></div>
+</div>
+
 <!-- FEUILLE : ÉVÉNEMENTS (v3.64) -->
 <div id="oevt">
   <div class="omo-hd">
@@ -2628,7 +2639,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.9 · 30/11';
+var APP_VERSION='v3.64 · 30/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3560,6 +3571,12 @@ var MSG_DEFAULTS={};
   // v3.33 — première commission OlyLife : explication du relevé « Bonus Statement » + plan de rémunération
   MSG_DEFAULTS.premiere_commission={g:'Membre du réseau',l:'Première commission OlyLife — explication du relevé',vars:['prenom','dateBonus','perf','tier','autres','retenue','bonus','income','voucher','lienPlan','lienRdv','moi'],
     t:'Bonjour {prenom} 🎉\n\nBonne nouvelle : votre première commission OlyLife est tombée{?dateBonus: (relevé du {dateBonus})} ! Petit décodage de votre « Bonus Statement » (Financial Management → Bonus Statement) :\n\n{?perf:• Performance Bonus : {perf} — lié aux commandes passées directement grâce à vous\n}{?tier:• Tier Bonus : {tier} — bonus de niveau, lié à l\'organisation de votre équipe\n}{?autres:• Autres bonus (groupe, coaching, rang, équipe) : {autres}\n}{?bonus:• Bonus total (brut) : {bonus}\n}{?retenue:• Repurchase : {retenue} — la retenue de 20 % qui alimente votre portefeuille de rachat (pour vos prochaines commandes)\n}{?income:• Income : {income} — ce qui est réellement crédité sur votre compte\n}{?voucher:• Shopping Voucher : {voucher} — bons d\'achat cumulés, utilisables sur la boutique OlyLife\n}\nLes montants sont en dollars US et indiqués avant la retenue de 20 %. L\'Income est le montant net, déjà retirable depuis Financial Management.\n\n💸 Pour recevoir vos commissions sur votre portefeuille, nous avons préparé un guide pas à pas (20 minutes, tout est expliqué) :\nhttps://www.waterlifehightech.com/wallet_olylife?p={prenom}\n\nAu programme : ouvrir votre portefeuille USDT (réseau TRC20), le faire enregistrer sur votre compte OlyLife avec un modèle d\'e-mail prêt à copier, puis lancer votre premier retrait.\n\n🗓 Le calendrier des retraits : OlyLife paie 2 fois par mois. Vous pouvez donc faire 2 demandes de retrait par mois — l\'une avant le 14, l\'autre avant le dernier jour du mois. OlyLife valide le 15 et le dernier jour du mois, confirme sous 24 h, puis il faut compter environ 7 jours pour recevoir les USDT à l\'adresse indiquée. Minimum 10 $, aucun frais.\n\n📱 Pour le portefeuille, l\'équipe utilise l\'application TAP. Le guide contient le lien d\'invitation de Jean-Charles : https://referral.withtap.com/jess_kaiz — en toute transparence, c\'est un lien de parrainage. Il ne change rien pour vous (mêmes conditions, aucun frais en plus) et il permet à l\'équipe de vous accompagner plus facilement.\n{?lienPlan:\n📘 Pour comprendre tout le plan de rémunération (les bonus, comment ils se déclenchent, et ce qui se passe quand vous parrainez 2 personnes) :\n{lienPlan}\n}{?lienRdv:\n📅 Et si vous voulez qu\'on le parcoure ensemble en 20 minutes : {lienRdv}\n}\nBravo pour ce premier pas 🌿\n{moi} — Water Life High Tech'};
+  MSG_DEFAULTS.wallet_guide={g:'Membre du réseau',l:'Wallet — guide « recevoir mes commissions » (tunnel)',vars:['prenom','lienWallet','lienTap','lienRdv','moi'],
+    t:'🎉 Félicitations {prenom} !\n\nVos premières commissions OlyLife sont arrivées sur votre solde. C\'est le moment de les recevoir sur votre portefeuille, sans frais.\n\nNous avons préparé pour vous un guide pas à pas (20 minutes, tout est expliqué) :\n👉 {lienWallet}\n\nAu programme :\n✅ ouvrir votre portefeuille USDT (réseau Tron / TRC20) avec l\'application TAP\n✅ le faire enregistrer sur votre compte OlyLife (modèle d\'e-mail prêt à copier)\n✅ lancer votre premier retrait depuis le back-office\n\n🗓 Bon à savoir : 2 retraits possibles par mois (demande avant le 14 et avant la fin du mois), validation le 15 et le dernier jour du mois, confirmation sous 24 h, fonds reçus environ 7 jours plus tard. Minimum 10 $, aucun frais.\n\n📱 Pour le portefeuille, l\'équipe utilise l\'application TAP : {lienTap} — en toute transparence, c\'est un lien d\'invitation ; il ne change rien pour vous (mêmes conditions, aucun frais en plus).\n\nJe reste à vos côtés pour le premier retrait si vous le souhaitez : un message et on le fait ensemble.{?lienRdv:\n📅 Ou choisissez un créneau : {lienRdv}}\n\nÀ votre santé et à votre succès 🌿\n{moi} — Water Life High Tech'};
+  MSG_DEFAULTS.wallet_email_support={g:'Membre du réseau',l:'Wallet — e-mail au support OlyLife pour enregistrer l\'adresse USDT (à envoyer par le membre)',vars:['nomComplet','idMembre','adresseWallet','supportEmail'],
+    t:'À : {supportEmail}\nObjet : Add USDT (TRC20) wallet to my account {idMembre} / Ajout de mon portefeuille USDT (TRC20)\n\nHello OlyLife Support,\n\nI am {nomComplet}, member ID {idMembre}.\nPlease register the following USDT (TRC20) wallet address on my account so that I can withdraw my bonus:\n\n{adresseWallet}\n\nNetwork: Tron (TRC20)\nAccount name: {nomComplet}\n\nThank you very much,\n{nomComplet}\n\n— — —\nBonjour le support OlyLife,\n\nJe suis {nomComplet}, ID membre {idMembre}.\nMerci d\'enregistrer sur mon compte l\'adresse de portefeuille USDT (TRC20) ci-dessus afin que je puisse retirer mes bonus.\n\nCordialement,\n{nomComplet}'};
+  MSG_DEFAULTS.wallet_retrait={g:'Membre du réseau',l:'Wallet — marche à suivre pour la demande de retrait (Bonus-Wallet Withdraw)',vars:['prenom','adresseWallet','lienWallet','moi'],
+    t:'Bonjour {prenom} 💸\n\nVotre wallet est enregistré chez OlyLife : vous pouvez maintenant demander votre premier retrait. Voici la marche à suivre, 2 minutes :\n\n1️⃣ Connectez-vous au back-office OlyLife → menu Financial Management → Bonus-Wallet Withdraw.\n2️⃣ Vérifiez l\'en-tête : « Bank Name » doit afficher USDT (TRC20) et « Bank Account Number » votre adresse{?adresseWallet: ({adresseWallet})}. Si ce n\'est pas le cas, dites-le-moi : c\'est le support qui doit l\'ajouter.\n3️⃣ « Withdrawal amount » : le montant souhaité (minimum 10 $, au maximum votre solde « Your account balance »).\n4️⃣ « Login Password » : votre mot de passe de connexion au back-office (celui de l\'étape de connexion, pas un code bancaire).\n5️⃣ Submit ✅ — la demande apparaît en bas de la page en statut « Review » (vous pouvez encore l\'annuler), puis « Approved » après validation.\n\n🗓 Le calendrier : OlyLife valide les demandes le 15 et le dernier jour du mois, confirme sous 24 h, et les USDT arrivent sur votre wallet environ 7 jours plus tard. Vous pouvez faire 2 demandes par mois (avant le 14 et avant la fin du mois). Aucun frais.\n\nLe guide complet reste disponible ici : {lienWallet}\n\nDites-moi quand c\'est fait, ou appelez-moi pour qu\'on le fasse ensemble 😊\n{moi} — Water Life High Tech'};
   MSG_DEFAULTS.offre={g:'Prospect',l:'Offre de commande OlyLife (lien personnel)',vars:['prenom','appareilsOffre','montantOffre','financementOffre','validiteOffre','lienOffre','lienRdv','moi'],
     t:'Bonjour {prenom},\n\nComme convenu, voici votre proposition personnalisée : {appareilsOffre}.\n\n👉 {lienOffre}\n\nVous y trouverez le détail, un bouton « En savoir plus » pour chaque appareil, et le montant ({montantOffre}, frais OlyLife compris). Elle reste valable {validiteOffre} jours.\n\n💳 Paiement en plusieurs fois possible au moment de la commande (estimation Klarna) : {financementOffre} — ou PayPal.\n\nUn doute, une question ? Je suis là.{?lienRdv: Pour en parler de vive voix, choisissez un créneau : {lienRdv}}\n\n{moi}'};
   MSG_DEFAULTS.offre_relance={g:'Prospect',l:'Relance d\'une offre de commande (J+7)',vars:['prenom','montantOffre','jours','lienOffre','lienRdv','moi'],
@@ -5103,6 +5120,7 @@ function oOpenF(id){
     +ordViews(c).map(function(v){return merciHtml(v)+kitHtml(v)+logiHtml(v);}).join('')
     +factHtml(c)
     +accHtml(c)
+    +walHtml(c)
     +recoHtml(c)
     +evtHtml(c)
     +odSec('Journal des actions ('+((c.journal||[]).length)+')',jrnHtml(c),true)
@@ -6945,6 +6963,95 @@ function evtSave(list,msg){
     else oT(d&&d.error==='forbidden'?'Droit insuffisant pour modifier les événements':'Enregistrement impossible — mettez à jour le script serveur (v3.64)','e');
     oEvtRender();
   }).catch(function(){oT('Hors ligne — l\'événement sera à ré-enregistrer une fois connecté','w');});
+}
+
+// ═════════════════ v3.64 — COMMISSIONS & WALLET : parcours « recevoir ses commissions » ═════════════════
+// c.wallet = { guide:{le,par,canal}, adresse:'T…', cree:{le,par}, enregistre:{le,par,envoyeLe}, retrait:{le,par,date,montant}, recu:{le,par,date} }
+var WALLET_TUNNEL='https://www.waterlifehightech.com/wallet_olylife';
+var WALLET_TAP='https://referral.withtap.com/jess_kaiz';
+var WALLET_SUPPORT='systemcs@olylifeint.com';
+var WAL_STEPS=[
+  {k:'commission',ic:'🎉',l:'1ʳᵉ commission expliquée',h:'Le relevé « Bonus Statement » décodé avec la personne (retenue 20 %, income net, voucher).'},
+  {k:'guide',ic:'📱',l:'Guide wallet envoyé',h:'Le tunnel « Recevoir mes commissions » : ouvrir un portefeuille USDT (TRC20) avec l\'app TAP.'},
+  {k:'cree',ic:'🪪',l:'Wallet USDT (TRC20) créé',h:'La personne a son adresse (commence par T…). Notez-la ici pour préparer l\'e-mail au support.'},
+  {k:'enregistre',ic:'✉️',l:'Wallet enregistré chez OlyLife',h:'E-mail bilingue au support OlyLife (ID membre + adresse) → le BO affiche « Bank Name : USDT (TRC20) ».'},
+  {k:'retrait',ic:'💸',l:'1ʳᵉ demande de retrait faite',h:'Financial Management → Bonus-Wallet Withdraw : montant + mot de passe de connexion → Submit. Statut « Review ».'},
+  {k:'recu',ic:'✅',l:'1ᵉʳ retrait reçu',h:'Statut « Approved », USDT reçus sur le wallet (~7 jours après la validation du 15 ou de fin de mois).'}
+];
+function walOf(c){return(c&&c.wallet&&typeof c.wallet==='object')?c.wallet:{};}
+function walDone(c,k){if(k==='commission'){var a=(c.actions||{}).premiereCommission;return!!(a&&a.done);}var w=walOf(c);return!!(w[k]&&w[k].le);}
+function walStep(c){for(var i=0;i<WAL_STEPS.length;i++){if(!walDone(c,WAL_STEPS[i].k))return i;}return WAL_STEPS.length;}
+function walEligible(c){return!!(c&&(c.memberIdOlyLife||cStatut(c)==='reseau'));}
+function walVars(c){var v=tplVars(c,'fr');v.lienWallet=tunnelUrl(WALLET_TUNNEL,c);v.lienTap=WALLET_TAP;v.supportEmail=WALLET_SUPPORT;v.idMembre=c.memberIdOlyLife||'';v.nomComplet=((c.prenom||'')+' '+(c.nom||'')).trim();v.adresseWallet=walOf(c).adresse||'';v.lienPlan=commPlanUrl();v.lienRdv=rdvUrl();return v;}
+function walSet(c,k,extra){c.wallet=Object.assign({},walOf(c));c.wallet[k]=Object.assign({le:new Date().toISOString(),par:PARTNER_NOM()},extra||{});}
+function walUnset(c,k){c.wallet=Object.assign({},walOf(c));delete c.wallet[k];}
+function walHtml(c){
+  if(!walEligible(c))return'';
+  var step=walStep(c),w=walOf(c);
+  var rows=WAL_STEPS.map(function(s,i){
+    var done=walDone(c,s.k),cur=i===step,info=s.k==='commission'?((c.actions||{}).premiereCommission||{}):(w[s.k]||{});
+    var when=done?(info.doneAt||info.le):'',par=info.par||'';
+    var extra='';
+    if(s.k==='cree')extra='<div style="margin-top:6px;display:flex;gap:6px;align-items:center"><input class="ofc" id="wal-adr" value="'+esc(w.adresse||'')+'" placeholder="Adresse USDT TRC20 (T…)" style="font-family:monospace;font-size:12px;padding:7px 10px" onchange="walAdr(\''+c.id+'\',this.value)">'+(w.adresse?'<button type="button" class="ob bgh bsm" onclick="sendCopy(\''+esc(w.adresse)+'\',\'Adresse copiée\')">📋</button>':'')+'</div>';
+    if(s.k==='enregistre'&&!done&&info.envoyeLe)extra='<div style="font-size:11.5px;color:var(--t2);margin-top:2px">✉️ Modèle préparé le '+fD(info.envoyeLe)+' — cochez « Fait » quand le BO affiche USDT (TRC20) + l\'adresse.</div>';
+    if(s.k==='retrait'&&done&&info.montant)extra='<div style="font-size:11.5px;color:var(--t2);margin-top:2px">Demande du '+fD(info.date||info.le)+' · '+esc(info.montant)+' USD'+(info.montant?' → paiement attendu vers le '+walPaiementPrevu(info.date||info.le):'')+'</div>';
+    var btns='';
+    if(s.k==='commission')btns='<button type="button" class="ob '+(done?'bgh':'bgold')+' bsm" onclick="oCommOpen(\''+c.id+'\')">🎉 '+(done?'Renvoyer':'Expliquer')+'</button>';
+    else if(s.k==='guide')btns='<button type="button" class="ob '+(done?'bgh':'bgold')+' bsm" onclick="oWalMsg(\''+c.id+'\',\'wallet_guide\',\'guide\')">📤 '+(done?'Renvoyer le guide':'Envoyer le guide')+'</button>';
+    else if(s.k==='enregistre')btns='<button type="button" class="ob bgh bsm" onclick="oWalMsg(\''+c.id+'\',\'wallet_email_support\',\'\')">✉️ E-mail au support (modèle)</button>';
+    else if(s.k==='retrait')btns='<button type="button" class="ob '+(done?'bgh':'bgold')+' bsm" onclick="oWalMsg(\''+c.id+'\',\'wallet_retrait\',\'\')">📤 '+(done?'Renvoyer la marche à suivre':'Expliquer la demande de retrait')+'</button>';
+    if(s.k!=='commission')btns+=done?'<button type="button" class="ob bgh bsm" title="Annuler la coche" onclick="walToggle(\''+c.id+'\',\''+s.k+'\')">↩︎</button>':'<button type="button" class="ob bgr bsm" onclick="walToggle(\''+c.id+'\',\''+s.k+'\')">✅ Fait</button>';
+    return'<div class="od-row" style="align-items:flex-start;gap:8px;'+(cur?'background:var(--goldp);border-radius:10px;':'')+(done?'':'')+'"><span style="font-size:18px;flex:0 0 auto;line-height:1.3">'+(done?'✅':cur?s.ic:'<span style="opacity:.35">'+s.ic+'</span>')+'</span><span class="od-lbl" style="flex:1;max-width:none;min-width:0"><b style="color:'+(done?'var(--gr)':cur?'var(--tx)':'var(--t3)')+'">'+s.l+'</b>'+(done&&when?' <small style="color:var(--t3)">· '+fD(when)+(par?' · '+esc(par):'')+'</small>':'')+(cur||done?'<br><small style="color:var(--t3)">'+s.h+'</small>':'')+extra+'</span><span style="display:flex;flex-direction:column;gap:4px;flex:0 0 auto;align-items:flex-end">'+btns+'</span></div>';
+  }).join('');
+  var head='<div style="padding:10px 16px 4px;font-size:12px;color:var(--t2);line-height:1.55">'+(step>=WAL_STEPS.length?'🏁 Parcours terminé : les commissions arrivent sur son wallet.':'Étape <b>'+(step+1)+'/'+WAL_STEPS.length+'</b> · '+WAL_STEPS[step].l+'. 🗓 Retraits : 2 par mois (demande avant le 14 et avant la fin du mois), validation le 15 et le dernier jour, USDT reçus ~7 jours après.')+' <a style="color:var(--aqua);cursor:pointer" onclick="oWalOpen()">Vue d\'ensemble ↗</a></div>';
+  return odSec('💰 Commissions & wallet'+(step<WAL_STEPS.length?' ('+step+'/'+WAL_STEPS.length+')':' ✅'),head+rows,step>0&&step<WAL_STEPS.length);
+}
+function walPaiementPrevu(dateIso){var d=new Date((dateIso||'').slice(0,10)+'T12:00:00');if(isNaN(d))return'';var v=d.getDate()<=14?new Date(d.getFullYear(),d.getMonth(),15):new Date(d.getFullYear(),d.getMonth()+1,0);var r=new Date(v);r.setDate(r.getDate()+8);return fD(ymd(r));}
+function walAdr(cid,v){var c=OC.find(function(x){return x.id===cid;});if(!c)return;v=(v||'').trim();c.wallet=Object.assign({},walOf(c),{adresse:v});if(v&&!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v))oT('⚠️ Une adresse TRC20 commence par T et compte 34 caractères — vérifiez','w');if(v&&!walDone(c,'cree'))walSet(c,'cree');jrnAdd(c,'systeme','💰 Adresse wallet USDT notée'+(v?' : '+v:' (effacée)'));oPush([c]);oOpenF(cid);}
+function walToggle(cid,k){var c=OC.find(function(x){return x.id===cid;});if(!c)return;var s=WAL_STEPS.find(function(x){return x.k===k;});
+  if(walDone(c,k)){walUnset(c,k);jrnAdd(c,'systeme','💰 '+s.l+' — coche annulée');}
+  else{var extra={};
+    if(k==='retrait'){var m=prompt('Montant demandé (USD) :','');if(m===null)return;var d=prompt('Date de la demande (AAAA-MM-JJ) :',todayYMD());if(d===null)return;extra={montant:(m||'').trim(),date:(d||'').trim()||todayYMD()};}
+    if(k==='recu'){var d2=prompt('Date de réception (AAAA-MM-JJ) :',todayYMD());if(d2===null)return;extra={date:(d2||'').trim()||todayYMD()};}
+    walSet(c,k,extra);jrnAdd(c,'fait','💰 '+s.l+(extra.montant?' — '+extra.montant+' USD':'')+(extra.date?' ('+fD(extra.date)+')':''));
+    if(k==='recu')emojiBurst(['💸','🎉','🌿']);}
+  oPush([c]);oOpenF(cid);
+}
+function oWalMsg(cid,tpl,markKey){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;
+  var text=renderTpl(tplText(tpl),walVars(c));
+  if(tpl==='wallet_email_support'){
+    if(!walOf(c).adresse){oT('Notez d\'abord l\'adresse du wallet (étape « Wallet créé »)','w');}
+    sendCopy(text,'✉️ E-mail prêt — copié. À envoyer depuis l\'adresse e-mail du compte OlyLife de '+(c.prenom||'')+' à '+WALLET_SUPPORT);
+    if(!walDone(c,'enregistre')){walSet(c,'enregistre',{envoyeLe:new Date().toISOString(),confirme:false});c.wallet.enregistre.le='';}   // e-mail préparé, pas encore confirmé
+    jrnAdd(c,'note','✉️ Modèle d\'e-mail « enregistrer mon wallet » préparé pour le support OlyLife');oPush([c]);oOpenF(cid);return;
+  }
+  var canal=canalCode(c),num=String(c.tel||'').replace(/\D/g,'');
+  if((canal==='wa'||canal==='sms'||canal==='signal')&&!num){if(c.email)canal='mail';else{sendCopy(text,'📋 Message copié');return;}}
+  if(canal==='mail'&&!c.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié');return;}}
+  sendVia(canal,num,text,c.email);
+  if(markKey&&!walDone(c,markKey))walSet(c,markKey,{canal:canal});
+  jrnAdd(c,'fait',(tpl==='wallet_guide'?'📱 Guide wallet envoyé':'💸 Marche à suivre « demande de retrait » envoyée')+' par '+(CANAL_LBL[canal]||canal));
+  oPush([c]);oOpenF(cid);oT('📤 Message envoyé','s');
+}
+// ── Vue d'ensemble (Ressources → Commissions & wallet) ──
+function oWalOpen(){oWalRender();oSheetOpen('owal');}
+function oWalClose(){oSheetClose('owal');}
+function oWalRender(){
+  var l=OC.filter(walEligible).map(function(c){return{c:c,s:walStep(c)};}).sort(function(a,b){return a.s-b.s||((a.c.nom||'')<(b.c.nom||'')?-1:1);});
+  var q=(document.getElementById('wal-q')?val('wal-q'):'').toLowerCase().trim();
+  if(q)l=l.filter(function(x){return((x.c.prenom||'')+' '+(x.c.nom||'')+' '+(x.c.memberIdOlyLife||'')).toLowerCase().indexOf(q)>=0;});
+  var counts=WAL_STEPS.map(function(s,i){return l.filter(function(x){return x.s===i;}).length;}),fin=l.filter(function(x){return x.s>=WAL_STEPS.length;}).length;
+  var today=new Date(),dd=today.getDate(),next=dd<=14?'le 14 (validation le 15)':'le dernier jour du mois (validation ce jour-là)';
+  var h='<div class="os-note" style="margin-bottom:12px"><b>Recevoir ses commissions OlyLife, en 6 étapes.</b> Chaque membre du réseau a ce parcours sur sa fiche (section « 💰 Commissions & wallet »). Ici : qui en est où, et les outils.<br>🗓 <b>Prochaine échéance de demande : '+next+'</b> — 2 retraits par mois, confirmation sous 24 h, USDT (TRC20) reçus ~7 jours après. Minimum 10 $, 0 frais.</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><a class="ob bgh" style="text-decoration:none;padding:8px 12px;font-size:12px" href="'+esc(WALLET_TUNNEL)+'" target="_blank" rel="noopener">🌐 Tunnel « Recevoir mes commissions » ↗</a><a class="ob bgh" style="text-decoration:none;padding:8px 12px;font-size:12px" href="https://www.olylife.com/?p=Home&c=Reward&a=cashout" target="_blank" rel="noopener">🏦 BO OlyLife → Bonus-Wallet Withdraw ↗</a><button type="button" class="ob bgh" style="padding:8px 12px;font-size:12px" onclick="sendCopy(\''+esc(WALLET_SUPPORT)+'\',\'Adresse du support copiée\')">✉️ '+esc(WALLET_SUPPORT)+'</button></div>'
+    +'<div class="evt-stats" style="margin-bottom:12px">'+WAL_STEPS.map(function(s,i){return'<a style="cursor:default">'+s.ic+' <b>'+counts[i]+'</b> '+(i===0?'à expliquer':'en attente : '+s.l)+'</a>';}).join('')+'<a style="cursor:default;background:var(--goldp);border-color:var(--gold)">🏁 <b>'+fin+'</b> terminé(s)</a></div>'
+    +'<input class="ofc" id="wal-q" value="'+esc(q)+'" placeholder="🔍 Rechercher un membre…" oninput="oWalRender()" style="margin-bottom:10px">'
+    +'<div class="os-note" style="margin-bottom:12px;font-size:12px"><b>Marche à suivre dans le BO (étape 5)</b> : Financial Management → <b>Bonus-Wallet Withdraw</b> → vérifier que « Bank Name » affiche <b>USDT (TRC20)</b> et l\'adresse du wallet (sinon : étape 4, e-mail au support) → « Withdrawal amount » (≥ 10, ≤ solde) → « Login Password » = mot de passe de connexion au BO → <b>Submit</b>. La demande apparaît en bas en statut <b>Review</b> (annulable), puis <b>Approved</b>.</div>';
+  if(!l.length)h+='<div class="d-empty" style="padding:24px;text-align:center">Aucun membre du réseau'+(q?' ne correspond':'')+'.</div>';
+  else h+=l.map(function(x){var c=x.c,s=x.s,st=s>=WAL_STEPS.length?null:WAL_STEPS[s];return'<div class="evt-pick-row" onclick="oWalClose();oOpenF(\''+c.id+'\')"><div style="min-width:0;display:flex;align-items:center;gap:10px">'+cAv(c)+'<div><b>'+esc((c.prenom||'')+' '+(c.nom||''))+'</b>'+(c.memberIdOlyLife?' <small style="color:var(--t3)">'+esc(c.memberIdOlyLife)+'</small>':'')+'<br><small style="color:var(--t3)">'+(st?'Étape '+(s+1)+'/'+WAL_STEPS.length+' · '+st.ic+' '+st.l:'🏁 Parcours terminé')+(walOf(c).adresse?' · wallet ✔':'')+'</small></div></div><div style="display:flex;gap:3px;flex:0 0 auto">'+WAL_STEPS.map(function(w,i){return'<span title="'+w.l+'" style="width:10px;height:10px;border-radius:50%;display:inline-block;background:'+(i<s?'var(--gr)':i===s?'var(--gold)':'#E5E7EB')+'"></span>';}).join('')+'</div></div>';}).join('');
+  document.getElementById('owal-b').innerHTML=h;
+  var qi=document.getElementById('wal-q');if(qi&&q){qi.focus();try{qi.setSelectionRange(q.length,q.length);}catch(e){}}
 }
 
 // ═════════════════ PIPELINE ═════════════════
