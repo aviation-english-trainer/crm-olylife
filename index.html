@@ -2626,7 +2626,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.6 · 30/11';
+var APP_VERSION='v3.63.7 · 30/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -2937,7 +2937,7 @@ function oShowSetup(){
   document.getElementById('o-setup-pid').value=PARTNER_ID;
   document.getElementById('os-who').textContent=USER?('Connecté : '+USER.nom+' — '+roleLabel(ROLE())):'—';
   document.getElementById('os-url-txt').textContent=GAS_URL||'—';
-  document.getElementById('os-ver').textContent='Version '+APP_VERSION+(isStandalone()?' · application installée':' · navigateur');
+  document.getElementById('os-ver').innerHTML='Application '+esc(APP_VERSION)+(isStandalone()?' · application installée':' · navigateur')+'<br>Script serveur '+((CFG&&CFG.srv)?'<b>'+esc(CFG.srv)+'</b>'+(srvNum()<3064?' <span style="color:var(--rd)">— une version plus récente (3.64) est à déployer dans Apps Script</span>':' ✅'):'<span style="color:var(--t3)">inconnue (pas encore synchronisé)</span>');
   document.getElementById('os-code').textContent=CODE||'—';
   document.getElementById('os-admin-tools').style.display=can('administration')?'block':'none';
   document.getElementById('os-gest-tools').style.display=ROLE()!=='referent'?'block':'none';
