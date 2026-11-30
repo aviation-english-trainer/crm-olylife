@@ -1627,6 +1627,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
           <div class="ofg1"><label class="ofl">Prénom <span class="oreq">*</span></label><input type="text" class="ofc" id="fc-pr" placeholder="Sophie" autocomplete="off"></div>
           <div class="ofg1"><label class="ofl">Téléphone / WhatsApp <span class="oreq">*</span></label><input type="tel" class="ofc" id="fc-tel" placeholder="+33 6 12 34 56 78"></div>
           <div class="ofg1"><label class="ofl">E-mail</label><input type="email" class="ofc" id="fc-em" placeholder="contact@email.com"></div>
+          <div class="ofg1"><label class="ofl">2ᵉ téléphone <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--t3)">— fixe, autre portable (facultatif)</span></label><input type="tel" class="ofc" id="fc-tel2" placeholder="+33 4 93 00 00 00"></div>
           <div class="ofg1"><label class="ofl">Pays</label><input type="text" class="ofc" id="fc-pays" placeholder="France"></div>
           <div class="ofg1"><label class="ofl">Ville</label><input type="text" class="ofc" id="fc-vil" placeholder="Paris"></div>
           <div class="ofg1"><label class="ofl">🧾 Adresse <span style="color:var(--t3);font-weight:400;font-size:11px">— adresse de facturation, et de livraison par défaut</span></label><input type="text" class="ofc" id="fc-adr" placeholder="81 Chemin de Crémat, BAT 1" autocomplete="off"></div>
@@ -2443,6 +2444,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div id="dc-sugg" class="rq-sugg" style="display:none"></div>
     </div>
     <div id="dc-match" style="display:none;font-size:12px;color:var(--gr);margin-top:6px"></div>
+    <div class="ofg1" style="margin-top:10px"><label class="ofl">🤝 De la part de — recommandé(e) par <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--t3)">(facultatif)</span></label><input type="text" class="ofc" id="dc-via" placeholder="Nom d'un contact du CRM, ou d'une personne extérieure" autocomplete="off" oninput="dcViaSuggest()" onfocus="dcViaSuggest()"><div id="dc-via-sugg" class="rq-sugg" style="display:none"></div><div id="dc-via-info" style="font-size:12px;color:var(--t2);margin-top:4px;line-height:1.5"></div></div>
     <div class="ofg1" style="margin-top:10px"><label class="ofl">Ce qui l'intéresse (plusieurs possibles)</label><div id="dc-int" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>
     <div style="font-size:12px;color:var(--t3);margin-top:8px" id="dc-sign"></div>
     <label class="ochk-row" style="margin-top:10px"><input type="checkbox" id="dc-create" checked><span>Créer la fiche contact (Prospect) si elle n'existe pas encore</span></label>
@@ -2626,7 +2628,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.63.8 · 30/11';
+var APP_VERSION='v3.63.9 · 30/11';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -4609,6 +4611,7 @@ function qiHtml(c){
   var adr=[c.adresse,[c.cp,c.ville].filter(Boolean).join(' '),c.pays].filter(Boolean).join(', ');
   var trk=c.tracking?(trackingUrl(c.transporteur,c.tracking)?'<a href="'+trackingUrl(c.transporteur,c.tracking)+'" target="_blank" rel="noopener" style="color:var(--aqua)">'+esc(c.tracking)+' ↗</a>':esc(c.tracking)):'';
   return li('📞','Tél.',c.tel?'<a href="tel:'+esc(c.tel)+'" style="color:var(--tx)">'+esc(c.tel)+'</a>':'')
+    +(c.tel2?li('☎️','2ᵉ tél.','<a href="tel:'+esc(c.tel2)+'" style="color:var(--tx)">'+esc(c.tel2)+'</a>'):'')
     +li('✉️','E-mail',c.email?'<a href="mailto:'+esc(c.email)+'" style="color:var(--tx)">'+esc(c.email)+'</a>':'')
     +li('📍','Adresse',esc(adr))
     +li('🆔','Member ID',esc(allEAs(c).join(' · ')))
@@ -5100,6 +5103,7 @@ function oOpenF(id){
     +ordViews(c).map(function(v){return merciHtml(v)+kitHtml(v)+logiHtml(v);}).join('')
     +factHtml(c)
     +accHtml(c)
+    +recoHtml(c)
     +evtHtml(c)
     +odSec('Journal des actions ('+((c.journal||[]).length)+')',jrnHtml(c),true)
     +((c.avances&&c.avances.length)||can('avances')||can('echeancier')?odSec('💶 Avances / dons reçus'+((c.avances||[]).length?' ('+c.avances.length+')':''),avListHtml(c),avanceEnCours(c)):'')
@@ -5164,7 +5168,7 @@ function oEdit(id,focus){
   document.getElementById('fc-eid').value=id;
   flPayInit(c.paiement);
   oBuildBoList();
-  var map={'fc-nm':c.nom,'fc-pr':c.prenom,'fc-tel':c.tel,'fc-em':c.email,'fc-pays':c.pays,'fc-vil':c.ville,'fc-adr':c.adresse,'fc-cp':c.cp,'fo-rang':c.rangOly,'fo-bo':c.boCompte,'fl-idcard':c.pieceId,'liv-nm':c.livNom,'liv-pr':c.livPrenom,'liv-tel':c.livTel,'liv-em':c.livEmail,'liv-adr':c.livAdresse,'liv-cp':c.livCp,'liv-vil':c.livVille,'liv-pays':c.livPays,'fact-adr':c.factAdresse,'fact-cp':c.factCp,'fact-vil':c.factVille,'fact-pays':c.factPays,'fc-ref':c.refere,'fc-suivi':c.suiviPar,'fc-etape':c.etape,'fc-qualif':c.qualification,'fc-canal':c.canal,'fc-registre':c.registre,'fc-civ':c.civilite,'fc-obj':c.objectifs,'fl-numcmd':c.numCommande,'fl-memberid':c.memberIdOlyLife,'fl-datecmd':c.dateCommande,'fl-transp':c.transporteur,'fl-tracking':c.tracking,'fl-datelivr':c.dateLivraison,'fi-date':c.dateInstall,'fi-recu':c.dateReception,'fi-notes':c.notesUsage,'ft-texte':c.temoignageTexte,'fe-sponsor':c.sponsor,'fe-placement':c.placement,'fe-cote':c.cote,'fe-gen':c.generation,'fe-rang':c.rang,'fc-notes':c.notes};
+  var map={'fc-nm':c.nom,'fc-pr':c.prenom,'fc-tel':c.tel,'fc-tel2':c.tel2||'','fc-em':c.email,'fc-pays':c.pays,'fc-vil':c.ville,'fc-adr':c.adresse,'fc-cp':c.cp,'fo-rang':c.rangOly,'fo-bo':c.boCompte,'fl-idcard':c.pieceId,'liv-nm':c.livNom,'liv-pr':c.livPrenom,'liv-tel':c.livTel,'liv-em':c.livEmail,'liv-adr':c.livAdresse,'liv-cp':c.livCp,'liv-vil':c.livVille,'liv-pays':c.livPays,'fact-adr':c.factAdresse,'fact-cp':c.factCp,'fact-vil':c.factVille,'fact-pays':c.factPays,'fc-ref':c.refere,'fc-suivi':c.suiviPar,'fc-etape':c.etape,'fc-qualif':c.qualification,'fc-canal':c.canal,'fc-registre':c.registre,'fc-civ':c.civilite,'fc-obj':c.objectifs,'fl-numcmd':c.numCommande,'fl-memberid':c.memberIdOlyLife,'fl-datecmd':c.dateCommande,'fl-transp':c.transporteur,'fl-tracking':c.tracking,'fl-datelivr':c.dateLivraison,'fi-date':c.dateInstall,'fi-recu':c.dateReception,'fi-notes':c.notesUsage,'ft-texte':c.temoignageTexte,'fe-sponsor':c.sponsor,'fe-placement':c.placement,'fe-cote':c.cote,'fe-gen':c.generation,'fe-rang':c.rang,'fc-notes':c.notes};
   Object.keys(map).forEach(function(k){var el=document.getElementById(k);if(!el)return;if(k==='fc-ref'){var refVal=map[k]||'';var found=false;for(var i=0;i<el.options.length;i++){if(el.options[i].value===refVal){el.value=refVal;found=true;break;}}if(!found&&refVal){var opt=document.createElement('option');opt.value=refVal;opt.textContent=refVal;el.insertBefore(opt,el.options[el.options.length-1]);el.value=refVal;}document.getElementById('fc-ref-autre').style.display='none';}else{el.value=map[k]||'';}});
   document.getElementById('fc-ctags').value=(c.ctags||[]).join(', ');renderCtagsChips();updateRefListByTags((c.ctags||[]));
   var cs=suivisDe(c);document.querySelectorAll('.fc-sui').forEach(function(x){x.checked=cs.indexOf(x.value)>=0;x.parentNode.classList.toggle('on',x.checked);});
@@ -5187,7 +5191,7 @@ function oReset(){
   document.getElementById('fc-eid').value='';EID=null;
   flPayInit(null);
   oBuildBoList();
-  ['fc-nm','fc-pr','fc-tel','fc-em','fc-pays','fc-vil','fc-adr','fc-cp','fo-bo','fl-idcard','liv-nm','liv-pr','liv-tel','liv-em','liv-adr','liv-cp','liv-vil','liv-pays','fact-adr','fact-cp','fact-vil','fact-pays','fc-obj','fl-numcmd','fl-memberid','fl-datecmd','fl-transp','fl-tracking','fl-datelivr','fi-date','fi-notes','ft-texte','fe-sponsor','fe-placement','fe-gen','fc-notes'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  ['fc-nm','fc-pr','fc-tel','fc-tel2','fc-em','fc-pays','fc-vil','fc-adr','fc-cp','fo-bo','fl-idcard','liv-nm','liv-pr','liv-tel','liv-em','liv-adr','liv-cp','liv-vil','liv-pays','fact-adr','fact-cp','fact-vil','fact-pays','fc-obj','fl-numcmd','fl-memberid','fl-datecmd','fl-transp','fl-tracking','fl-datelivr','fi-date','fi-notes','ft-texte','fe-sponsor','fe-placement','fe-gen','fc-notes'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('fc-etape').value='Prospect';document.getElementById('fc-qualif').value='Chaud';document.getElementById('fc-canal').value='WhatsApp';document.getElementById('fc-registre').value='pro';document.getElementById('fc-civ').value='';
   document.getElementById('fc-suivi').value='';document.querySelectorAll('.fc-sui').forEach(function(x){x.checked=false;x.parentNode.classList.remove('on');});
   document.getElementById('fc-ref').value='';
@@ -5231,7 +5235,7 @@ function oSave(){
   var prods=[];document.querySelectorAll('#opg .oprd input:checked').forEach(function(cb){prods.push(cb.value);});
   var isRef=(ROLE()==='referent');
   var data={
-    nom:nm.toUpperCase(),prenom:pr,tel:tel,email:document.getElementById('fc-em').value,pays:document.getElementById('fc-pays').value,ville:document.getElementById('fc-vil').value,
+    nom:nm.toUpperCase(),prenom:pr,tel:tel,tel2:normPhone(document.getElementById('fc-tel2').value.trim()),email:document.getElementById('fc-em').value,pays:document.getElementById('fc-pays').value,ville:document.getElementById('fc-vil').value,
     adresse:val('fc-adr'),cp:val('fc-cp'),rangOly:val('fo-rang'),pieceId:val('fl-idcard'),essaiOk:(function(){var m=val('fo-essai-mode');return m==='gratuit'||m==='payant';}()),essaiMode:val('fo-essai-mode'),essaiMontant:val('fo-essai-mode')==='payant'?(parseFloat(val('fo-essai-mt'))||0):0,essaiDevise:val('fo-essai-dev'),
     livNom:val('liv-nm'),livPrenom:val('liv-pr'),livTel:val('liv-tel'),livEmail:val('liv-em'),livAdresse:val('liv-adr'),livCp:val('liv-cp'),livVille:val('liv-vil'),livPays:val('liv-pays'),
     factAdresse:val('fact-adr'),factCp:val('fact-cp'),factVille:val('fact-vil'),factPays:val('fact-pays'),
@@ -6518,7 +6522,7 @@ function filterContacts(q,o){
     if(VIEW_AS_TAG&&!(c.ctags&&c.ctags.indexOf(VIEW_AS_TAG)>=0))return false;
     if(q){
       var hay=((c.nom||'')+' '+(c.prenom||'')+' '+(c.email||'')+' '+(c.ville||'')+' '+(c.pays||'')+' '+(c.refere||'')+' '+(c.numCommande||'')+' '+(c.memberIdOlyLife||'')+' '+(c.tracking||'')+' '+(c.ctags||[]).join(' ')+' '+(c.comptes||[]).map(function(k){return[k.memberIdOlyLife,k.numCommande,k.tracking].join(' ');}).join(' ')+' '+(c.factures||[]).map(function(f){return f.docNo||'';}).join(' ')+' '+evtNamesOf(c)).toLowerCase();
-      var tel=(c.tel||'').replace(/\D/g,'');
+      var tel=(c.tel||'').replace(/\D/g,'')+' '+(c.tel2||'').replace(/\D/g,'');
       if(hay.indexOf(q)<0&&!(qd.length>=3&&tel.indexOf(qd)>=0))return false;
     }
     if(ACTIVE_FILTER&&c.etape!==ACTIVE_FILTER)return false;
@@ -7959,7 +7963,7 @@ function oDecInts(){var l=[];document.querySelectorAll('#dc-int input:checked').
 function oDecContact(){return{prenom:val('dc-pr').trim(),nom:val('dc-nm').trim(),tel:val('dc-tel').trim(),email:val('dc-em').trim()};}
 function oDecPrev(){var e=document.getElementById('dc-prev');if(!e)return;var c=oDecContact();if(!c.prenom)c.prenom='…';e.textContent=msgDecouverte(c,oDecInts());var lk=document.getElementById('dc-link'),u=decouverteUrl(oDecContact());if(lk)lk.innerHTML=u?'<a href="'+esc(u)+'" target="_blank" style="color:var(--gold)">'+esc(u)+'</a>':'⚠️ Lien indisponible (script Google à mettre à jour, v3.9+)';}
 function oDecOpen(cid){
-  ['dc-pr','dc-nm','dc-tel','dc-em'].forEach(function(id){document.getElementById(id).value='';});
+  ['dc-pr','dc-nm','dc-tel','dc-em','dc-via'].forEach(function(id){document.getElementById(id).value='';});DC_VIA=null;dcViaInfo();
   document.getElementById('dc-create').checked=true;document.getElementById('dc-camp').checked=false;RQ_CID='';
   document.getElementById('dc-match').style.display='none';document.getElementById('dc-sugg').style.display='none';
   var box=document.getElementById('dc-int');if(!box.children.length)box.innerHTML=INTERETS.map(function(i){return'<label class="oprd" onclick="oTP(this);setTimeout(oDecPrev,0)"><input type="checkbox" value="'+esc(i)+'"> '+esc(i)+'</label>';}).join('');
@@ -7969,6 +7973,50 @@ function oDecOpen(cid){
   oDecPrev();oSheetOpen('odec');
 }
 function oDecClose(){oSheetClose('odec');}
+// v3.63.9 — « De la part de » : l'apporteur est un contact du CRM (rattachement dans les deux sens) ou une personne extérieure (nom noté, fiche créable)
+var DC_VIA=null;
+function dcViaNom(c){return((c.prenom||'')+' '+(c.nom||'')).trim();}
+function dcViaSuggest(){
+  var inp=document.getElementById('dc-via'),box=document.getElementById('dc-via-sugg'),q=rqNorm(inp.value);
+  if(DC_VIA&&rqNorm(DC_VIA.nom)!==q)DC_VIA=null;dcViaInfo();
+  if(q.length<2){box.style.display='none';return;}
+  var list=OC.filter(function(c){if(RQ_CID&&c.id===RQ_CID)return false;var a=rqNorm(dcViaNom(c)),b=rqNorm((c.nom||'')+' '+(c.prenom||''));return a.indexOf(q)>=0||b.indexOf(q)>=0;}).slice(0,6);
+  if(!list.length){box.style.display='none';return;}
+  box.innerHTML=list.map(function(c){return'<button type="button" onclick="dcViaPick(\''+c.id+'\')">'+cAv(c)+'<div><b>'+esc(dcViaNom(c))+'</b><small>'+esc(c.tel||'sans téléphone')+' · '+esc((STATUT_DEF[cStatut(c)]||{}).l||'')+'</small></div></button>';}).join('');
+  box.style.display='block';
+}
+function dcViaPick(id){var c=OC.find(function(x){return x.id===id;});if(!c)return;DC_VIA={cid:c.id,nom:dcViaNom(c)};document.getElementById('dc-via').value=DC_VIA.nom;document.getElementById('dc-via-sugg').style.display='none';dcViaInfo();oDecPrev();}
+function dcViaInfo(){
+  var e=document.getElementById('dc-via-info');if(!e)return;var t=(val('dc-via')||'').trim();
+  if(DC_VIA)e.innerHTML='✅ Contact du CRM : <b>'+esc(DC_VIA.nom)+'</b> sera noté(e) comme apporteur sur la nouvelle fiche, et la recommandation apparaîtra sur la sienne (section « 🤝 Personnes recommandées »).';
+  else if(t)e.innerHTML='ℹ️ Personne hors CRM : son nom sera noté tel quel sur la fiche. <a style="color:var(--gold);cursor:pointer" onclick="dcViaCreate()">➕ Créer sa fiche d\'apporteur d\'affaires</a> pour la retrouver et la remercier plus tard.';
+  else e.innerHTML='';
+}
+function dcViaCreate(){
+  var t=(val('dc-via')||'').trim();if(!t)return;
+  var tel=prompt('Téléphone de '+t+' (obligatoire pour créer sa fiche) :','');if(tel===null)return;tel=tel.trim();
+  if(tel9(tel).length<9){oT('Numéro incomplet','e');return;}
+  var dup=OC.find(function(x){return tel9(x.tel)===tel9(tel);});if(dup){oT('Ce numéro est déjà celui de '+dcViaNom(dup)+' — fiche reliée','i');dcViaPick(dup.id);return;}
+  var parts=t.split(/\s+/),pr=parts[0],nm=parts.slice(1).join(' ')||'?';
+  var c={id:'c_'+Date.now(),createdAt:todayYMD(),actions:{},produits:[],nom:nm.toUpperCase(),prenom:pr,tel:normPhone(tel),email:'',etape:'Prospect',qualification:'Tiède',canal:'WhatsApp',registre:'pro',statut:ET2ST.Prospect,statutPar:PARTNER_NOM(),statutLe:new Date().toISOString(),interets:[],apporteur:true,referentId:PARTNER_ID,referentNom:PARTNER_NOM(),createdBy:PARTNER_NOM(),notes:'Apporteur d\'affaires — a recommandé un contact (découverte).'};
+  jrnAdd(c,'note','🤝 Fiche créée comme apporteur d\'affaires');OC.unshift(c);oPush([c]);
+  dcViaPick(c.id);oT('🤝 Fiche d\'apporteur créée pour '+dcViaNom(c),'s');oRefresh();
+}
+function dcViaApply(saved){
+  var t=(val('dc-via')||'').trim();if(!t||!saved)return;
+  var nom=DC_VIA?DC_VIA.nom:t;
+  if(saved.recommandePar===nom&&(!DC_VIA||saved.recommandeParId===DC_VIA.cid))return;
+  saved.recommandePar=nom;saved.recommandeParId=DC_VIA?DC_VIA.cid:'';saved.recommandeLe=todayYMD();
+  jrnAdd(saved,'note','🤝 Recommandé(e) par '+nom+(DC_VIA?'':' (personne hors CRM)'));
+  if(DC_VIA){var r=OC.find(function(x){return x.id===DC_VIA.cid;});if(r){jrnAdd(r,'note','🤝 A recommandé '+dcViaNom(saved)+' (découverte envoyée)');oPush([r]);}}
+}
+function recoHtml(c){
+  var l=OC.filter(function(x){return x.recommandeParId===c.id;});
+  var head=c.recommandePar?'<div style="padding:10px 16px 0;font-size:12.5px;color:var(--t2)">🤝 Recommandé(e) par <b>'+(c.recommandeParId&&OC.some(function(x){return x.id===c.recommandeParId;})?'<a style="color:var(--aqua);cursor:pointer" onclick="oOpenF(\''+c.recommandeParId+'\')">'+esc(c.recommandePar)+'</a>':esc(c.recommandePar)+' <small>(hors CRM)</small>')+'</b>'+(c.recommandeLe?' · '+fD(c.recommandeLe):'')+'</div>':'';
+  if(!l.length&&!head)return'';
+  var rows=l.map(function(x){var st=STATUT_DEF[cStatut(x)]||{};return'<div class="od-row" style="align-items:center;cursor:pointer" onclick="oOpenF(\''+x.id+'\')"><span class="od-lbl" style="flex:1;max-width:none"><b style="color:var(--tx)">'+esc(dcViaNom(x))+'</b><br><small style="color:var(--t3)">'+(x.recommandeLe?'le '+fD(x.recommandeLe)+' · ':'')+esc(st.l||'')+'</small></span><span class="od-val">›</span></div>';}).join('');
+  return odSec('🤝 Recommandations'+(l.length?' ('+l.length+' apportée'+(l.length>1?'s':'')+')':''),head+(l.length?'<div style="padding:6px 16px 2px;font-size:11px;color:var(--t3)">Personnes recommandées par '+esc(c.prenom||'')+' :</div>'+rows:''),true);
+}
 function oDecFiche(create,ints,note){
   var c=oDecContact();if(!create)return null;
   var t9=tel9(c.tel);
@@ -7976,7 +8024,7 @@ function oDecFiche(create,ints,note){
   var saved;
   if(ex){var cur=interetsDe(ex);ints.forEach(function(i){if(cur.indexOf(i)<0)cur.push(i);});if(ints.length)ex.interets=cur;if(!ex.tel&&c.tel)ex.tel=c.tel;if(!ex.email&&c.email)ex.email=c.email;jrnAdd(ex,'note',note);saved=ex;}
   else{saved={id:'c_'+Date.now(),createdAt:new Date().toISOString().split('T')[0],actions:{},produits:[],nom:(c.nom||'?').toUpperCase(),prenom:c.prenom,tel:c.tel,email:c.email||'',etape:'Prospect',qualification:'Tiède',canal:'WhatsApp',registre:'pro',statut:ET2ST.Prospect,statutPar:PARTNER_NOM(),statutLe:new Date().toISOString(),interets:ints,referentId:PARTNER_ID,referentNom:PARTNER_NOM(),createdBy:PARTNER_NOM()};jrnAdd(saved,'note',note);OC.unshift(saved);}
-  saved.decEnvoye=todayYMD();
+  saved.decEnvoye=todayYMD();dcViaApply(saved);
   // v3.25 — campagne e-mail « Découverte » si demandé (consentement reçu + e-mail)
   var dcc=document.getElementById('dc-camp');
   if(dcc&&dcc.checked){
@@ -9509,7 +9557,9 @@ function zxRender(){
   var tm=document.getElementById('zx-team');if(tm)tm.querySelectorAll('button').forEach(function(b){var on=ZX.some(function(x){return x.kind==='team'&&x.nom===b.getAttribute('data-n');});b.classList.toggle('bgr',on);b.classList.toggle('bgh',!on);});
   var m=document.getElementById('ozoom');if(m&&m._refresh)m._refresh();
 }
-function zxTeam(nom){var i=ZX.findIndex(function(x){return x.kind==='team'&&x.nom===nom;});if(i>=0)ZX.splice(i,1);else{var u=zoomEquipe().find(function(x){return x.nom===nom;});if(!u)return;if(ZX.length>=6){oT('6 personnes ajoutées au maximum','w');return;}ZX.push({kind:'team',nom:u.nom,prenom:String(u.nom).split(/\s+/)[0],roleLbl:roleLabelU(u),tel:u.tel||'',email:u.email||'',tz:tzValide(u.tz)||tzDuTel(u.tel),canal:u.tel?'wa':'mail'});}zxRender();}
+// v3.63.9 — un membre de l'équipe sans téléphone / e-mail dans son profil : on prend ceux de sa fiche contact (même nom, titres ignorés)
+function teamFiche(nom){var tk=function(s){return rqNorm(s).replace(/\b(dr|docteur|mme|mr|m|pr)\b\.?/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');};var k=tk(nom);if(!k)return null;return OC.find(function(c){return tk((c.prenom||'')+' '+(c.nom||''))===k;})||null;}
+function zxTeam(nom){var i=ZX.findIndex(function(x){return x.kind==='team'&&x.nom===nom;});if(i>=0)ZX.splice(i,1);else{var u=zoomEquipe().find(function(x){return x.nom===nom;});if(!u)return;if(ZX.length>=6){oT('6 personnes ajoutées au maximum','w');return;}var f=(!u.tel||!u.email)?teamFiche(u.nom):null,tel=u.tel||(f&&f.tel)||'',email=u.email||(f&&f.email)||'';ZX.push({kind:'team',nom:u.nom,prenom:String(u.nom).split(/\s+/)[0],roleLbl:roleLabelU(u),tel:tel,email:email,viaFiche:!!(f&&((!u.tel&&f.tel)||(!u.email&&f.email))),tz:tzValide(u.tz)||tzDuTel(tel),canal:tel?'wa':'mail'});}zxRender();}
 function zxSearch(){
   var q=(val('zx-q')||'').trim().toLowerCase(),box=document.getElementById('zx-sug');if(!box)return;if(q.length<2){box.innerHTML='';return;}
   var l=OC.filter(function(c){return c.id!==(ZC&&ZC.id)&&!ZX.some(function(x){return x.cid===c.id;})&&((c.prenom||'')+' '+(c.nom||'')+' '+(c.nom||'')+' '+(c.prenom||'')).toLowerCase().indexOf(q)>=0;}).slice(0,6);
@@ -9539,6 +9589,7 @@ function oZoomOpen(cid,teamNom){
     +'<div id="zoom-later" style="display:none"><div class="ofg2" style="gap:8px;margin-top:8px"><div><label class="ofl">Date</label><input type="date" class="ofc" id="zoom-d"></div><div><label class="ofl">Heure</label><input type="time" class="ofc" id="zoom-h"></div></div>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:4px">La date et l\'heure sont reprises dans le message.</div><div id="zoom-tzbox"></div></div>'
     +zxHtml(c)
+    +(c._team?'':'<label class="ofl" style="margin-top:10px">Envoyer l\'invitation par</label><div class="av-seg" id="zoom-canal">'+[['wa','💬 WhatsApp',!!c.tel],['mail','✉️ E-mail',!!c.email],['note','📞 Convenu de vive voix — noter seulement',true]].map(function(o){return'<button type="button" data-v="'+o[0]+'" class="'+(o[0]===canal?'on':'')+'"'+(o[2]?'':' disabled title="aucune coordonnée sur la fiche"')+' onclick="oZoomCanal(\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div><div id="zoom-canal-hint" style="font-size:11px;color:var(--t3);margin-top:4px"></div>')
     +'<label class="ochk-row" style="margin-top:8px;font-size:12px;display:none" id="zoom-ag-row"><input type="checkbox" id="zoom-ag" checked><span>📆 Ajouter la visio à l\'<b>agenda Google</b> (notification, invitation au contact'+(c.email?' — '+esc(c.email):' — pas d\'e-mail sur la fiche, invitation à vous seul')+', rappel 30 min avant)</span></label>'
     +'<label class="ofl" style="margin-top:10px">Message</label><textarea class="ofc" id="zoom-txt" style="min-height:150px;font-size:13px;line-height:1.5"></textarea>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
@@ -9658,10 +9709,11 @@ function zoomMsg(c){
 function zoomMsgTiers(x,c){var v=tplVars(c||{},'fr');v.prenom=x.prenom||'';v.lienZoom=zoomUrl();v.abientot=zoomABientot();v.quand=zoomQuand(tzDe(x)).replace('je vous attends dans la salle','la salle est ouverte');v.contact=c?(x.kind==='contact'?(c.prenom||'une autre personne'):((c.prenom||'')+' '+(c.nom||'')).trim()):'';var t=renderTpl(tplText('zoom_invitation_tiers'),v),hh=zoomHeuresTxt(tzDe(x));
   if(hh&&v.lienZoom&&t.indexOf(v.lienZoom)>=0)t=t.replace(v.lienZoom,v.lienZoom+'\n\n'+hh);
   return t;}
-function zxSendOne(i){
-  var x=ZX[i],c=ZC;if(!x)return;var text=zoomMsgTiers(x,c&&!c._team?c:null),canal=x.canal||'wa',num=x.kind==='team'?telE164(x.tel).replace('+',''):String(x.tel||'').replace(/\D/g,'');
-  if(canal!=='mail'&&!num){if(x.email)canal='mail';else{sendCopy(text,'📋 '+x.nom+' : ni téléphone ni e-mail — message copié');x.sent=true;zxStep2();return;}}
-  if(canal==='mail'&&!x.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié');x.sent=true;zxStep2();return;}}
+function zxSendOne(i,force){
+  var x=ZX[i],c=ZC;if(!x)return;if(force)x.canal=force;var text=zoomMsgTiers(x,c&&!c._team?c:null),canal=x.canal||'wa',num=x.kind==='team'?telE164(x.tel).replace('+',''):String(x.tel||'').replace(/\D/g,'');
+  if(canal!=='mail'&&!num){if(x.email)canal='mail';else{sendCopy(text,'📋 '+x.nom+' : ni téléphone ni e-mail — message copié, à coller vous-même');x.sent='copie';zxStep2();return;}}
+  if(canal==='mail'&&!x.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié, à coller vous-même');x.sent='copie';zxStep2();return;}}
+  x.canal=canal;
   sendVia(canal,num,text,x.email);x.sent=true;
   if(x.kind==='contact'){var oc=OC.find(function(k){return k.id===x.cid;});if(oc){var q=zoomQuand(tzDe(x));jrnAdd(oc,'rdv','🎥 Invité(e) à une visio Zoom par '+(CANAL_LBL[canal]||canal)+(c&&!c._team?' (avec '+((c.prenom||'')+' '+(c.nom||'')).trim()+')':'')+(ZOOM_MODE==='now'?' — visio immédiate':(q?' — '+q:'')));var DH=zoomDHMoi(),d=DH.d,h=DH.h||'10:00';if(d){oc.rdvs=oc.rdvs||[];oc.rdvs.push({uri:'zoom_'+Date.now()+'_'+i,source:'zoom',nom:'Visio Zoom',start:d+'T'+h+':00',tz:tzMoi(),host:PARTNER_NOM(),joinUrl:zoomUrl(),statut:'active',par:PARTNER_NOM()});}oPush([oc]);}}
   zxStep2();
@@ -9669,8 +9721,8 @@ function zxSendOne(i){
 function zxStep2(){
   var m=document.getElementById('ozoom');if(!m)return;var c=ZC,left=ZX.filter(function(x){return!x.sent;}).length;
   m.firstChild.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">👥 Inviter les autres participants</b><button class="ob bgh bsm" style="margin-left:auto" onclick="zxDone()">✕</button></div>'
-    +'<div style="font-size:12.5px;color:var(--t2);margin:6px 0 12px;line-height:1.5">✅ Invitation envoyée à <b>'+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b>. Touchez maintenant chaque personne pour lui envoyer son message (un envoi par personne).</div>'
-    +ZX.map(function(x,i){return'<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><b style="font-size:14px">'+esc(x.nom)+'</b><div style="font-size:11.5px;color:var(--t3)">'+(x.kind==='team'?esc(x.roleLbl):'contact')+' · '+esc(CANAL_LBL[x.canal]||x.canal)+(x.tel||x.email?'':' · aucune coordonnée')+'</div></div><button type="button" class="ob '+(x.sent?'bgh':'bwa')+'" style="min-height:44px" onclick="zxSendOne('+i+')">'+(x.sent?'✅ Envoyé — renvoyer':'📤 Envoyer')+'</button></div>';}).join('')
+    +'<div style="font-size:12.5px;color:var(--t2);margin:6px 0 12px;line-height:1.5">'+(m._canal==='note'?'📝 Rendez-vous noté pour <b>':'✅ Invitation envoyée à <b>')+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b>. Touchez maintenant chaque personne pour lui envoyer son message (un envoi par personne).</div>'
+    +ZX.map(function(x,i){return'<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><b style="font-size:14px">'+esc(x.nom)+'</b><div style="font-size:11.5px;color:var(--t3)">'+(x.kind==='team'?esc(x.roleLbl):'contact')+' · '+(x.tel||x.email?esc(x.canal==='mail'?(x.email||''):(x.tel||''))+(x.viaFiche?' <span title="pris sur sa fiche contact">(fiche)</span>':''):'<span style="color:var(--rd)">aucune coordonnée — ni dans son profil ni sur une fiche</span>')+'</div></div>'+(x.tel&&x.email?'<button type="button" class="ob bgh bsm" title="Envoyer par '+(x.canal==='mail'?'WhatsApp':'e-mail')+' à la place" onclick="zxSendOne('+i+',\''+(x.canal==='mail'?'wa':'mail')+'\')">'+(x.canal==='mail'?'💬':'✉️')+'</button>':'')+'<button type="button" class="ob '+(x.sent?'bgh':'bwa')+'" style="min-height:44px" onclick="zxSendOne('+i+')">'+(x.sent==='copie'?'📋 Copié — réessayer':x.sent?'✅ Envoyé ('+esc(CANAL_LBL[x.canal]||x.canal)+') — renvoyer':'📤 Envoyer ('+esc(CANAL_LBL[x.canal]||x.canal)+')')+'</button></div>';}).join('')
     +'<button type="button" class="ob '+(left?'bgh':'bgold')+'" style="width:100%;min-height:46px;margin-top:14px" onclick="zxDone()">'+(left?'Terminer ('+left+' non envoyé'+(left>1?'s':'')+')':'✅ Terminé')+'</button>';
 }
 function zxDone(){var m=document.getElementById('ozoom');if(m)m.remove();var c=ZC;ZX=[];if(c&&!c._team&&c.id)oOpenF(c.id);}
@@ -9699,23 +9751,29 @@ function oZoomAskSend(){
   var c=ZC;if(c&&c.id){var q=ZOOM_MODE==='now'?'':zoomQuand();jrnAdd(c,'rdv','🎥 Visio Zoom demandée à '+g.nom+' (gestionnaire)'+(q?' — créneau proposé : '+q:''));oPush([c]);}
   var b=document.getElementById('ozoom');if(b)b.remove();if(c&&c.id)oOpenF(c.id);oT('🎥 Demande de visio envoyée à '+g.nom,'s');
 }
+// v3.63.9 — choix du canal d'envoi de l'invitation (WhatsApp / e-mail / noté seulement pour les personnes sans internet)
+function oZoomCanal(v){var m=document.getElementById('ozoom');if(!m)return;m._canal=v;document.querySelectorAll('#zoom-canal button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===v);});
+  var h=document.getElementById('zoom-canal-hint');if(h)h.textContent=v==='note'?'Aucun message envoyé : le rendez-vous est inscrit sur la fiche, dans l\'agenda du CRM (et Google si coché). Pensez à le confirmer par téléphone.':v==='mail'?'Le message part par e-mail à '+(ZC&&ZC.email||''):'';
+  var sb=document.getElementById('zoom-send');if(sb)sb.textContent=v==='note'?'📝 Noter le rendez-vous'+(ZOOM_MODE==='now'?' et ouvrir ma salle':''):(ZOOM_MODE==='now'?'📤 Envoyer et ouvrir ma salle ('+(CANAL_LBL[v]||v)+')':'📤 Envoyer l\'invitation ('+(CANAL_LBL[v]||v)+')');}
 function oZoomSend(){
-  var c=ZC;if(!c)return;var cid=c.id;
-  var text=val('zoom-txt')||zoomMsg(c),canal=c._team?(c.tel?'wa':'mail'):canalCode(c),num=c._team?telE164(c.tel).replace('+',''):String(c.tel||'').replace(/\D/g,'');
-  if((canal==='wa'||canal==='sms'||canal==='signal')&&!num){if(c.email)canal='mail';else{sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message copié');return;}}
-  if(canal==='mail'&&!c.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié');return;}}
-  sendVia(canal,num,text,c.email);
+  var c=ZC;if(!c)return;var cid=c.id;var mz=document.getElementById('ozoom');
+  var text=val('zoom-txt')||zoomMsg(c),canal=c._team?(c.tel?'wa':'mail'):((mz&&mz._canal)||canalCode(c)),num=c._team?telE164(c.tel).replace('+',''):String(c.tel||'').replace(/\D/g,'');
+  if(canal!=='note'){
+    if((canal==='wa'||canal==='sms'||canal==='signal')&&!num){if(c.email)canal='mail';else{sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message copié');return;}}
+    if(canal==='mail'&&!c.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié');return;}}
+    sendVia(canal,num,text,c.email);
+  }
   if(ZOOM_MODE==='now'&&zoomUrl())setTimeout(function(){window.open(zoomUrl(),'_blank');},600);   // le gestionnaire entre dans sa salle avant le client
   var q=zoomQuand();
   if(c._team){ZQ={d:val('zoom-d'),h:val('zoom-h')};if(ZX.length){zxStep2();}else{var b0=document.getElementById('ozoom');if(b0)b0.remove();}oT('🎥 Invitation Zoom envoyée à '+c.prenom,'s');return;}
-  var e=jrnAdd(c,'rdv','🎥 Invitation Zoom envoyée par '+(CANAL_LBL[canal]||canal)+(ZOOM_MODE==='now'?' — visio immédiate (salle ouverte)':(q?' — visio '+q:''))+(USER&&USER.zoomUrl?'':' (Zoom de l\'association)')+(ZX.length?' · avec : '+ZX.map(function(x){return x.nom;}).join(', '):''));
+  var e=jrnAdd(c,'rdv',(canal==='note'?'🎥 Visio Zoom convenue de vive voix (aucun message envoyé — la personne n\'a pas WhatsApp / internet)':'🎥 Invitation Zoom envoyée par '+(CANAL_LBL[canal]||canal))+(ZOOM_MODE==='now'?' — visio immédiate (salle ouverte)':(q?' — visio '+q:''))+(USER&&USER.zoomUrl?'':' (Zoom de l\'association)')+(ZX.length?' · avec : '+ZX.map(function(x){return x.nom;}).join(', '):''));
   var DH=zoomDHMoi(),d=DH.d,h=DH.h||'10:00',ag=d&&document.getElementById('zoom-ag')&&document.getElementById('zoom-ag').checked;
   if(d){c.rdvs=c.rdvs||[];c.rdvs.push({uri:'zoom_'+Date.now(),source:'zoom',nom:'Visio Zoom',start:d+'T'+h+':00',tz:tzMoi(),host:PARTNER_NOM(),joinUrl:zoomUrl(),statut:'active',par:PARTNER_NOM(),remplace:ZOOM_MOVE_FROM||''});
     if(ZOOM_MOVE_FROM&&c.rappel&&c.rappel.date===ZOOM_MOVE_FROM.slice(0,10)&&(c.rappel.heure||'')===ZOOM_MOVE_FROM.slice(11,16)){c.rappel.date=d;c.rappel.heure=h;jrnAdd(c,'rdv','⏰ Rappel du même créneau déplacé au '+fD(d)+' à '+h);}
     if(ZOOM_MOVE_FROM)jrnAdd(c,'rdv','🎥 Visio Zoom déplacée : du '+fDTfull(ZOOM_MOVE_FROM)+' au '+fD(d)+' à '+h+' — nouvelle invitation envoyée');}
   ZOOM_MOVE_FROM='';
   ZQ={d:val('zoom-d'),h:val('zoom-h')};var zxN=ZX.filter(function(x){return x.kind==='team';}).map(function(x){return x.nom;}),zxC=ZX.filter(function(x){return x.kind==='contact';}).map(function(x){return x.cid;});
-  oPush([c]);if(ZX.length){zxStep2();}else{var b=document.getElementById('ozoom');if(b)b.remove();oOpenF(cid);}oT('🎥 Invitation Zoom envoyée','s');
+  oPush([c]);if(ZX.length){zxStep2();}else{var b=document.getElementById('ozoom');if(b)b.remove();oOpenF(cid);}oT(canal==='note'?'📝 Rendez-vous noté sur la fiche':'🎥 Invitation Zoom envoyée','s');
   if(ag){
     if(srvNum()<3024){oT('📆 Agenda Google : script serveur v3.24 requis','w');return;}
     oPostAsync_({op:'zoomAgenda',contactId:cid,date:d,heure:h,duree:45,url:zoomUrl(),inviterContact:true,inviteNoms:zxN,inviteContacts:zxC}).then(function(r){
@@ -9819,7 +9877,7 @@ function decVars(c,interets){
   v.interets=ints.join(', ');
   return v;
 }
-function msgDecouverte(c,interets){return renderTpl(tplText('decouverte_infos'),decVars(c,interets));}
+function msgDecouverte(c,interets){var t=renderTpl(tplText('decouverte_infos'),decVars(c,interets));var via=(document.getElementById('dc-via')&&document.getElementById('odec')&&document.getElementById('odec').classList.contains('on'))?(val('dc-via')||'').trim():'';if(via){var pr1=(DC_VIA?DC_VIA.nom:via).split(/\s+/)[0];t=t.replace(/^(Bonjour[^\n]*\n\n)/,function(m){return m+'Je me permets de vous écrire de la part de '+pr1+', qui a pensé que cela pourrait vous intéresser 🤝\n\n';});}return t;}
 function msgDecLien(c){return renderTpl(tplText('decouverte_lien'),decVars(c,[]));}
 function inscriptionUrl(c){var tok=(USER&&USER.pubToken)||'';if(!tok)return'';var cid=c&&c.id&&OC.some(function(x){return x.id===c.id;})?c.id:'';return SITE_URL+'inscription.html?r='+encodeURIComponent(tok)+(cid?'&c='+encodeURIComponent(cid):'');}   // v3.63.8 — &c=<fiche> : le formulaire arrive pré-rempli avec ce que le CRM sait déjà
 function kitOf(c){var prods=(c&&c.produits)||[];for(var i=0;i<prods.length;i++){if(KITS.p90plus.rx.test(prods[i]))return KITS.p90plus;}for(var j=0;j<prods.length;j++){if(KITS.p90.rx.test(prods[j]))return KITS.p90;}return null;}
