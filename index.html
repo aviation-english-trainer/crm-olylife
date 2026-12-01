@@ -2639,7 +2639,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.64 · 30/11';
+var APP_VERSION='v3.65 · 01/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3584,6 +3584,8 @@ var MSG_DEFAULTS={};
   MSG_DEFAULTS.temoignage_envoi={g:'Prospect',l:'Envoi d\'un témoignage (lien personnel)',vars:['prenom','temTitre','temOrigine','lienTemoignage','lienRdv','moi'],
     t:'Bonjour {prenom},\n\nComme promis, voici un témoignage qui rejoint ce dont nous avons parlé : {temTitre}.\nIl vient {temOrigine}.\n\n👉 {lienTemoignage}\n\nC\'est une expérience personnelle, elle ne remplace pas un avis médical — mais je trouvais utile de vous la partager. Je reste à votre disposition pour en parler.{?lienRdv: Un créneau ici : {lienRdv}}\n\nBelle journée,\n{moi}'};
   // v3.30 — invitation Zoom (salle personnelle du gestionnaire, tous canaux)
+  MSG_DEFAULTS.zoom_aide_install={g:'Rendez-vous',l:'Zoom — mode d\'emploi pour une première visio (ajouté à l\'invitation si coché)',vars:['telMoi'],
+    t:'📲 Première visio Zoom ? Voici comment faire, c\'est gratuit et sans compte à créer :\n• Sur téléphone / tablette : installez l\'application « Zoom Workplace » depuis l\'App Store (iPhone) ou le Play Store (Android), puis touchez simplement le lien ci-dessus au moment du rendez-vous.\n• Sur ordinateur : cliquez sur le lien, puis « Ouvrir Zoom » (ou « Rejoindre depuis votre navigateur » si rien ne s\'installe).\n• Entrez votre prénom, autorisez le micro et la caméra, et vous y êtes 🙂\n💡 Testez 10 minutes avant si vous le souhaitez : le lien fonctionne déjà, vous attendrez dans la salle.{?telMoi: En cas de souci, appelez-moi au {telMoi}.}'};
   MSG_DEFAULTS.zoom_invitation={g:'Rendez-vous',l:'Invitation à une visio Zoom (lien personnel)',vars:['prenom','quand','lienZoom','moi','telMoi','abientot'],
     t:'Bonjour {prenom} 🌿\n\nComme convenu, voici le lien de notre visio Zoom{?quand: — {quand}} :\n{lienZoom}\n\nUn clic suffit (l\'application Zoom s\'ouvre, ou le navigateur). Pensez à activer micro et caméra 🙂 Si besoin, je reste joignable{?telMoi: au {telMoi}}.\n\n{abientot}\n{moi} — Water Life High Tech'};
   MSG_DEFAULTS.zoom_invitation_tiers={g:'Rendez-vous',l:'Visio Zoom — personne ajoutée (équipe ou autre contact)',vars:['prenom','contact','quand','lienZoom','moi','telMoi','abientot'],
@@ -7236,17 +7238,20 @@ function rdvBox(c){
       +(r.joinUrl?'<br><a href="'+esc(r.joinUrl)+'" target="_blank" rel="noopener">Rejoindre la visio</a>':'')
       +(r.reschedule?' · <a href="'+esc(r.reschedule)+'" target="_blank" rel="noopener">Déplacer</a>':'')
       // v3.61.2 — visio Zoom posée depuis le CRM : déplacer (nouvelle invitation prête à envoyer) ou annuler
-      +(r.source==='zoom'?'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="ob bgh bsm" onclick="oZoomMove(\''+c.id+'\',\''+esc(r.uri)+'\')">✏️ Déplacer</button><button type="button" class="ob bgh bsm" onclick="oZoomCancel(\''+c.id+'\',\''+esc(r.uri)+'\')">✕ Annuler</button></div>':'')
+      +(r.source==='zoom'?'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="ob bgh bsm" onclick="oZoomMove(\''+c.id+'\',\''+esc(r.uri)+'\')">✏️ Modifier (date / heure)</button><button type="button" class="ob bgh bsm" onclick="oZoomCancel(\''+c.id+'\',\''+esc(r.uri)+'\')">✕ Annuler</button></div>':'')
       +'</div></div>';
   }).join('');
 }
 // Déplacer une visio Zoom : on retire l'ancienne, on rouvre la fenêtre Zoom préremplie à la même heure — vous changez date/heure et renvoyez l'invitation
-var ZOOM_MOVE_FROM='',ZOOM_MOVE_FROM_KEEP=false;   // v3.61.3 — ancienne date quand on déplace : le message le dit, le rappel ⏰ du même créneau suit
+var ZOOM_MOVE_FROM='',ZOOM_MOVE_FROM_KEEP=false,ZOOM_MOVE_TZ='';
+// v3.65 — date + heure d'un instant dans un fuseau donné
+function tzDH(inst,tz){var p={};try{new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(inst).forEach(function(k){p[k.type]=k.value;});}catch(e){return null;}return{d:p.year+'-'+p.month+'-'+p.day,h:(p.hour==='24'?'00':p.hour)+':'+p.minute};}
+function zoomOldTxt(tz){if(!ZOOM_MOVE_FROM)return'';var inst=tzInstant(ZOOM_MOVE_FROM.slice(0,10),ZOOM_MOVE_FROM.slice(11,16)||'10:00',tzValide(ZOOM_MOVE_TZ)||tzMoi());if(!inst)return fDTfull(ZOOM_MOVE_FROM);var dst=tzValide(tz)||tzMoi();return tzFmtDate(inst,dst)+' à '+tzFmtH(inst,dst)+(zoomTzMulti()?' (heure '+tzDeVille(dst)+')':'');}   // v3.61.3 — ancienne date quand on déplace : le message le dit, le rappel ⏰ du même créneau suit
 function oZoomMove(cid,uri){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var r=(c.rdvs||[]).find(function(x){return x.uri===uri;});if(!r)return;
-  var old=r.start||'';r.statut='canceled';r.deplaceLe=new Date().toISOString();ZOOM_MOVE_FROM=old;
+  var old=r.start||'';r.statut='canceled';r.deplaceLe=new Date().toISOString();ZOOM_MOVE_FROM=old;ZOOM_MOVE_TZ=r.tz||tzMoi();if(r.duree)ZOOM_DUR_DEF=r.duree;
   jrnAdd(c,'rdv','🎥 Visio Zoom du '+fDTfull(old)+' à déplacer — nouvelle invitation en préparation');oPush([c]);
-  ZOOM_MOVE_FROM_KEEP=true;oZoomOpen(cid);setTimeout(function(){try{oZoomMode('later');var d=document.getElementById('zoom-d'),h=document.getElementById('zoom-h');if(d)d.value=old.slice(0,10);if(h)h.value=old.slice(11,16);var m=document.getElementById('ozoom');if(m&&m._refresh)m._refresh();oT('Changez la date ou l\'heure, puis envoyez : l\'ancienne visio est remplacée','i');}catch(e){}},80);
+  ZOOM_MOVE_FROM_KEEP=true;oZoomOpen(cid);setTimeout(function(){try{oZoomMode('later');var d=document.getElementById('zoom-d'),h=document.getElementById('zoom-h');var inst0=tzInstant(old.slice(0,10),old.slice(11,16)||'10:00',ZOOM_MOVE_TZ),dh0=inst0?tzDH(inst0,tzSaisie()):null;if(d)d.value=dh0?dh0.d:old.slice(0,10);if(h)h.value=dh0?dh0.h:old.slice(11,16);var m=document.getElementById('ozoom');if(m&&m._refresh)m._refresh();oT('Changez la date ou l\'heure, puis envoyez : l\'ancienne visio est remplacée','i');}catch(e){}},80);
 }
 function oZoomCancel(cid,uri){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var r=(c.rdvs||[]).find(function(x){return x.uri===uri;});if(!r)return;
@@ -9682,7 +9687,7 @@ function zxHtml(c){
 }
 function oZoomOpen(cid,teamNom){
   if(ROLE()==='referent'){oZoomAsk(cid,teamNom);return;}
-  var c=teamNom?zoomTeamObj(teamNom):OC.find(function(x){return x.id===cid;});if(!c)return;ZC=c;ZX=[];ZQ={d:'',h:''};TZ_SAISIE='';
+  var c=teamNom?zoomTeamObj(teamNom):OC.find(function(x){return x.id===cid;});if(!c)return;ZC=c;ZX=[];ZQ={d:'',h:''};TZ_SAISIE=tzDe(c)||'';ZEXTRA=[];   // v3.65 — l'heure se saisit par défaut dans le fuseau de la personne invitée
   if(!ZOOM_MOVE_FROM_KEEP)ZOOM_MOVE_FROM='';ZOOM_MOVE_FROM_KEEP=false;
   var url=zoomUrl();
   var old=document.getElementById('ozoom');if(old)old.remove();
@@ -9695,8 +9700,10 @@ function oZoomOpen(cid,teamNom){
     +'<div class="av-seg" style="margin-top:4px"><button type="button" id="zoom-m-now" class="on" onclick="oZoomMode(\'now\')">⚡ Maintenant<br><small style="font-weight:400">j\'ouvre ma salle, le client me rejoint</small></button><button type="button" id="zoom-m-later" onclick="oZoomMode(\'later\')">📅 Plus tard<br><small style="font-weight:400">date et heure convenues</small></button></div>'
     +'<div id="zoom-later" style="display:none"><div class="ofg2" style="gap:8px;margin-top:8px"><div><label class="ofl">Date</label><input type="date" class="ofc" id="zoom-d"></div><div><label class="ofl">Heure</label><input type="time" class="ofc" id="zoom-h"></div></div>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:4px">La date et l\'heure sont reprises dans le message.</div><div id="zoom-tzbox"></div></div>'
+    +'<div style="margin-top:8px"><label class="ofl">Durée prévue</label><div class="evt-seg" id="zoom-dur">'+[[30,'30 min'],[45,'45 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h'],[180,'3 h']].map(function(o){return'<button type="button" data-v="'+o[0]+'" class="'+(o[0]===(ZOOM_DUR_DEF||45)?'on':'')+'" onclick="oZoomDur('+o[0]+')">'+o[1]+'</button>';}).join('')+'</div></div>'
     +zxHtml(c)
-    +(c._team?'':'<label class="ofl" style="margin-top:10px">Envoyer l\'invitation par</label><div class="av-seg" id="zoom-canal">'+[['wa','💬 WhatsApp',!!c.tel],['mail','✉️ E-mail',!!c.email],['note','📞 Convenu de vive voix — noter seulement',true]].map(function(o){return'<button type="button" data-v="'+o[0]+'" class="'+(o[0]===canal?'on':'')+'"'+(o[2]?'':' disabled title="aucune coordonnée sur la fiche"')+' onclick="oZoomCanal(\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div><div id="zoom-canal-hint" style="font-size:11px;color:var(--t3);margin-top:4px"></div>')
+    +(c._team?'':'<label class="ochk-row" style="margin-top:10px;font-size:12px"><input type="checkbox" id="zoom-aide" '+(c.zoomAide?'':'checked')+' onchange="var m=document.getElementById(\'ozoom\');if(m&&m._refresh)m._refresh()"><span>📲 <b>Première visio ?</b> Ajouter le mode d\'emploi pour installer Zoom (téléphone / ordinateur)'+(c.zoomAide?' — déjà envoyé le '+fD(c.zoomAide):'')+'</span></label>')
+    +(c._team?'':'<label class="ofl" style="margin-top:10px">Envoyer l\'invitation par <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--t3)">(plusieurs possibles)</span></label><div class="evt-seg" id="zoom-canal">'+[['wa','💬 WhatsApp',!!c.tel],['mail','✉️ E-mail',!!c.email],['tg','✈️ Telegram',!!c.tel],['sms','💬 SMS',!!c.tel],['note','📞 De vive voix — noter seulement',true]].map(function(o){return'<button type="button" data-v="'+o[0]+'" class="'+(o[0]===canal?'on':'')+'"'+(o[2]?'':' disabled title="aucune coordonnée sur la fiche"')+' onclick="oZoomCanal(\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div><div id="zoom-canal-hint" style="font-size:11px;color:var(--t3);margin-top:4px"></div>')
     +'<label class="ochk-row" style="margin-top:8px;font-size:12px;display:none" id="zoom-ag-row"><input type="checkbox" id="zoom-ag" checked><span>📆 Ajouter la visio à l\'<b>agenda Google</b> (notification, invitation au contact'+(c.email?' — '+esc(c.email):' — pas d\'e-mail sur la fiche, invitation à vous seul')+', rappel 30 min avant)</span></label>'
     +'<label class="ofl" style="margin-top:10px">Message</label><textarea class="ofc" id="zoom-txt" style="min-height:150px;font-size:13px;line-height:1.5"></textarea>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
@@ -9706,15 +9713,19 @@ function oZoomOpen(cid,teamNom){
     +'<div style="font-size:11px;color:var(--t3);margin-top:8px">Le texte vient du modèle « Invitation à une visio Zoom » (Administration → Messages). Chaque envoi est noté dans le journal du contact.</div></div>';
   document.body.appendChild(m);
   var refresh=function(){zoomTzRender();document.getElementById('zoom-txt').value=zoomMsg(c);};
-  document.getElementById('zoom-d').onchange=refresh;document.getElementById('zoom-h').onchange=refresh;m._refresh=refresh;m._canal=canal;ZOOM_MODE='now';refresh();
+  document.getElementById('zoom-d').onchange=refresh;document.getElementById('zoom-h').onchange=refresh;m._refresh=refresh;m._canal=canal;m._canaux=[canal];m._dur=ZOOM_DUR_DEF||45;ZOOM_MODE='now';refresh();
 }
+var ZOOM_DUR_DEF=45,ZEXTRA=[];
+function oZoomDur(v){var m=document.getElementById('ozoom');if(!m)return;m._dur=v;ZOOM_DUR_DEF=v;document.querySelectorAll('#zoom-dur button').forEach(function(b){b.classList.toggle('on',parseInt(b.getAttribute('data-v'),10)===v);});if(m._refresh)m._refresh();}
+function zoomDurTxt(min){min=parseInt(min,10)||45;return min<60?min+' min':(min%60?Math.floor(min/60)+' h '+(min%60<10?'0':'')+(min%60):(min/60)+' h');}
+function zoomCanaux(){var m=document.getElementById('ozoom');return(m&&m._canaux&&m._canaux.length)?m._canaux.slice():['wa'];}
 var ZOOM_MODE='now';
 function oZoomMode(mode){
   ZOOM_MODE=mode;var m=document.getElementById('ozoom');if(!m)return;
   document.getElementById('zoom-m-now').classList.toggle('on',mode==='now');document.getElementById('zoom-m-later').classList.toggle('on',mode==='later');
   document.getElementById('zoom-later').style.display=mode==='later'?'':'none';document.getElementById('zoom-ag-row').style.display=(mode==='later'&&!(ZC&&ZC._team))?'':'none';
   if(mode==='now'){document.getElementById('zoom-d').value='';document.getElementById('zoom-h').value='';}
-  var sb=document.getElementById('zoom-send');if(sb)sb.textContent=mode==='now'?'📤 Envoyer et ouvrir ma salle ('+(CANAL_LBL[m._canal]||m._canal)+')':'📤 Envoyer l\'invitation ('+(CANAL_LBL[m._canal]||m._canal)+')';
+  var lbl0=(m._canaux||[m._canal]).map(function(x){return CANAL_LBL[x]||x;}).join(' + ');var sb=document.getElementById('zoom-send');if(sb)sb.textContent=m._canal==='note'?'📝 Noter le rendez-vous'+(mode==='now'?' et ouvrir ma salle':''):mode==='now'?'📤 Envoyer et ouvrir ma salle ('+lbl0+')':'📤 Envoyer l\'invitation ('+lbl0+')';
   if(m._refresh)m._refresh();
 }
 // v3.54 — le fuseau dans lequel l'heure est SAISIE ('' = le mien)
@@ -9753,6 +9764,7 @@ function zoomQuand(tz){
   var inst=tzInstant(x.d,x.h||'10:00',src);if(!inst)return'';
   var t=tzFmtDate(inst,dst);
   if(x.h)t+=' à '+tzFmtH(inst,dst)+(zoomTzMulti()?' (heure '+tzDeVille(dst)+')':'');
+  var mz=document.getElementById('ozoom');if(mz&&mz._dur)t+=' — prévoir environ '+zoomDurTxt(mz._dur);
   return t.trim();
 }
 function zoomTzRender(){
@@ -9806,11 +9818,12 @@ function zoomABientot(){
 function zoomMsg(c){
   if(c._team)return zoomMsgTiers({prenom:c.prenom},null);
   var v=tplVars(c,'fr');v.lienZoom=zoomUrl();v.quand=zoomQuand(tzDe(c));v.abientot=zoomABientot();var t=renderTpl(tplText('zoom_invitation'),v);
-  if(ZOOM_MOVE_FROM&&ZOOM_MODE==='later'){var av='⚠️ Changement de créneau : notre visio initialement prévue le '+fDTfull(ZOOM_MOVE_FROM)+' est déplacée. Merci de ne plus tenir compte de mon précédent message — voici le nouveau rendez-vous.';
+  if(ZOOM_MOVE_FROM&&ZOOM_MODE==='later'){var nq=zoomQuand(tzDe(c)).replace(/ — prévoir.*$/,'');var av='🔁 Modification de notre rendez-vous : la visio prévue le '+zoomOldTxt(tzDe(c))+' est déplacée au '+nq+'. Merci de ne plus tenir compte de mon précédent message — voici le nouveau rendez-vous.';
     t=t.replace(/^(Bonjour[^\n]*\n\n)/,function(m){return m+av+'\n\n';}).replace(/Comme convenu, voici le lien/,'Voici le lien');}
   var sup=[];if(ZX.length)sup.push('👥 '+(ZX.length>1?'Seront aussi avec nous : ':'Sera aussi avec nous : ')+ZX.map(function(x){return x.kind==='team'?x.nom+' ('+x.roleLbl.toLowerCase()+')':x.prenom;}).join(', ')+'.');
   var hh=zoomHeuresTxt(tzDe(c));if(hh)sup.push(hh);
   if(sup.length&&v.lienZoom&&t.indexOf(v.lienZoom)>=0)t=t.replace(v.lienZoom,v.lienZoom+'\n\n'+sup.join('\n'));
+  var ai=document.getElementById('zoom-aide');if(ai&&ai.checked){var aide=renderTpl(tplText('zoom_aide_install'),v);if(aide)t=t.replace(/\n\n([^\n]*\n[^\n]*Water Life High Tech\s*)$/,function(m0){return'\n\n'+aide+m0;});if(t.indexOf(aide)<0)t+='\n\n'+aide;}
   return t;
 }
 function zoomMsgTiers(x,c){var v=tplVars(c||{},'fr');v.prenom=x.prenom||'';v.lienZoom=zoomUrl();v.abientot=zoomABientot();v.quand=zoomQuand(tzDe(x)).replace('je vous attends dans la salle','la salle est ouverte');v.contact=c?(x.kind==='contact'?(c.prenom||'une autre personne'):((c.prenom||'')+' '+(c.nom||'')).trim()):'';var t=renderTpl(tplText('zoom_invitation_tiers'),v),hh=zoomHeuresTxt(tzDe(x));
@@ -9826,13 +9839,15 @@ function zxSendOne(i,force){
   zxStep2();
 }
 function zxStep2(){
-  var m=document.getElementById('ozoom');if(!m)return;var c=ZC,left=ZX.filter(function(x){return!x.sent;}).length;
-  m.firstChild.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">👥 Inviter les autres participants</b><button class="ob bgh bsm" style="margin-left:auto" onclick="zxDone()">✕</button></div>'
-    +'<div style="font-size:12.5px;color:var(--t2);margin:6px 0 12px;line-height:1.5">'+(m._canal==='note'?'📝 Rendez-vous noté pour <b>':'✅ Invitation envoyée à <b>')+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b>. Touchez maintenant chaque personne pour lui envoyer son message (un envoi par personne).</div>'
+  var m=document.getElementById('ozoom');if(!m)return;var c=ZC,left=ZX.filter(function(x){return!x.sent;}).length+ZEXTRA.filter(function(x){return!x.sent;}).length;
+  var extra=ZEXTRA.length?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--goldp);border:1px solid var(--gold)"><div style="font-size:12.5px;font-weight:700;margin-bottom:6px">📨 Aussi par les autres canaux choisis pour '+esc(c.prenom||'')+' :</div>'+ZEXTRA.map(function(x,i){return'<button type="button" class="ob '+(x.sent?'bgh':'bwa')+' bsm" style="margin:0 6px 6px 0" onclick="zxExtraSend('+i+')">'+(x.sent?'✅ ':'📤 ')+(CANAL_LBL[x.canal]||x.canal)+(x.sent?' — renvoyer':'')+'</button>';}).join('')+'</div>':'';
+  m.firstChild.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">'+(ZX.length?'👥 Inviter les autres participants':'📨 Autres canaux')+'</b><button class="ob bgh bsm" style="margin-left:auto" onclick="zxDone()">✕</button></div>'
+    +'<div style="font-size:12.5px;color:var(--t2);margin:6px 0 12px;line-height:1.5">'+(m._canal==='note'?'📝 Rendez-vous noté pour <b>':'✅ Invitation envoyée à <b>')+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b>.'+(ZX.length?' Touchez maintenant chaque personne pour lui envoyer son message (un envoi par personne).':'')+'</div>'+extra
     +ZX.map(function(x,i){return'<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><b style="font-size:14px">'+esc(x.nom)+'</b><div style="font-size:11.5px;color:var(--t3)">'+(x.kind==='team'?esc(x.roleLbl):'contact')+' · '+(x.tel||x.email?esc(x.canal==='mail'?(x.email||''):(x.tel||''))+(x.viaFiche?' <span title="pris sur sa fiche contact">(fiche)</span>':''):'<span style="color:var(--rd)">aucune coordonnée — ni dans son profil ni sur une fiche</span>')+'</div></div>'+(x.tel&&x.email?'<button type="button" class="ob bgh bsm" title="Envoyer par '+(x.canal==='mail'?'WhatsApp':'e-mail')+' à la place" onclick="zxSendOne('+i+',\''+(x.canal==='mail'?'wa':'mail')+'\')">'+(x.canal==='mail'?'💬':'✉️')+'</button>':'')+'<button type="button" class="ob '+(x.sent?'bgh':'bwa')+'" style="min-height:44px" onclick="zxSendOne('+i+')">'+(x.sent==='copie'?'📋 Copié — réessayer':x.sent?'✅ Envoyé ('+esc(CANAL_LBL[x.canal]||x.canal)+') — renvoyer':'📤 Envoyer ('+esc(CANAL_LBL[x.canal]||x.canal)+')')+'</button></div>';}).join('')
     +'<button type="button" class="ob '+(left?'bgh':'bgold')+'" style="width:100%;min-height:46px;margin-top:14px" onclick="zxDone()">'+(left?'Terminer ('+left+' non envoyé'+(left>1?'s':'')+')':'✅ Terminé')+'</button>';
 }
-function zxDone(){var m=document.getElementById('ozoom');if(m)m.remove();var c=ZC;ZX=[];if(c&&!c._team&&c.id)oOpenF(c.id);}
+function zxDone(){var m=document.getElementById('ozoom');if(m)m.remove();var c=ZC;ZX=[];ZEXTRA=[];if(c&&!c._team&&c.id)oOpenF(c.id);}
+function zxExtraSend(i){var x=ZEXTRA[i],c=ZC;if(!x)return;sendVia(x.canal,x.num,x.text,x.email);x.sent=true;if(c&&c.id&&!c._team){jrnAdd(c,'rdv','🎥 Invitation Zoom aussi envoyée par '+(CANAL_LBL[x.canal]||x.canal));oPush([c]);}zxStep2();}
 // Référent : il ne lance pas de visio lui-même, il la DEMANDE à son gestionnaire (au sujet d'un contact, ou directement)
 function oZoomAsk(cid,gestNom){
   var c=cid?OC.find(function(x){return x.id===cid;}):null,gs=zoomEquipe();
@@ -9859,31 +9874,37 @@ function oZoomAskSend(){
   var b=document.getElementById('ozoom');if(b)b.remove();if(c&&c.id)oOpenF(c.id);oT('🎥 Demande de visio envoyée à '+g.nom,'s');
 }
 // v3.63.9 — choix du canal d'envoi de l'invitation (WhatsApp / e-mail / noté seulement pour les personnes sans internet)
-function oZoomCanal(v){var m=document.getElementById('ozoom');if(!m)return;m._canal=v;document.querySelectorAll('#zoom-canal button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===v);});
-  var h=document.getElementById('zoom-canal-hint');if(h)h.textContent=v==='note'?'Aucun message envoyé : le rendez-vous est inscrit sur la fiche, dans l\'agenda du CRM (et Google si coché). Pensez à le confirmer par téléphone.':v==='mail'?'Le message part par e-mail à '+(ZC&&ZC.email||''):'';
-  var sb=document.getElementById('zoom-send');if(sb)sb.textContent=v==='note'?'📝 Noter le rendez-vous'+(ZOOM_MODE==='now'?' et ouvrir ma salle':''):(ZOOM_MODE==='now'?'📤 Envoyer et ouvrir ma salle ('+(CANAL_LBL[v]||v)+')':'📤 Envoyer l\'invitation ('+(CANAL_LBL[v]||v)+')');}
+function oZoomCanal(v){var m=document.getElementById('ozoom');if(!m)return;var l=(m._canaux||[m._canal]).slice();
+  if(v==='note')l=['note'];else{l=l.filter(function(x){return x!=='note';});var i=l.indexOf(v);if(i>=0){if(l.length>1)l.splice(i,1);}else l.push(v);}
+  m._canaux=l;m._canal=l[0];document.querySelectorAll('#zoom-canal button').forEach(function(b){b.classList.toggle('on',l.indexOf(b.getAttribute('data-v'))>=0);});
+  var lbl=l.map(function(x){return CANAL_LBL[x]||x;}).join(' + ');
+  var h=document.getElementById('zoom-canal-hint');if(h)h.textContent=l[0]==='note'?'Aucun message envoyé : le rendez-vous est inscrit sur la fiche, dans l\'agenda du CRM (et Google si coché). Pensez à le confirmer par téléphone.':l.length>1?'Le premier canal s\'ouvre tout de suite ; les autres vous sont proposés juste après, un bouton chacun.':l[0]==='mail'?'Le message part par e-mail à '+(ZC&&ZC.email||''):'';
+  var sb=document.getElementById('zoom-send');if(sb)sb.textContent=l[0]==='note'?'📝 Noter le rendez-vous'+(ZOOM_MODE==='now'?' et ouvrir ma salle':''):(ZOOM_MODE==='now'?'📤 Envoyer et ouvrir ma salle ('+lbl+')':'📤 Envoyer l\'invitation ('+lbl+')');}
 function oZoomSend(){
   var c=ZC;if(!c)return;var cid=c.id;var mz=document.getElementById('ozoom');
-  var text=val('zoom-txt')||zoomMsg(c),canal=c._team?(c.tel?'wa':'mail'):((mz&&mz._canal)||canalCode(c)),num=c._team?telE164(c.tel).replace('+',''):String(c.tel||'').replace(/\D/g,'');
+  var text=val('zoom-txt')||zoomMsg(c),canaux=c._team?[(c.tel?'wa':'mail')]:zoomCanaux(),canal=canaux[0],num=c._team?telE164(c.tel).replace('+',''):String(c.tel||'').replace(/\D/g,'');
   if(canal!=='note'){
-    if((canal==='wa'||canal==='sms'||canal==='signal')&&!num){if(c.email)canal='mail';else{sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message copié');return;}}
+    if((canal==='wa'||canal==='sms'||canal==='signal'||canal==='tg')&&!num){if(c.email)canal='mail';else{sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message copié');return;}}
     if(canal==='mail'&&!c.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié');return;}}
     sendVia(canal,num,text,c.email);
-  }
+    ZEXTRA=canaux.slice(1).filter(function(k){return k!==canal&&k!=='note'&&(k==='mail'?!!c.email:!!num);}).map(function(k){return{canal:k,text:text,num:num,email:c.email,sent:false};});   // v3.65 — autres canaux, proposés juste après
+  }else ZEXTRA=[];
+  var ai=document.getElementById('zoom-aide');if(ai&&ai.checked&&canal!=='note'){c.zoomAide=todayYMD();}
+  var dur=(mz&&mz._dur)||45;
   if(ZOOM_MODE==='now'&&zoomUrl())setTimeout(function(){window.open(zoomUrl(),'_blank');},600);   // le gestionnaire entre dans sa salle avant le client
   var q=zoomQuand();
   if(c._team){ZQ={d:val('zoom-d'),h:val('zoom-h')};if(ZX.length){zxStep2();}else{var b0=document.getElementById('ozoom');if(b0)b0.remove();}oT('🎥 Invitation Zoom envoyée à '+c.prenom,'s');return;}
-  var e=jrnAdd(c,'rdv',(canal==='note'?'🎥 Visio Zoom convenue de vive voix (aucun message envoyé — la personne n\'a pas WhatsApp / internet)':'🎥 Invitation Zoom envoyée par '+(CANAL_LBL[canal]||canal))+(ZOOM_MODE==='now'?' — visio immédiate (salle ouverte)':(q?' — visio '+q:''))+(USER&&USER.zoomUrl?'':' (Zoom de l\'association)')+(ZX.length?' · avec : '+ZX.map(function(x){return x.nom;}).join(', '):''));
+  var e=jrnAdd(c,'rdv',(canal==='note'?'🎥 Visio Zoom convenue de vive voix (aucun message envoyé — la personne n\'a pas WhatsApp / internet)':'🎥 Invitation Zoom envoyée par '+canaux.filter(function(k){return k!=='note';}).map(function(k){return CANAL_LBL[k]||k;}).join(' + '))+(ai&&ai.checked&&canal!=='note'?' (+ mode d\'emploi Zoom)':'')+(ZOOM_MODE==='now'?' — visio immédiate (salle ouverte)':(q?' — visio '+q:''))+(USER&&USER.zoomUrl?'':' (Zoom de l\'association)')+(ZX.length?' · avec : '+ZX.map(function(x){return x.nom;}).join(', '):''));
   var DH=zoomDHMoi(),d=DH.d,h=DH.h||'10:00',ag=d&&document.getElementById('zoom-ag')&&document.getElementById('zoom-ag').checked;
-  if(d){c.rdvs=c.rdvs||[];c.rdvs.push({uri:'zoom_'+Date.now(),source:'zoom',nom:'Visio Zoom',start:d+'T'+h+':00',tz:tzMoi(),host:PARTNER_NOM(),joinUrl:zoomUrl(),statut:'active',par:PARTNER_NOM(),remplace:ZOOM_MOVE_FROM||''});
+  if(d){c.rdvs=c.rdvs||[];c.rdvs.push({uri:'zoom_'+Date.now(),source:'zoom',nom:'Visio Zoom',start:d+'T'+h+':00',duree:dur,tz:tzMoi(),host:PARTNER_NOM(),joinUrl:zoomUrl(),statut:'active',par:PARTNER_NOM(),canaux:canaux,remplace:ZOOM_MOVE_FROM||''});
     if(ZOOM_MOVE_FROM&&c.rappel&&c.rappel.date===ZOOM_MOVE_FROM.slice(0,10)&&(c.rappel.heure||'')===ZOOM_MOVE_FROM.slice(11,16)){c.rappel.date=d;c.rappel.heure=h;jrnAdd(c,'rdv','⏰ Rappel du même créneau déplacé au '+fD(d)+' à '+h);}
     if(ZOOM_MOVE_FROM)jrnAdd(c,'rdv','🎥 Visio Zoom déplacée : du '+fDTfull(ZOOM_MOVE_FROM)+' au '+fD(d)+' à '+h+' — nouvelle invitation envoyée');}
   ZOOM_MOVE_FROM='';
   ZQ={d:val('zoom-d'),h:val('zoom-h')};var zxN=ZX.filter(function(x){return x.kind==='team';}).map(function(x){return x.nom;}),zxC=ZX.filter(function(x){return x.kind==='contact';}).map(function(x){return x.cid;});
-  oPush([c]);if(ZX.length){zxStep2();}else{var b=document.getElementById('ozoom');if(b)b.remove();oOpenF(cid);}oT(canal==='note'?'📝 Rendez-vous noté sur la fiche':'🎥 Invitation Zoom envoyée','s');
+  oPush([c]);if(ZX.length||ZEXTRA.length){zxStep2();}else{var b=document.getElementById('ozoom');if(b)b.remove();oOpenF(cid);}oT(canal==='note'?'📝 Rendez-vous noté sur la fiche':'🎥 Invitation Zoom envoyée','s');
   if(ag){
     if(srvNum()<3024){oT('📆 Agenda Google : script serveur v3.24 requis','w');return;}
-    oPostAsync_({op:'zoomAgenda',contactId:cid,date:d,heure:h,duree:45,url:zoomUrl(),inviterContact:true,inviteNoms:zxN,inviteContacts:zxC}).then(function(r){
+    oPostAsync_({op:'zoomAgenda',contactId:cid,date:d,heure:h,duree:dur,url:zoomUrl(),inviterContact:true,inviteNoms:zxN,inviteContacts:zxC}).then(function(r){
       if(r&&r.ok){(r.journal||[]).forEach(function(j){if(!c.journal.some(function(x){return x.id===j.id;}))c.journal.push(j);});oSaveCache();if(!document.getElementById('ozoom'))oOpenF(cid);oT('📆 Visio ajoutée à l\'agenda Google'+(r.guests&&r.guests.length?' — invitations : '+r.guests.join(', '):''),'s');}
       else oT('📆 Agenda : '+((r&&r.error)||'impossible'),'e');
     }).catch(function(){oT('📆 Agenda : hors ligne — réessayez depuis la fiche','w');});
