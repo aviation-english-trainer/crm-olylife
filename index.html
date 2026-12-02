@@ -2640,7 +2640,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.65.4 · 02/12';
+var APP_VERSION='v3.65.5 · 02/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7513,9 +7513,16 @@ function avLineHtml(i,a){
 function avFinOptions(c){
   var out=[],seen={};var add=function(o){if(!o.motif||seen[o.motif])return;seen[o.motif]=1;out.push(o);};
   (c.offres||[]).slice().reverse().forEach(function(o){if(o.statut==='annulee')return;var t=offreTot(o),noms=(o.lignes||[]).map(function(l){return(l.qte>1?l.qte+' × ':'')+String(l.nom||'').replace(/^OlyLife\s+/i,'');}).join(' + ');var pay=(o.paiement&&o.paiement.mode)?(' — règlement souhaité : '+(payLbl(o.paiement.mode==='mensuel'?{mode:'klarna',fois:+o.paiement.mois||12}:o.paiement.mode==='x4'?{mode:'klarna',fois:4}:o.paiement.mode==='paypal'?{mode:'paypal',fois:Math.max(1,+o.paiement.mois||1)}:{mode:'cb',fois:1})||o.paiement.mode)):'';
-    add({g:'Offres de commande',l:'Offre '+(o.num||'')+' du '+fD((o.le||'').slice(0,10))+' : '+noms+' — '+fUSD(t.total)+(o.participation?' (dont participation '+fUSD(+o.participation)+')':''),motif:noms+' — offre '+(o.num||'')+' du '+fD((o.le||'').slice(0,10))+' — '+fUSD(t.total)+pay,prix:t.total});});
-  var cpt=function(k,lbl){var prods=(k.produits||[]).map(function(x){return String(x).replace(/\s*\(.*\)$/,'');}).join(' + ');if(!prods&&!k.numCommande)return;var pay=k.paiement?payLbl(k.paiement):'';var prix=+k.montantUSD||0;
-    add({g:'Commandes OlyLife de la fiche',l:lbl+(k.memberIdOlyLife?' '+k.memberIdOlyLife:'')+' : '+(prods||'commande')+(k.numCommande?' — n° '+k.numCommande:'')+(k.dateCommande?' du '+fD(k.dateCommande):'')+(prix?' — '+fUSD(prix):'')+(pay?' — '+pay:''),motif:(prods||'Commande OlyLife')+(k.numCommande?' — commande '+k.numCommande:'')+(k.dateCommande?' du '+fD(k.dateCommande):'')+(prix?' — '+fUSD(prix):'')+(pay?' — réglée par '+pay:''),prix:prix});};
+    var octx='offre '+(o.num||'')+' du '+fD((o.le||'').slice(0,10))+' · total '+fUSD(t.total)+pay.replace(' — ',' · ');
+    if((o.lignes||[]).length>1)(o.lignes||[]).forEach(function(l){var pn=String(l.nom||'').replace(/^OlyLife\s+/i,''),px=(+l.usd||0)*(+l.qte||1);add({g:'Offres de commande',l:'Offre '+(o.num||'')+' : '+(l.qte>1?l.qte+' × ':'')+pn+' seul — '+fUSD(px),motif:(l.qte>1?l.qte+' × ':'')+pn+' ('+octx+')',prix:px});});
+    add({g:'Offres de commande',l:'Offre '+(o.num||'')+' du '+fD((o.le||'').slice(0,10))+' : '+((o.lignes||[]).length>1?'complète — ':'')+noms+' — '+fUSD(t.total)+(o.participation?' (dont participation '+fUSD(+o.participation)+')':''),motif:((o.lignes||[]).length>1?'commande complète ':'')+noms+' ('+octx+')',prix:t.total});});
+  var catPrix=function(nom){var n=nmKey(String(nom).replace(/\s*\(.*\)$/,''));var P=catList().find(function(x){var k=nmKey(String(x.nom||'').replace(/^OlyLife\s+(THZ\s+)?/i,''));return k===n||n.indexOf(k)>=0||k.indexOf(n)>=0;});return P?+P.usd||0:0;};
+  var cpt=function(k,lbl){var prods=(k.produits||[]).map(function(x){return String(x).replace(/\s*\(.*\)$/,'');});if(!prods.length&&!k.numCommande)return;var pay=k.paiement?payLbl(k.paiement):'';var tot=+k.montantUSD||0;
+    var ctx='commande'+(k.numCommande?' n° '+k.numCommande:'')+(k.dateCommande?' du '+fD(k.dateCommande):'')+(tot?' · total '+fUSD(tot):'')+(pay?' · réglée par '+pay:'');
+    var who=lbl+(k.memberIdOlyLife?' '+k.memberIdOlyLife:'');
+    if(prods.length>1){prods.forEach(function(pn){var px=catPrix(pn);add({g:'Commandes OlyLife de la fiche',l:who+' : '+pn+' seul'+(px?' — '+fUSD(px):'')+' ('+ctx+')',motif:pn+' ('+ctx+')',prix:px});});
+      add({g:'Commandes OlyLife de la fiche',l:who+' : commande complète — '+prods.join(' + ')+(tot?' — '+fUSD(tot):'')+(pay?' — '+pay:''),motif:'commande complète '+prods.join(' + ')+' ('+ctx+')',prix:tot});}
+    else{var pn1=prods[0]||'Commande OlyLife',px1=tot||catPrix(pn1);add({g:'Commandes OlyLife de la fiche',l:who+' : '+pn1+(px1?' — '+fUSD(px1):'')+' ('+ctx+')',motif:pn1+' ('+ctx+')',prix:px1});}};
   cpt(c,'1ᵉʳ compte');(c.comptes||[]).forEach(function(k,i){cpt(k,(i+2)+'ᵉ compte');});
   catList().forEach(function(P){add({g:'Catalogue OlyLife',l:(P.ic||'')+' '+String(P.nom||'').replace(/^OlyLife\s+/i,'')+' — '+fUSD(+P.usd||0),motif:String(P.nom||'').replace(/^OlyLife\s+/i,'')+' — '+fUSD(+P.usd||0),prix:+P.usd||0});});
   return out;
