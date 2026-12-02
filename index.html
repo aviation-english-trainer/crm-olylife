@@ -1696,7 +1696,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
           </div>
 
           <div class="fb" id="fb-cmd">
-            <div class="osec">Commande &amp; logistique</div>
+            <div class="osec">Commande &amp; logistique <span id="fo-cpt1" style="display:none;font-size:11px;font-weight:600;color:var(--t2);text-transform:none;letter-spacing:0;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--goldp);border:1px solid var(--gold)">1ᵉʳ compte (principal)</span></div>
             <div class="ofg">
               <div class="ofg1"><label class="ofl">N° commande OlyLife</label><input type="text" class="ofc" id="fl-numcmd" placeholder="20260731040733959459"></div>
               <div class="ofg1"><label class="ofl">Member ID OlyLife du client</label><input type="text" class="ofc" id="fl-memberid" placeholder="EA260498"></div>
@@ -2639,7 +2639,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.65.1 · 02/12';
+var APP_VERSION='v3.65.2 · 02/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -9110,6 +9110,7 @@ var FORM_COMPTES=[];
 var CPT_FIELDS=[['memberIdOlyLife','Member ID (EA…)','text','EA932687'],['email','E-mail du compte (différent du principal)','email','prenom.autre@gmail.com'],['numCommande','N° commande','text',''],['dateCommande','Date de commande','date',''],['produit','Appareil','text',''],['transporteur','Transporteur','text','DHL'],['tracking','N° de tracking','text',''],['dateReception','Date de réception','date',''],['installConfirm','Installation confirmée','select',''],['dateLivraison','Date de livraison','date',''],['sponsor','Sponsor (parrain)','text','Rechercher un nom ou EA…'],['placement','Placement (position arbre)','text','Rechercher un nom ou EA…'],['cote','Côté binaire','select',''],['rangOly','Rang OlyLife','select',''],['notes','Notes','text','']];
 function oCompteRender(){
   var box=document.getElementById('fo-comptes');if(!box)return;
+  var b1=document.getElementById('fo-cpt1');if(b1)b1.style.display=FORM_COMPTES.length?'':'none';   // v3.65.2 — on nomme le compte principal dès qu'il y en a un 2e
   var pl=document.getElementById('prod-list');if(pl)pl.innerHTML=PRODUCTS.map(function(P){return'<option value="'+esc(P)+'">';}).join('');
   box.innerHTML=FORM_COMPTES.map(function(k,i){
     return'<div class="cpt-box" data-i="'+i+'"><div class="cpt-hd"><b>'+(i+2)+'ᵉ compte</b>'+(k.memberIdOlyLife?' <span style="color:var(--t3)">· '+esc(k.memberIdOlyLife)+'</span>':'')+'<button type="button" class="ob bgh bsm" onclick="oCompteMerge('+i+')" title="Ce n\'est pas un 2e compte : verser ses informations dans le compte principal et le retirer">⬆️ Fusionner</button> <button type="button" class="ob bgh bsm" onclick="oCompteSwap('+i+')" title="Ce compte devient le principal ; l\'actuel principal prend sa place ici">↔ Principal</button> <button type="button" class="ob bgh bsm" onclick="oCompteDel('+i+')">🗑 Retirer</button></div><div class="ofg">'
@@ -9165,7 +9166,8 @@ function impCompteRoute(it,ex){
   var ea=String(it.memberIdOlyLife).toUpperCase(),main=String(ex.memberIdOlyLife||'').toUpperCase();
   if(IMP_IDMODE[ea]==='replace'||!main||main===ea)return null;
   // v3.36 — l'ID principal actuel est le parrain, le placement ou le compte BO de cette commande : ce n'est pas un 2e compte, c'est une erreur à corriger
-  if([it.sponsor,it.placement,it.boCompte,ex.sponsor,ex.placement].some(function(x){return eaOf(x)===main;})){IMP_IDMODE[ea]='replace';it._idFix=main;return null;}
+  var aDejaCommande=!!(ex.numCommande||ex.dateCommande||(ex.comptes||[]).length);   // v3.65.2 — la fiche a déjà sa commande sous l'ID principal : un 2e n° passé depuis son propre BO (ou parrainé par elle-même) est un vrai 2e compte
+  if(!aDejaCommande&&[it.sponsor,it.placement,it.boCompte,ex.sponsor,ex.placement].some(function(x){return eaOf(x)===main;})){IMP_IDMODE[ea]='replace';it._idFix=main;return null;}
   // v3.51 — la fiche n'a encore aucune commande ni autre compte : ce n'est pas un 2e compte, c'est son vrai n° qui arrive
   if(!ex.numCommande&&!ex.dateCommande&&!(ex.comptes||[]).length&&(it.numCommande||it.tracking)){IMP_IDMODE[ea]='replace';it._idFix=main;return null;}
   var k=(ex.comptes||[]).find(function(x){return String(x.memberIdOlyLife||'').toUpperCase()===ea;});
