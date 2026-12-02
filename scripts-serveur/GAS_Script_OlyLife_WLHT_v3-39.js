@@ -2240,6 +2240,11 @@ function avNotifNouvelles_(db, c, user, notifUpd) {
       + (don ? '' : a.plan ? '<br><b>Échéancier :</b> ' + a.plan.nb + ' versements de ' + a.plan.mensualite + ' ' + dev + ' · frais : ' + planFraisTxt_(a.plan, dev) + ' · total dû ' + a.plan.total + ' ' + dev + (a.plan.anticipe ? '<br><b>Remboursement anticipé :</b> possible à tout moment, sans frais' : '') + '<br>' + planTable_(a) : '<br><b>Remboursement prévu le :</b> ' + fmtDate_(a.echeance));
     var lienContrat = (a.plan && a.plan.contrat && a.plan.contrat.tok) ? APP_PUBLIC_URL + 'contrat.html?t=' + a.plan.contrat.tok : '';
     if (a.plan) { lib = '📅 Échéancier'; coul = '#6B3FA0'; }
+    // v3.64 — plusieurs personnes pour le même appareil + qui a saisi (gestionnaire / admin / super-admin)
+    var coP = (c.avances || []).filter(function (x) { return x && x.id !== a.id && x.type === a.type && (x.motif || '') === (a.motif || '') && x.statut !== 'demande' && x.statut !== 'refusee' && x.statut !== 'annulee' && x.par && x.par !== a.par; }).map(function (x) { return x.par + ' (' + x.montant + ' ' + (x.devise || dev) + ')'; });
+    if (coP.length) recap += '<br><b>' + (don ? 'Donnent aussi' : 'Participent aussi') + ' :</b> ' + coP.join(', ');
+    var sNom = a.saisiPar || qui, sU = (db.users || []).filter(function (u) { return u && u.nom === sNom; })[0], sRole = sU ? ({ admin: 'admin', gestionnaire: 'gestionnaire', referent: 'référent', comite: 'comité' }[sU.role] || sU.role) : '';
+    recap += '<br><b>Enregistré dans le CRM par :</b> ' + sNom + (sRole ? ' (' + sRole + ')' : '');
     // v3.60.2 — Tier Bonus reversé : placement en jambe faible par un partenaire ; la prime lui revient (seule condition)
     var T = a.tier || null, membreTxt = T ? ((T.nom ? T.nom + (T.b || T.a ? ' (' + (T.b || T.a) + ')' : '') : (T.b || T.a || 'un membre'))) : '';
     var REP = (a.notifType === 'report' && a.echeancePrec) ? a.echeancePrec : '';   // v3.62 — report d'échéance : même recap, texte adapté
