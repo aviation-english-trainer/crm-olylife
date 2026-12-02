@@ -2639,7 +2639,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.65.2 · 02/12';
+var APP_VERSION='v3.65.3 · 02/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5924,6 +5924,7 @@ function oImpAnalyse(){
   var vv=document.getElementById('oimp-ver');if(vv)vv.textContent='lu par '+APP_VERSION;   // v3.50.1 — la version qui a lu les captures, visible sur la capture d'écran
   try{if(SW_REG)SW_REG.update();}catch(e){}
   var raw=document.getElementById('oimp-ta').value.trim();
+  if(/&(#\d+|#x[0-9a-f]+|[a-z]+);/i.test(raw)){try{var _d=document.createElement('textarea');_d.innerHTML=raw.replace(/</g,'&lt;');raw=_d.value;}catch(e){}}   // v3.65.3 — entités HTML (G&Oacute;MEZ) décodées
   if(!raw){oT('Collez d\'abord des données à analyser','e');return;}
   // v3.60 — « Bonus-Wallet Details » ou « Bonus Statement » avec des Tier Bonus : rétrocession à enregistrer comme avance à rembourser
   if(/tier\s*bonus/i.test(raw)&&/A:\s*EA\d+/i.test(raw)){var tb=tierParse(raw);if(tb.length){oTierPreview(tb);return;}}
