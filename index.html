@@ -2177,6 +2177,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <div style="font-size:11px;color:var(--t3);margin-top:6px">Une ligne par personne : montant transmis depuis son BO OlyLife, avec sa propre date et sa propre échéance. Chaque ligne apparaît aussi sur la fiche membre de la personne, et les rappels lui sont envoyés.</div>
       </div>
       <div class="ofg1"><label class="ofl">Devise</label><select class="ofc" id="av-devise" onchange="if(AV_CUR){AV_CUR.devise=this.value;avRembRender();}oPlanPreview()"><option>USD</option><option>€</option><option>FCFA</option><option>MAD</option></select></div>
+      <div class="ofg1" id="av-fin-wrap" style="display:none"><label class="ofl">💡 Ce qu'on finance <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--t3)">— d'après la fiche (offres, commandes, catalogue)</span></label><select class="ofc" id="av-fin" onchange="oAvFinPick()"></select></div>
       <div class="ofg1"><label class="ofl">Motif / appareil financé</label><input type="text" class="ofc" id="av-motif" placeholder="Tera-P90+"></div>
     </div>
     <!-- v3.59 — réglages de l'échéancier -->
@@ -2639,7 +2640,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.65.3 · 02/12';
+var APP_VERSION='v3.65.4 · 02/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7508,6 +7509,31 @@ function avLineHtml(i,a){
     +'<div><label class="ofl l-date-lbl">'+(t==='don'?'Date du don':t==='plan'?'Date de l\'accord':'Date de l\'avance')+'</label><input type="date" class="ofc l-date" value="'+(a?(a.date||''):todayYMD())+'" onchange="oPlanPreview()"></div></div>'
     +'<div class="l-ech"><label class="ofl" style="margin-top:6px">Échéance de remboursement <span class="oreq">*</span></label><input type="date" class="ofc l-ech-in" value="'+(a?(a.echeance||''):'')+'" onchange="oAvModUI()"></div></div>';
 }
+// v3.65.4 — « Ce qu'on finance » : propositions tirées de la fiche (offres de commande, commandes OlyLife des comptes, catalogue) → motif complet + montant pré-rempli
+function avFinOptions(c){
+  var out=[],seen={};var add=function(o){if(!o.motif||seen[o.motif])return;seen[o.motif]=1;out.push(o);};
+  (c.offres||[]).slice().reverse().forEach(function(o){if(o.statut==='annulee')return;var t=offreTot(o),noms=(o.lignes||[]).map(function(l){return(l.qte>1?l.qte+' × ':'')+String(l.nom||'').replace(/^OlyLife\s+/i,'');}).join(' + ');var pay=(o.paiement&&o.paiement.mode)?(' — règlement souhaité : '+(payLbl(o.paiement.mode==='mensuel'?{mode:'klarna',fois:+o.paiement.mois||12}:o.paiement.mode==='x4'?{mode:'klarna',fois:4}:o.paiement.mode==='paypal'?{mode:'paypal',fois:Math.max(1,+o.paiement.mois||1)}:{mode:'cb',fois:1})||o.paiement.mode)):'';
+    add({g:'Offres de commande',l:'Offre '+(o.num||'')+' du '+fD((o.le||'').slice(0,10))+' : '+noms+' — '+fUSD(t.total)+(o.participation?' (dont participation '+fUSD(+o.participation)+')':''),motif:noms+' — offre '+(o.num||'')+' du '+fD((o.le||'').slice(0,10))+' — '+fUSD(t.total)+pay,prix:t.total});});
+  var cpt=function(k,lbl){var prods=(k.produits||[]).map(function(x){return String(x).replace(/\s*\(.*\)$/,'');}).join(' + ');if(!prods&&!k.numCommande)return;var pay=k.paiement?payLbl(k.paiement):'';var prix=+k.montantUSD||0;
+    add({g:'Commandes OlyLife de la fiche',l:lbl+(k.memberIdOlyLife?' '+k.memberIdOlyLife:'')+' : '+(prods||'commande')+(k.numCommande?' — n° '+k.numCommande:'')+(k.dateCommande?' du '+fD(k.dateCommande):'')+(prix?' — '+fUSD(prix):'')+(pay?' — '+pay:''),motif:(prods||'Commande OlyLife')+(k.numCommande?' — commande '+k.numCommande:'')+(k.dateCommande?' du '+fD(k.dateCommande):'')+(prix?' — '+fUSD(prix):'')+(pay?' — réglée par '+pay:''),prix:prix});};
+  cpt(c,'1ᵉʳ compte');(c.comptes||[]).forEach(function(k,i){cpt(k,(i+2)+'ᵉ compte');});
+  catList().forEach(function(P){add({g:'Catalogue OlyLife',l:(P.ic||'')+' '+String(P.nom||'').replace(/^OlyLife\s+/i,'')+' — '+fUSD(+P.usd||0),motif:String(P.nom||'').replace(/^OlyLife\s+/i,'')+' — '+fUSD(+P.usd||0),prix:+P.usd||0});});
+  return out;
+}
+var AV_FIN=[];
+function oAvFinRender(c){
+  var w=document.getElementById('av-fin-wrap'),sel=document.getElementById('av-fin');if(!w||!sel)return;
+  AV_FIN=c?avFinOptions(c):[];if(!AV_FIN.length){w.style.display='none';return;}
+  var g={};AV_FIN.forEach(function(o,i){(g[o.g]=g[o.g]||[]).push('<option value="'+i+'">'+esc(o.l)+'</option>');});
+  sel.innerHTML='<option value="">— Choisir ce qui est financé (facultatif) —</option>'+Object.keys(g).map(function(k){return'<optgroup label="'+esc(k)+'">'+g[k].join('')+'</optgroup>';}).join('');
+  w.style.display='';
+}
+function oAvFinPick(){
+  var i=val('av-fin');if(i==='')return;var o=AV_FIN[+i];if(!o)return;
+  document.getElementById('av-motif').value=o.motif;
+  var l1=document.querySelector('#av-lines .av-line .l-montant');if(l1&&o.prix&&(!l1.value||+l1.value<=0)){l1.value=o.prix;var dv=document.getElementById('av-devise');if(dv&&!AV_CUR)dv.value='USD';if(val('av-type')==='plan'&&typeof oPlanPreview==='function')oPlanPreview();}
+  oT('💡 Motif et montant repris de « '+o.l.split(' : ')[0]+' » — ajustez si besoin','i');
+}
 function oAvLineAdd(a,parV){
   var box=document.getElementById('av-lines'),i=box.children.length;
   box.insertAdjacentHTML('beforeend',avLineHtml(i,a));
@@ -7641,6 +7667,7 @@ function oAvOpen(cid,aid,mode){
   document.getElementById('av-lines-lbl').innerHTML=a?'Personne qui a '+(a.type==='don'?'donné':'avancé')+' l\'argent':'Qui a avancé / donné l\'argent ? <span class="oreq">*</span>';
   document.getElementById('av-devise').value=a?(a.devise||'€'):'USD';   // v3.61.5 — USD par défaut (devise du BO OlyLife)
   document.getElementById('av-motif').value=a?(a.motif||''):'';
+  oAvFinRender(c);
   // v3.27 — notification e-mail : case cochée pour une nouvelle ligne ; sur une ligne existante, on affiche ce qui a été fait
   var nr=document.getElementById('av-notif-row'),nd=document.getElementById('av-notif-done');
   nr.style.display=a?'none':'';document.getElementById('av-notif').checked=true;
