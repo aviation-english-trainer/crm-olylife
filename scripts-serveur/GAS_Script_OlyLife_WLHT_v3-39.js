@@ -331,6 +331,7 @@ function doGet(e) {
   if (!LOGIN_CODE_GET) return out_({ ok: false, error: 'auth' });
   var code = (e && e.parameter && e.parameter.code) ? e.parameter.code : '';
   var db = getDB_();
+  if (secu_(db).verif) return out_({ ok: false, error: 'auth' });   // v3.66 — vérification des appareils active : plus de lecture par simple code dans l'URL
   var user = findUser_(db, code);
   if (!user) { loginFail_(); return out_({ ok: false, error: 'auth' }); }
   return out_(payload_(db, user));
@@ -338,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.64';   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
+var SRV_VERSION = '3.66';   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
 function secrets_(db) { if (!db.secrets || typeof db.secrets !== 'object') db.secrets = {}; return db.secrets; }
 function secKey_(cid, key) { return String(cid || '') + '|' + String(key || 'main'); }
 function mdpFlags_(db, cid) {
@@ -385,12 +386,13 @@ function referentsFor_(db, user) {
 }
 function payload_(db, user) {
   var contacts = visibleContacts_(db, user);
-  if (user.role !== 'admin') contacts = contacts.map(function (c) { if (!c.pieceId) return c; var cc = {}; for (var k in c) cc[k] = c[k]; cc.pieceId = maskId_(c.pieceId); return cc; });
+  // v3.66 — la pièce d'identité part toujours masquée, y compris pour les admins : la valeur complète se demande à l'unité (op pieceGet, tracée)
+  contacts = contacts.map(function (c) { if (!c.pieceId) return c; var cc = {}; for (var k in c) cc[k] = c[k]; cc.pieceId = maskId_(c.pieceId); return cc; });
   var res = {
     ok: true,
     user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
-    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
+    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
   if (user.role === 'admin') {
     res.users = (db.users || []).map(function (u) {
@@ -773,7 +775,69 @@ function ocrImage_(req) {
 }
 
 // ── SESSIONS (v3.7) ────────────────────────────────────────────────
-function token_() { var a = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', t = ''; for (var i = 0; i < 40; i++) t += a.charAt(Math.floor(Math.random() * a.length)); return t; }
+function token_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); }   // v3.66 — jeton de session tiré d'un générateur sûr (64 caractères)
+
+// ═══════════════════════════════════════════════════════════════════
+// v3.66 — SÉCURITÉ : appareils reconnus, vérification par e-mail, alertes
+//   • db.config.secu   = { verif, pin, alertes }  (réglé par le super-admin, op secuSet)
+//   • db.appareils     = [{ userId, id, label, depuis, vu }]  appareils déjà vérifiés, par accès
+//   • nouvel appareil  → code à 6 chiffres envoyé à l'e-mail de la personne (10 min, 5 essais)
+//   • alertes e-mail au super-admin : nouvel appareil, suppressions / exports en masse, chute du nombre de contacts,
+//     adresse de wallet modifiée, restauration, codes de vérification refusés
+// ═══════════════════════════════════════════════════════════════════
+var APPAREIL_JOURS = 90;        // un appareil reconnu qui ne s'est pas connecté depuis 90 jours doit être vérifié à nouveau
+var SECU_SEUIL_SUPPR = 10;      // suppressions en une fois (ou 20 dans l'heure) → alerte
+var SECU_SEUIL_EXPORT = 50;     // fiches exportées en une fois → alerte
+function secu_(db) { var s = (db.config && db.config.secu) || {}; return { verif: !!s.verif, pin: !!s.pin, alertes: s.alertes !== false }; }
+function userMail_(u) { return String((u && (u.id === 'root' ? (u.digestEmail || MON_EMAIL) : (u.email || u.digestEmail))) || '').trim(); }
+function maskMail_(m) { m = String(m || ''); var p = m.split('@'); if (p.length < 2) return ''; return p[0].slice(0, 2) + '•••@' + p[1]; }
+function appareils_(db) {
+  if (!db.appareils) {   // première exécution : les appareils qui ont déjà une session ouverte sont reconnus d'office (personne n'est dérangé)
+    db.appareils = [];
+    (db.sessions || []).forEach(function (s) { if (s && s.device && s.device.id && !appConnu_(db, s.userId, s.device.id)) db.appareils.push({ userId: s.userId, id: s.device.id, label: s.device.label || 'Appareil', depuis: s.created || now_(), vu: s.last || now_() }); });
+  }
+  var lim = Date.now() - APPAREIL_JOURS * 86400000;
+  db.appareils = db.appareils.filter(function (a) { return a && a.id && new Date(a.vu || a.depuis).getTime() > lim; });
+  return db.appareils;
+}
+function appConnu_(db, userId, devId) { if (!devId) return null; var l = db.appareils || []; for (var i = 0; i < l.length; i++) if (l[i].userId === userId && l[i].id === devId) return l[i]; return null; }
+function code6_() { var n = parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % 1000000; return ('000000' + n).slice(-6); }
+function secuHtml_(titre, lignes, pied) {
+  return '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e3e3e3;border-radius:12px;overflow:hidden"><div style="background:#0F3B22;color:#fff;padding:14px 18px;font-size:17px;font-weight:bold">' + titre + '</div><div style="padding:16px 18px;font-size:14px;line-height:1.6;color:#222">' + lignes + '</div><div style="padding:10px 18px;background:#f6f6f6;font-size:12px;color:#666">' + (pied || 'CRM OlyLife — Water Life High Tech · message automatique de sécurité') + '</div></div>';
+}
+function h_(v) { return String(v === undefined || v === null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+// Alerte au super-admin (dédoublonnée : une même alerte ne repart pas avant `ttl` secondes)
+function secuAlert_(db, cle, sujet, lignes, ttl, toujours) {
+  try {
+    if (db && !toujours) adminLog_(db, 'sécurité', 'alerte', sujet);
+    if (db && !toujours && !secu_(db).alertes) return;
+    var c = CacheService.getScriptCache(), k = 'secu_al_' + cle;
+    if (c.get(k)) return; c.put(k, '1', ttl || 1800);
+    try { if (db) pushSend_(db, [{ id: 'root' }], '🛡 Alerte de sécurité', sujet.charAt(0).toUpperCase() + sujet.slice(1), ''); } catch (pe) {}   // notification sur le téléphone du super-admin, en plus de l'e-mail
+    MailApp.sendEmail({ to: MON_EMAIL, subject: '🛡 CRM OlyLife — ' + sujet, htmlBody: secuHtml_('🛡 Alerte de sécurité', lignes + '<p style="margin-top:14px">Dans le CRM : <b>Équipe → 🛡 Sécurité</b> pour voir les appareils et couper un accès, <b>📜 Journal d\'administration</b> pour le détail.</p>'), name: 'CRM OlyLife — Sécurité' });
+  } catch (e) { Logger.log('secuAlert : ' + e); }
+}
+// Surveillance horaire (appelée par envoyerDigests, déjà déclenché chaque heure) : chute brutale du nombre de contacts
+function surveillanceBase_(db) {
+  try {
+    var props = PropertiesService.getScriptProperties(), n = (db.contacts || []).length, prev = parseInt(props.getProperty('secu_n') || '0', 10) || 0;
+    if (prev && n < prev && (prev - n) >= Math.max(SECU_SEUIL_SUPPR, Math.round(prev * 0.1))) {
+      secuAlert_(db, 'chute', 'le nombre de contacts a chuté : ' + prev + ' → ' + n, '<p>Le CRM comptait <b>' + prev + '</b> contacts il y a une heure et n\'en compte plus que <b>' + n + '</b> (−' + (prev - n) + ').</p><p>Si ce n\'est pas un nettoyage voulu : <b>Équipe → 💾 Sauvegardes / restauration</b>, la sauvegarde de cette nuit est intacte. Ne faites rien d\'autre dans le CRM avant d\'avoir vérifié.</p>', 3600, true);
+    }
+    if (n !== prev) props.setProperty('secu_n', String(n));
+  } catch (e) { Logger.log('surveillance : ' + e); }
+}
+// Vue « Sécurité » (admins) : réglages, accès, appareils reconnus, dernière activité
+function secuOut_(db) {
+  var app = appareils_(db); purgeSessions_(db);
+  var vuDe = function (id) { var t = ''; app.forEach(function (a) { if (a.userId === id && String(a.vu || '') > t) t = a.vu; }); (db.sessions || []).forEach(function (s) { if (s.userId === id && String(s.last || '') > t) t = s.last; }); return t; };
+  var rootU = rootUser_(db), liste = [{ id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, actif: true, email: maskMail_(userMail_(rootU || { id: 'root' })), vu: vuDe('root'), appareils: app.filter(function (a) { return a.userId === 'root'; }).length, sessions: (db.sessions || []).filter(function (s) { return s.userId === 'root'; }).length }];
+  (db.users || []).forEach(function (u) {
+    if (!u || u.pending) return;
+    liste.push({ id: u.id, nom: u.nom, role: u.role, actif: u.actif !== false, email: maskMail_(userMail_(u)), vu: vuDe(u.id), appareils: app.filter(function (a) { return a.userId === u.id; }).length, sessions: (db.sessions || []).filter(function (s) { return s.userId === u.id; }).length, autorise: !!(db.secuBypass && db.secuBypass[u.id] > Date.now()) });
+  });
+  return { ok: true, secu: secu_(db), acces: liste, sansEmail: liste.filter(function (x) { return x.actif && !x.email; }).map(function (x) { return x.nom; }), appareilJours: APPAREIL_JOURS, sessionJours: SESSION_JOURS, mailReste: (function () { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return -1; } })() };
+}
 function purgeSessions_(db) {
   var now = Date.now();
   db.sessions = (db.sessions || []).filter(function (s) { return s && s.exp > now; });
@@ -794,7 +858,7 @@ function sessionUser_(db, token) {
 function now_() { return new Date().toISOString(); }
 function authUser_(db, req) {
   if (req.token) return sessionUser_(db, req.token);
-  if (req.code && LOGIN_CODE_GET) return findUser_(db, req.code);
+  if (req.code && LOGIN_CODE_GET && !secu_(db).verif) return findUser_(db, req.code);   // v3.66 — vérification des appareils active : le code seul ne suffit plus, il faut une session
   return null;
 }
 // Frein anti-force brute : compteur global d'échecs sur 10 min (cache), alerte e-mail à partir de 10 échecs
@@ -865,6 +929,53 @@ function doPost(e) {
       if (!lu) { var nf = loginFail_(); return out_({ ok: false, error: 'auth', echecs: nf }); }
       purgeSessions_(db);
       var dev = deviceLabel_(req.device);
+      // ── v3.66 — appareil inconnu : code à 6 chiffres envoyé par e-mail avant d'ouvrir la session ──
+      var sc66 = secu_(db), app66 = appareils_(db), connu = appConnu_(db, lu.id, dev.id), nouvelApp = !connu, verifie = false;
+      if (sc66.verif && !connu) {
+        var byp = db.secuBypass && db.secuBypass[lu.id] > Date.now();
+        var mail66 = userMail_(lu);
+        if (byp) { delete db.secuBypass[lu.id]; adminLog_(db, lu.nom, 'nouvel appareil autorisé par un administrateur', dev.label); }
+        else if (!dev.id) return out_({ ok: false, error: req.cv ? 'verif_app' : 'Mettez l\'application à jour : fermez-la complètement puis rouvrez-la.' });
+        else if (!mail66) {
+          secuAlert_(db, 'sansmail_' + lu.id, lu.nom + ' ne peut pas se connecter : aucun e-mail sur son accès', '<p><b>' + h_(lu.nom) + '</b> a tenté de se connecter depuis un nouvel appareil (' + h_(dev.label) + '), mais son accès n\'a pas d\'adresse e-mail : impossible de lui envoyer le code de vérification.</p><p>Ajoutez son e-mail dans <b>Équipe → Modifier</b>, ou autorisez son prochain appareil depuis <b>Équipe → 🛡 Sécurité</b>.</p>', 900);
+          saveDB_(db); return out_({ ok: false, error: req.cv ? 'verif_email' : 'Votre accès n\'a pas d\'adresse e-mail : contactez votre administrateur.' });
+        } else {
+          var vc = CacheService.getScriptCache(), vk = 'verif_' + lu.id + '_' + dev.id, vst = null;
+          try { vst = JSON.parse(vc.get(vk) || 'null'); } catch (ve) {}
+          var saisi = String(req.verif || '').replace(/\D/g, '');
+          if (saisi) {
+            if (!vst || vst.n >= 5) { vc.remove(vk); return out_({ ok: false, error: 'verif_exp' }); }
+            if (saisi !== vst.c) {
+              vst.n++; vc.put(vk, JSON.stringify(vst), 600);
+              if (vst.n >= 5) secuAlert_(db, 'verifko_' + lu.id, '5 codes de vérification refusés pour ' + lu.nom, '<p>Quelqu\'un connaît le code d\'accès de <b>' + h_(lu.nom) + '</b> et a saisi 5 codes de vérification erronés depuis un appareil inconnu (' + h_(dev.label) + ').</p><p>Si ce n\'est pas ' + h_(lu.nom) + ' : régénérez son code d\'accès dans <b>Équipe → Modifier</b>.</p>', 900);
+              saveDB_(db); return out_({ ok: false, error: 'verif_ko', reste: Math.max(0, 5 - vst.n) });
+            }
+            vc.remove(vk); verifie = true;
+          } else {
+            if (!vst || (req.renvoi && Date.now() - vst.t > 60000)) {
+              vst = { c: code6_(), n: 0, t: Date.now() };
+              vc.put(vk, JSON.stringify(vst), 600);
+              try { MailApp.sendEmail({ to: mail66, subject: vst.c + ' — votre code de vérification CRM OlyLife', htmlBody: secuHtml_('🔐 Vérification de votre appareil', '<p>Bonjour ' + h_(lu.nom) + ',</p><p>Vous vous connectez au CRM OlyLife depuis un appareil que nous ne connaissons pas encore (<b>' + h_(dev.label) + '</b>). Saisissez ce code dans l\'application :</p><p style="font-size:34px;letter-spacing:8px;font-weight:bold;text-align:center;margin:18px 0;color:#0F3B22">' + vst.c + '</p><p>Il est valable <b>10 minutes</b>. Cet appareil ne vous le redemandera plus ensuite.</p><p style="color:#B03030"><b>Ce n\'est pas vous ?</b> Ne communiquez ce code à personne et prévenez votre administrateur : quelqu\'un connaît votre code d\'accès.</p>'), name: 'CRM OlyLife — Sécurité' }); }
+              catch (me66) { vc.remove(vk); return out_({ ok: false, error: req.cv ? 'verif_mail' : 'Envoi du code de vérification impossible — réessayez plus tard.' }); }
+              adminLog_(db, lu.nom, 'code de vérification envoyé', dev.label + ' → ' + maskMail_(mail66)); saveDB_(db);
+            }
+            // une ancienne version de l'application affiche le texte de l'erreur tel quel : on lui donne une phrase utile
+            return out_({ ok: false, error: req.cv ? 'verif' : 'Mettez l\'application à jour (fermez-la complètement puis rouvrez-la) : un code de vérification vient de vous être envoyé par e-mail.', email: maskMail_(mail66) });
+          }
+        }
+      }
+      if (connu) { connu.vu = now_(); connu.label = dev.label || connu.label; }
+      else if (dev.id) app66.push({ userId: lu.id, id: dev.id, label: dev.label, depuis: now_(), vu: now_(), verifie: verifie });
+      var cc66 = CacheService.getScriptCache(), ck66 = 'conn_' + lu.id + '_' + (dev.id || 'x');   // au plus un e-mail par heure pour un même appareil (navigation privée : identifiant d'appareil absent ou changeant)
+      if (nouvelApp && sc66.alertes && !cc66.get(dev.id ? ck66 : 'conn_' + lu.id + '_x')) {
+        cc66.put(dev.id ? ck66 : 'conn_' + lu.id + '_x', '1', 3600);
+        try {
+          var quand66 = Utilities.formatDate(new Date(), FUSEAU, 'dd/MM/yyyy à HH:mm'), dst66 = {}, um66 = userMail_(lu);
+          if (um66) dst66[um66.toLowerCase()] = 1; dst66[String(MON_EMAIL).toLowerCase()] = 1;
+          MailApp.sendEmail({ to: Object.keys(dst66).join(','), subject: '🔔 CRM OlyLife — nouvelle connexion de ' + lu.nom + ' (' + dev.label + ')', htmlBody: secuHtml_('🔔 Nouvelle connexion', '<p><b>' + h_(lu.nom) + '</b> vient de se connecter au CRM OlyLife depuis un nouvel appareil.</p><p>📱 Appareil : <b>' + h_(dev.label) + '</b><br>🕒 Le ' + quand66 + (verifie ? '<br>✅ Appareil vérifié par code e-mail' : '') + '</p><p><b>C\'est bien vous ?</b> Rien à faire.</p><p style="color:#B03030"><b>Ce n\'est pas vous ?</b> Ouvrez le CRM → Mon profil → Appareils connectés → « Déconnecter », puis demandez un nouveau code d\'accès à votre administrateur.</p>'), name: 'CRM OlyLife — Sécurité' });
+        } catch (ne66) { Logger.log('notif connexion : ' + ne66); }
+        try { pushSend_(db, lu.id === 'root' ? [{ id: 'root' }] : [lu, { id: 'root' }], '🔔 Nouvelle connexion au CRM', lu.nom + ' — ' + dev.label + '. Ce n\'est pas vous ? Mon profil → Appareils → Déconnecter.', ''); } catch (pe66) {}   // … et sur les téléphones déjà abonnés (la personne + le super-admin)
+      }
       // un même appareil ne garde qu'une session
       // v3.58 — plusieurs onglets / fenêtres du même navigateur restent connectés : on garde les 8 sessions les plus récentes de cet accès
       // (avant : une seule session par appareil, donc une connexion dans un autre onglet déconnectait le premier)
@@ -949,8 +1060,93 @@ function doPost(e) {
     if (op === 'sessions') { return out_({ ok: true, sessions: sessionsOut_(db, user.role === 'admin' ? (req.userId || '') : user.id) }); }
     if (op === 'revokeSession') {
       var before = (db.sessions || []).length;
-      db.sessions = (db.sessions || []).filter(function (s) { return !(s.id === req.id && (user.role === 'admin' || s.userId === user.id)); });
+      var admIds66 = { root: 1 }; (db.users || []).forEach(function (u) { if (u.role === 'admin') admIds66[u.id] = 1; });   // v3.66 — seul le super-admin déconnecte un autre administrateur
+      db.sessions = (db.sessions || []).filter(function (s) { return !(s.id === req.id && (s.userId === user.id || user.id === 'root' || (user.role === 'admin' && !admIds66[s.userId]))); });
       if (db.sessions.length < before) adminLog_(db, user.nom, 'session révoquée', req.id);
+      saveDB_(db); return out_({ ok: true });
+    }
+    // ── v3.66 — SÉCURITÉ : réglages, appareils reconnus, départs, données sensibles ──
+    if (op === 'secuGet') { if (user.role !== 'admin') return out_({ ok: false, error: 'forbidden' }); var so = secuOut_(db); saveDB_(db); return out_(so); }
+    if (op === 'secuSet') {
+      if (user.id !== 'root') return out_({ ok: false, error: 'super_admin' });
+      var os66 = secu_(db), ns66 = req.secu || {}, nv66 = { verif: !!ns66.verif, pin: !!ns66.pin, alertes: ns66.alertes !== false }, ch66 = [];
+      if (nv66.verif !== os66.verif) ch66.push('vérification des nouveaux appareils ' + (nv66.verif ? 'ACTIVÉE' : 'désactivée'));
+      if (nv66.pin !== os66.pin) ch66.push('verrou obligatoire (gestionnaires / admins) ' + (nv66.pin ? 'ACTIVÉ' : 'désactivé'));
+      if (nv66.alertes !== os66.alertes) ch66.push('alertes e-mail ' + (nv66.alertes ? 'ACTIVÉES' : 'désactivées'));
+      db.config.secu = nv66;
+      if (nv66.verif && !os66.verif) {   // à l'activation, tous les appareils actuellement connectés restent reconnus : personne n'est déconnecté
+        var ap66 = appareils_(db); purgeSessions_(db);
+        db.sessions.forEach(function (s) { if (s.device && s.device.id && !appConnu_(db, s.userId, s.device.id)) ap66.push({ userId: s.userId, id: s.device.id, label: s.device.label || 'Appareil', depuis: s.created || now_(), vu: s.last || now_() }); });
+      }
+      if (ch66.length) adminLog_(db, user.nom, 'sécurité', ch66.join(' · '));
+      var so2 = secuOut_(db); saveDB_(db); return out_(so2);
+    }
+    if (op === 'appareils') {
+      var auid = user.role === 'admin' ? (req.userId || user.id) : user.id, cur66 = null;
+      (db.sessions || []).forEach(function (s) { if (s.token === req.token) cur66 = s; });
+      return out_({ ok: true, ici: cur66 && cur66.device ? cur66.device.id : '', appareils: appareils_(db).filter(function (a) { return a.userId === auid; }).map(function (a) { return { id: a.id, label: a.label, depuis: a.depuis, vu: a.vu, connecte: (db.sessions || []).some(function (s) { return s.userId === auid && s.device && s.device.id === a.id; }) }; }), sessions: sessionsOut_(db, auid) });
+    }
+    if (op === 'appareilOublier' || op === 'userDeconnecter' || op === 'userAutoriser' || op === 'userDepart') {
+      var tid = String(req.userId || user.id), soi = tid === user.id;
+      var tu = tid === 'root' ? rootUser_(db) : (db.users || []).filter(function (u) { return u.id === tid; })[0];
+      if (!tu) return out_({ ok: false, error: 'introuvable' });
+      if (!soi && user.role !== 'admin') return out_({ ok: false, error: 'forbidden' });
+      if (!soi && (tid === 'root' || tu.role === 'admin') && user.id !== 'root') return out_({ ok: false, error: 'super_admin' });   // un administrateur ne touche pas aux accès des autres administrateurs
+      if (op === 'appareilOublier') {
+        var did = String(req.devId || '');
+        db.appareils = appareils_(db).filter(function (a) { return !(a.userId === tid && a.id === did); });
+        db.sessions = (db.sessions || []).filter(function (s) { return !(s.userId === tid && s.device && s.device.id === did); });
+        adminLog_(db, user.nom, 'appareil oublié', tu.nom + ' — ' + String(req.label || did).slice(0, 80));
+        saveDB_(db); return out_({ ok: true });
+      }
+      if (op === 'userDeconnecter') {
+        var ns0 = (db.sessions || []).length;
+        db.sessions = (db.sessions || []).filter(function (s) { return s.userId !== tid || (soi && s.token === req.token); });   // « partout » = tous les appareils, sauf celui d'où je le demande pour moi-même
+        db.appareils = appareils_(db).filter(function (a) { if (a.userId !== tid) return true; return soi && (db.sessions || []).some(function (s) { return s.token === req.token && s.device && s.device.id === a.id; }); });
+        adminLog_(db, user.nom, 'déconnexion de tous les appareils', tu.nom + ' (' + (ns0 - db.sessions.length) + ' session(s))');
+        saveDB_(db); return out_({ ok: true, n: ns0 - db.sessions.length });
+      }
+      if (soi || tid === 'root') return out_({ ok: false, error: 'forbidden' });
+      if (op === 'userAutoriser') {
+        db.secuBypass = db.secuBypass || {};
+        if (req.annuler) delete db.secuBypass[tid]; else db.secuBypass[tid] = Date.now() + 24 * 3600000;
+        adminLog_(db, user.nom, req.annuler ? 'autorisation de nouvel appareil annulée' : 'prochain nouvel appareil autorisé sans e-mail (24 h)', tu.nom);
+        saveDB_(db); return out_({ ok: true });
+      }
+      // userDepart : l'accès est coupé partout et les fiches suivies passent à un autre gestionnaire
+      var vers = String(req.vers || '').trim(), nb66 = 0;
+      if (vers && suiveurs_(db).indexOf(vers) < 0) return out_({ ok: false, error: 'gestionnaire' });
+      if (vers === tu.nom) return out_({ ok: false, error: 'gestionnaire' });
+      tu.actif = false;
+      db.sessions = (db.sessions || []).filter(function (s) { return s.userId !== tid; });
+      db.appareils = appareils_(db).filter(function (a) { return a.userId !== tid; });
+      if (db.secuBypass) delete db.secuBypass[tid];
+      if (vers) (db.contacts || []).forEach(function (c) {
+        var sv = suivis_(c); if (sv.indexOf(tu.nom) < 0) return;
+        var nl = []; sv.forEach(function (n) { var x = n === tu.nom ? vers : n; if (nl.indexOf(x) < 0) nl.push(x); });
+        if (c.suivis && c.suivis.length) c.suivis = nl; c.suiviPar = nl.join(', ');
+        c.journal = c.journal || []; c.journal.push({ id: 'j_' + Date.now() + '_' + Math.floor(Math.random() * 100000), ts: now_(), auteur: user.nom, role: user.role, type: 'systeme', texte: '👥 Gestionnaires : ' + sv.join(', ') + ' → ' + nl.join(', ') + ' (départ de ' + tu.nom + ')' });
+        nb66++;
+      });
+      adminLog_(db, user.nom, 'départ de l\'équipe', tu.nom + ' — accès désactivé, appareils déconnectés' + (vers ? ', ' + nb66 + ' fiche(s) confiée(s) à ' + vers : ', fiches non réattribuées'));
+      saveDB_(db); return out_({ ok: true, fiches: nb66 });
+    }
+    if (op === 'pieceGet') {
+      var pc66 = contactById_(db, req.contactId);
+      if (!pc66 || !isVisible_(pc66, user)) return out_({ ok: false, error: 'introuvable' });
+      if (!(user.id === 'root' || (droit_(db, user.role, 'identifiants', user.role === 'admin') && canSecret_(pc66, user)))) return out_({ ok: false, error: 'forbidden' });
+      adminLog_(db, user.nom, 'pièce d\'identité consultée', ((pc66.prenom || '') + ' ' + (pc66.nom || '')).trim());
+      saveDB_(db); return out_({ ok: true, pieceId: pc66.pieceId || '', pieceType: pc66.pieceType || '' });
+    }
+    if (op === 'secuEvt') {   // l'application signale un export ou l'affichage d'une donnée sensible
+      var n66 = parseInt(req.n, 10) || 0, t66 = String(req.type || '');
+      if (t66 === 'export') {
+        adminLog_(db, user.nom, 'export de ' + n66 + ' fiche(s)', String(req.detail || 'CSV').slice(0, 80));
+        if (n66 >= SECU_SEUIL_EXPORT && user.id !== 'root') secuAlert_(db, 'export_' + user.id, user.nom + ' a exporté ' + n66 + ' fiches', '<p><b>' + h_(user.nom) + '</b> (' + h_(user.role) + ') vient d\'exporter <b>' + n66 + '</b> fiches contacts (' + h_(String(req.detail || 'fichier CSV').slice(0, 80)) + ').</p><p>Si cet export n\'était pas prévu, parlez-en avec la personne ; vous pouvez retirer le droit d\'export dans <b>Administration → Droits par rôle</b>.</p>', 900);
+      } else if (t66 === 'wallet') {
+        var wc66 = contactById_(db, req.contactId);
+        adminLog_(db, user.nom, 'adresse wallet affichée', wc66 ? ((wc66.prenom || '') + ' ' + (wc66.nom || '')).trim() : String(req.contactId || ''));
+      } else return out_({ ok: false, error: 'type' });
       saveDB_(db); return out_({ ok: true });
     }
     if (op === 'adminLog') { if (user.role !== 'admin') return out_({ ok: false, error: 'forbidden' }); return out_({ ok: true, log: (db.adminLog || []).slice(0, req.n || 200) }); }
@@ -972,7 +1168,10 @@ function doPost(e) {
       data.adminLog = db.adminLog || [];
       data.leads = db.leads || [];                  // et les demandes reçues (QR)
       data.config = data.config || { referents: [] };
+      data.appareils = db.appareils || []; data.secuBypass = db.secuBypass || {};   // v3.66 — appareils reconnus et réglages de sécurité : jamais ceux de la sauvegarde
+      if (db.config && db.config.secu) data.config.secu = db.config.secu;
       adminLog_(data, user.nom, 'restauration', bfile.getName() + ' (' + data.contacts.length + ' contacts)');
+      secuAlert_(data, 'restau', 'base restaurée par ' + user.nom, '<p><b>' + h_(user.nom) + '</b> vient de restaurer la sauvegarde <b>' + h_(bfile.getName()) + '</b> : la base passe de <b>' + (db.contacts || []).length + '</b> à <b>' + data.contacts.length + '</b> contacts.</p><p>Tout ce qui a été saisi depuis cette sauvegarde est remplacé (l\'état précédent est conservé dans une sauvegarde « avant-restauration »).</p>', 60);
       saveDB_(data);
       return out_({ ok: true, contacts: data.contacts.length, users: (data.users || []).length });
     }
@@ -996,7 +1195,7 @@ function doPost(e) {
         if (!nc.id) nc.id = 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1e6).toString(36);
         delete nc.mdp; delete nc.olyMdp;                     // v3.13 — un mot de passe ne transite jamais par la fiche
         nc.mdpSet = mdpFlags_(db, nc.id);                    // indicateur calculé par le serveur seul
-        if (user.role !== 'admin' && /^••••/.test(String(nc.pieceId || ''))) delete nc.pieceId;   // v3.7 — valeur masquée, on garde l'original
+        if (/^••••/.test(String(nc.pieceId || ''))) delete nc.pieceId;   // v3.7 — valeur masquée, on garde l'original (v3.66 : pour tous les rôles)
         // Un référent ne crée/modifie que des fiches portant son tag
         if (user.role === 'referent' || user.role === 'comite') {
           var myTag = (user.tags && user.tags[0]) || user.nom;
@@ -1014,6 +1213,12 @@ function doPost(e) {
           for (k in db.contacts[idx]) merged[k] = db.contacts[idx][k];
           for (k in nc) merged[k] = nc[k];
           var oldSt = statutDe_(db.contacts[idx]);
+          // v3.66 — une adresse de wallet déjà notée qui change = risque de détournement des commissions : tracé + alerte
+          try { var wa0 = String(((db.contacts[idx].wallet || {}).adresse) || '').trim(), wa1 = String(((merged.wallet || {}).adresse) || '').trim();
+            if (wa0 && wa1 !== wa0) { var qui66 = ((merged.prenom || '') + ' ' + (merged.nom || '')).trim();
+              adminLog_(db, user.nom, 'adresse wallet modifiée', qui66 + ' : …' + wa0.slice(-6) + ' → ' + (wa1 ? '…' + wa1.slice(-6) : '(effacée)'));
+              if (user.id !== 'root') secuAlert_(db, 'wallet_' + merged.id, 'adresse de wallet modifiée sur la fiche de ' + qui66, '<p><b>' + h_(user.nom) + '</b> a ' + (wa1 ? 'remplacé' : 'effacé') + ' l\'adresse de wallet USDT de <b>' + h_(qui66) + '</b>.</p><p>Ancienne : <code>' + h_(wa0) + '</code><br>Nouvelle : <code>' + h_(wa1 || '—') + '</code></p><p>Une adresse de wallet ne change presque jamais. Vérifiez auprès de la personne elle-même (par téléphone) avant toute demande de retrait.</p>', 600); }
+          } catch (we) {}
           try { var oldAv = db.contacts[idx].avances || []; (merged.avances || []).forEach(function (a) { if (!a) return; for (var oi = 0; oi < oldAv.length; oi++) if (oldAv[oi].id === a.id) { if (oldAv[oi].notifLe) { a.notifLe = oldAv[oi].notifLe; a.notifA = oldAv[oi].notifA || []; a.notifier = false; } if (oldAv[oi].sent && !(a.sent && Object.keys(a.sent).length)) a.sent = oldAv[oi].sent; break; } }); } catch (pe) {}   // v3.18 — les marques d'envoi du serveur (annonce, rappels) ne sont jamais écrasées par une copie périmée de l'app
           db.contacts[idx] = merged;
           // v3.15 — bascule automatique de campagne quand le statut change (filet de sécurité, l'app le fait déjà)
@@ -1038,12 +1243,19 @@ function doPost(e) {
     }
     else if (op === 'delete') {
       if (user.role === 'referent' || user.role === 'comite') return out_({ ok: false, error: 'forbidden' });
-      var ids = req.ids || [];
+      var ids = req.ids || [], suppr66 = [];
       db.contacts = db.contacts.filter(function (c) {
         if (ids.indexOf(c.id) < 0) return true;           // pas concerné → on garde
-        if (user.role === 'admin') return false;           // admin → suppression
-        return !isVisible_(c, user);                       // gestionnaire → seulement les siens
+        var garde = user.role === 'admin' ? false : !isVisible_(c, user);   // admin → suppression · gestionnaire → seulement les siens
+        if (!garde) suppr66.push(((c.prenom || '') + ' ' + (c.nom || '')).trim() || c.id);
+        return garde;
       });
+      // v3.66 — suppressions tracées ; en masse (10 d'un coup, ou 20 dans l'heure pour un même accès) → alerte au super-admin
+      if (suppr66.length) {
+        adminLog_(db, user.nom, suppr66.length + ' fiche(s) supprimée(s)', suppr66.slice(0, 8).join(', ') + (suppr66.length > 8 ? '…' : ''));
+        var dc66 = CacheService.getScriptCache(), dk66 = 'del_' + user.id, tot66 = (parseInt(dc66.get(dk66) || '0', 10) || 0) + suppr66.length; dc66.put(dk66, String(tot66), 3600);
+        if (suppr66.length >= SECU_SEUIL_SUPPR || tot66 >= SECU_SEUIL_SUPPR * 2) secuAlert_(db, 'suppr_' + user.id, user.nom + ' a supprimé ' + tot66 + ' fiche(s) en moins d\'une heure', '<p><b>' + h_(user.nom) + '</b> (' + h_(user.role) + ') vient de supprimer <b>' + suppr66.length + '</b> fiche(s)' + (tot66 > suppr66.length ? ' — <b>' + tot66 + '</b> au total sur la dernière heure' : '') + '.</p><p>Dernières fiches : ' + h_(suppr66.slice(0, 15).join(', ')) + (suppr66.length > 15 ? '…' : '') + '</p><p>Il reste <b>' + db.contacts.length + '</b> contacts. Si ce n\'est pas voulu : <b>Équipe → 💾 Sauvegardes / restauration</b>.</p>', 900);
+      }
     }
     else if (op === 'saveUsers') {
       if (user.role !== 'admin') return out_({ ok: false, error: 'forbidden' });
@@ -1085,6 +1297,7 @@ function doPost(e) {
       // un accès supprimé, désactivé ou dont le code a changé perd ses sessions
       var okIds = {}; db.users.forEach(function (u) { if (u.actif !== false && !u.pending && (!oldU[u.id] || oldU[u.id].code === u.code)) okIds[u.id] = 1; });
       db.sessions = (db.sessions || []).filter(function (s) { return s.userId === 'root' || okIds[s.userId]; });
+      db.appareils = appareils_(db).filter(function (a) { return a.userId === 'root' || okIds[a.userId]; });   // v3.66 — … et ses appareils reconnus (nouveau code = nouvelle vérification)
     }
     else if (op === 'proposeUser') {
       // Un gestionnaire propose un référent ; l'admin approuvera (actif:false, pending:true, pas de code)
@@ -1853,6 +2066,7 @@ function construireDigest_(db, u) {
 // Exécutée toutes les heures : envoie le résumé aux personnes dont c'est l'heure
 function envoyerDigests() {
   var db = getDB_();
+  surveillanceBase_(db);   // v3.66 — contrôle horaire du nombre de contacts
   var heureNow = parseInt(Utilities.formatDate(new Date(), FUSEAU, 'H'), 10);
   var props = PropertiesService.getScriptProperties();
   var today = Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd');

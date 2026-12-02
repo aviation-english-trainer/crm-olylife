@@ -1165,10 +1165,16 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <div class="os-txt">L'URL Apps Script fournie par votre administrateur (se termine par <b>/exec</b>).</div>
         <input type="url" class="os-inp" id="ol-url" placeholder="https://script.google.com/macros/s/.../exec">
       </div>
-      <div class="os-block-ttl">Votre code d'accès</div>
+      <div id="ol-verif-wrap" style="display:none">
+        <div class="os-block-ttl">🔐 Code de vérification</div>
+        <div class="os-txt" id="ol-verif-txt"></div>
+        <input type="text" class="os-inp" id="ol-verif" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="6 chiffres" autocomplete="one-time-code" enterkeyhint="go" style="letter-spacing:8px;font-family:monospace;font-size:24px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();oLogin();}">
+        <div style="font-size:12px;text-align:center;margin-top:10px;line-height:1.9"><a style="color:var(--aqua);cursor:pointer;text-decoration:underline" onclick="oVerifResend()">Renvoyer le code</a> · <a style="color:var(--t2);cursor:pointer;text-decoration:underline" onclick="oShowLogin()">Changer de code d'accès</a></div>
+      </div>
+      <div class="os-block-ttl" id="ol-code-ttl">Votre code d'accès</div>
       <input type="text" class="os-inp" id="ol-code" placeholder="Ex : A7K2MN" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" style="text-transform:uppercase;letter-spacing:2px;font-family:monospace;font-size:18px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();oLogin();}">
       <div class="os-err" id="ol-err">Code ou adresse invalide.</div>
-      <button class="ob bgold bfull" style="margin-top:16px;min-height:52px;font-size:15px" onclick="oLogin()">Se connecter</button>
+      <button class="ob bgold bfull" id="ol-btn" style="margin-top:16px;min-height:52px;font-size:15px" onclick="oLogin()">Se connecter</button>
       <div style="font-size:11px;color:var(--t3);margin-top:14px;text-align:center;line-height:1.6">Pas de code ? Demandez-le à votre administrateur WLHT.<br>Vos accès ne montrent que les contacts qui vous concernent.</div>
     </div>
   </div>
@@ -1471,6 +1477,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
           <button class="ob bsm" style="background:#C63E47;color:#fff;border:none;min-height:40px" onclick="oDedup(true)">🧹 Supprimer les doublons</button>
           <button class="ob bsm" style="background:#E8A020;color:#fff;border:none;min-height:40px" onclick="oCleanupParasites()">🧽 Nettoyer les fiches d'import raté</button>
           <button class="ob bsm bgh" style="min-height:40px" onclick="oBackups()">💾 Sauvegardes / restauration</button>
+          <button class="ob bsm" style="background:#0F3B22;color:#fff;border:none;min-height:40px" onclick="oSecu()">🛡 Sécurité</button>
           <button class="ob bsm bgh" style="min-height:40px" onclick="oAdminLog()">📜 Journal d'administration</button>
           <span style="font-size:11px;color:var(--t3);margin-left:auto" id="eq-version"></span>
         </div>
@@ -2592,7 +2599,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       </div>
       <button type="button" class="lock-alt" id="olock-tobio" style="display:none" onclick="oLockPad(false);oBioUnlock(true)">Utiliser l'empreinte digitale</button>
     </div>
-    <button class="lock-link" onclick="oPinForgot()">Me reconnecter avec mon code d'accès</button>
+    <button class="lock-link" id="olock-link" onclick="oPinForgot()">Me reconnecter avec mon code d'accès</button>
   </div>
 </div>
 
@@ -2640,7 +2647,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.65.5 · 02/12';
+var APP_VERSION='v3.66 · 02/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -2741,23 +2748,55 @@ function oShowLogin(msg){
   document.getElementById('ol-code').value='';
   var err=document.getElementById('ol-err');
   if(msg){err.textContent=msg;err.style.display='block';}else{err.style.display='none';}
+  VERIF=null;var vw=document.getElementById('ol-verif-wrap');if(vw){vw.style.display='none';document.getElementById('ol-code').style.display='';document.getElementById('ol-code-ttl').style.display='';document.getElementById('ol-btn').textContent='Se connecter';}
   document.getElementById('ologin').classList.add('on');
+}
+// v3.66 — appareil inconnu : le serveur a envoyé un code à 6 chiffres par e-mail, on le demande ici (une seule fois par appareil)
+var VERIF=null;
+function oVerifShow(code,email,msg){
+  oShowLogin(msg);VERIF={code:code,email:email||''};
+  document.getElementById('ol-verif-wrap').style.display='block';document.getElementById('ol-code').style.display='none';document.getElementById('ol-code-ttl').style.display='none';
+  document.getElementById('ol-verif-txt').innerHTML='C\'est la première fois que vous vous connectez depuis cet appareil. Nous venons d\'envoyer un code à 6 chiffres à <b>'+esc(email||'votre adresse e-mail')+'</b> — saisissez-le ci-dessous (valable 10 minutes, pensez aux indésirables). Cet appareil ne vous le redemandera plus.';
+  document.getElementById('ol-btn').textContent='Valider le code';
+  var i=document.getElementById('ol-verif');i.value='';setTimeout(function(){try{i.focus();}catch(e){}},200);
+}
+function oVerifResend(){
+  if(!VERIF||!GAS_URL)return;var v=VERIF;oLoader(true,'Envoi du code…');
+  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'login',code:v.code,device:deviceInfo(),cv:APP_VERSION,renvoi:true})}).then(function(r){return r.text();}).then(function(t){oLoader(false);var d={};try{d=JSON.parse(t);}catch(e){}
+    if(d.ok&&d.token){TOKEN=d.token;CODE=v.code;oSaveCfg();oApplyPayload(d);return;}
+    if(d.error==='verif'){oVerifShow(v.code,d.email||v.email);oT('📧 Code envoyé — un nouveau code ne part qu\'une minute après le précédent','s');return;}
+    oLoginErr(d,v.code);
+  }).catch(function(){oLoader(false);oT('Serveur injoignable','e');});
+}
+// Réponses du serveur à une connexion refusée (hors « code d'accès refusé »)
+function oLoginErr(d,c){
+  var e=d&&d.error;
+  if(e==='verif'){oVerifShow(c,d.email);return true;}
+  if(e==='verif_ko'){var em=VERIF&&VERIF.email;oVerifShow(c,em,'Code de vérification incorrect — '+(d.reste>0?'encore '+d.reste+' essai'+(d.reste>1?'s':'')+'.':'touchez « Renvoyer le code ».'));return true;}
+  if(e==='verif_exp'){var em2=VERIF&&VERIF.email;oVerifShow(c,em2,'Code expiré ou trop d\'essais — touchez « Renvoyer le code » pour en recevoir un nouveau.');return true;}
+  if(e==='verif_email'){oShowLogin('Nouvel appareil : votre accès n\'a pas d\'adresse e-mail, le code de vérification ne peut pas vous être envoyé. Votre administrateur vient d\'être prévenu — il peut ajouter votre e-mail ou autoriser cet appareil.');return true;}
+  if(e==='verif_mail'){oShowLogin('Envoi du code de vérification impossible pour le moment — réessayez dans quelques minutes ou prévenez votre administrateur.');return true;}
+  if(e==='verif_app'){oShowLogin('Cet appareil ne peut pas être reconnu (navigation privée ou stockage bloqué). Ouvrez le CRM dans une fenêtre normale, ou installez l\'application.');return true;}
+  return false;
 }
 function oHideLogin(){document.getElementById('ologin').classList.remove('on');setTimeout(function(){oGoDeep();oInstallGate();},400);}
 function oLogin(){
   var u=(DEFAULT_GAS_URL||document.getElementById('ol-url').value.trim());
-  var c=document.getElementById('ol-code').value.replace(/\s+/g,'').toUpperCase();   // v3.30.7 — majuscules/minuscules et espaces ignorés
+  var c=VERIF?VERIF.code:document.getElementById('ol-code').value.replace(/\s+/g,'').toUpperCase();   // v3.30.7 — majuscules/minuscules et espaces ignorés
   var err=document.getElementById('ol-err');
+  var body={op:'login',code:c,device:deviceInfo(),cv:APP_VERSION};
+  if(VERIF){var vv=document.getElementById('ol-verif').value.replace(/\D/g,'');if(vv.length!==6){err.textContent='Saisissez les 6 chiffres reçus par e-mail.';err.style.display='block';return;}body.verif=vv;}
   if(!u||u.indexOf('script.google.com')<0||u.indexOf('/exec')<0){err.textContent='URL invalide — elle doit contenir script.google.com et se terminer par /exec.';err.style.display='block';return;}
   if(!c){err.textContent='Saisissez votre code d\'accès.';err.style.display='block';return;}
   err.style.display='none';
   GAS_URL=u;oSaveCfg();
   oLoader(true,'Connexion…');
   // v3.12 : connexion en POST → session par appareil (jeton) ; repli sur l'ancienne connexion si le script n'est pas à jour
-  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'login',code:c,device:deviceInfo()})})
+  fetch(GAS_URL,{method:'POST',body:JSON.stringify(body)})
     .then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}
-      if(d.ok&&d.token){TOKEN=d.token;CODE=c;oSaveCfg();oApplyPayload(d);return;}   // v3.58 — le code reste sur l'appareil pour une reconnexion silencieuse
+      if(d.ok&&d.token){VERIF=null;TOKEN=d.token;CODE=c;oSaveCfg();oApplyPayload(d);return;}   // v3.58 — le code reste sur l'appareil pour une reconnexion silencieuse
       oLoader(false);
+      if(oLoginErr(d,c))return;   // v3.66 — vérification du nouvel appareil
       if(d.error==='op'||(d.ok&&!d.token)){CODE=c;TOKEN='';OLD_SCRIPT=true;oSaveCfg();oPull();return;}   // ancien script : connexion par code
       if(d.error==='tentatives'){oShowLogin('Trop de tentatives — réessayez dans '+(d.attente||10)+' minutes.');return;}
       if(d.error==='auth'){oShowLogin('Code d\'accès refusé — vérifiez auprès de votre administrateur.');return;}
@@ -2787,9 +2826,10 @@ var RELOGIN_BUSY=false,OLD_SCRIPT=false;   // v3.58 — OLD_SCRIPT : script Apps
 function oReLoginSilent(){
   if(TOKEN||!CODE||!GAS_URL||RELOGIN_BUSY)return;
   RELOGIN_BUSY=true;oSyncDot('spin');
-  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'login',code:CODE,device:deviceInfo()})})
+  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'login',code:CODE,device:deviceInfo(),cv:APP_VERSION})})
     .then(function(r){return r.text();}).then(function(t){RELOGIN_BUSY=false;var d={};try{d=JSON.parse(t);}catch(e){}
       if(d&&d.ok&&d.token){TOKEN=d.token;oSaveCfg();oApplyPayload(d);oSyncDot('ok');oT('🔓 Session renouvelée','s');}
+      else if(d&&/^verif/.test(String(d.error||''))){oLoader(false);oSyncDot('err');oLoginErr(d,CODE);}   // v3.66 — cet appareil doit être vérifié par e-mail
       else if(d&&d.error==='op'){OLD_SCRIPT=true;oPull();}
       else if(d&&d.error==='auth'){CODE='';try{localStorage.removeItem('owlht2_code');}catch(e){}oShowLogin('Le code d\'accès enregistré n\'est plus valide — recommencez la connexion.');}
       else if(d&&d.error==='busy'){oSyncDot('err');setTimeout(oReLoginSilent,4000);}
@@ -2811,7 +2851,7 @@ function oApplyPayload(d){
       if(rePush.length)setTimeout(function(){oPush(rePush);oT('☁️ '+rePush.length+' fiche(s) modifiée(s) sur cet appareil renvoyée(s) au serveur','i');},1200);
       oT('Bonjour '+USER.nom+' — '+OC.length+' contact(s)','s');
       setTimeout(obFlush,600);
-      applyRole();populateRefUI();oRefresh();oMergeSeedThierry();if(ROLE()==='admin'){var _fp=fixProduits(true);if(_fp)oT('🧹 '+_fp+' fiche(s) : noms de gestionnaires retirés des produits','w');var _np=fichesParasites().length;if(_np)oT('🧽 '+_np+' fiche(s) parasite(s) détectée(s) — Équipe → « Nettoyer les fiches d\'import raté »','w');}
+      applyRole();populateRefUI();oRefresh();oMergeSeedThierry();setTimeout(secuPinCheck,900);if(ROLE()==='admin'){var _fp=fixProduits(true);if(_fp)oT('🧹 '+_fp+' fiche(s) : noms de gestionnaires retirés des produits','w');var _np=fichesParasites().length;if(_np)oT('🧽 '+_np+' fiche(s) parasite(s) détectée(s) — Équipe → « Nettoyer les fiches d\'import raté »','w');}
 }
 function oPullOffline(){
   oSyncDot('err');oLoader(false);
@@ -2845,7 +2885,7 @@ function oPull(){
 }
 function oMigrateSession(){
   if(TOKEN||!CODE)return;
-  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'login',code:CODE,device:deviceInfo()})}).then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}if(d.ok&&d.token){TOKEN=d.token;CODE='';oSaveCfg();oSaveCache();}}).catch(function(){});
+  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'login',code:CODE,device:deviceInfo(),cv:APP_VERSION})}).then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}if(d.ok&&d.token){TOKEN=d.token;CODE='';oSaveCfg();oSaveCache();}}).catch(function(){});
 }
 
 // ── ÉCRITURE (opérations) ───────────────────────────────────────────
@@ -2951,7 +2991,7 @@ function oShowSetup(){
   document.getElementById('o-setup-pid').value=PARTNER_ID;
   document.getElementById('os-who').textContent=USER?('Connecté : '+USER.nom+' — '+roleLabel(ROLE())):'—';
   document.getElementById('os-url-txt').textContent=GAS_URL||'—';
-  document.getElementById('os-ver').innerHTML='Application '+esc(APP_VERSION)+(isStandalone()?' · application installée':' · navigateur')+'<br>Script serveur '+((CFG&&CFG.srv)?'<b>'+esc(CFG.srv)+'</b>'+(srvNum()<3064?' <span style="color:var(--rd)">— une version plus récente (3.64) est à déployer dans Apps Script</span>':' ✅'):'<span style="color:var(--t3)">inconnue (pas encore synchronisé)</span>');
+  document.getElementById('os-ver').innerHTML='Application '+esc(APP_VERSION)+(isStandalone()?' · application installée':' · navigateur')+'<br>Script serveur '+((CFG&&CFG.srv)?'<b>'+esc(CFG.srv)+'</b>'+(srvNum()<3066?' <span style="color:var(--rd)">— une version plus récente (3.66) est à déployer dans Apps Script</span>':' ✅'):'<span style="color:var(--t3)">inconnue (pas encore synchronisé)</span>');
   document.getElementById('os-code').textContent=CODE||'—';
   document.getElementById('os-admin-tools').style.display=can('administration')?'block':'none';
   document.getElementById('os-gest-tools').style.display=ROLE()!=='referent'?'block':'none';
@@ -2980,11 +3020,13 @@ function oExportCSV(list){
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='contacts-crm-olylife-'+new Date().toISOString().slice(0,10)+'.csv';
   document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);
   oT('📊 '+list.length+' contact(s) exportés (ouvrir avec Excel / Numbers)','s');
+  try{oPostAsync_({op:'secuEvt',type:'export',n:list.length,detail:'fichier CSV'}).catch(function(){});}catch(e){}   // v3.66 — export noté au journal (alerte au super-admin à partir de 50 fiches)
 }
 // ── SAUVEGARDE / RESTAURATION (admin) ──────────────────────────────
 function oBackupDownload(){
   if(ROLE()!=='admin'){oT('Réservé à l\'admin','e');return;}
   var data={app:'CRM OlyLife WLHT',version:APP_VERSION,exportedAt:new Date().toISOString(),exportedBy:PARTNER_NOM(),contacts:OC,users:USERS,config:CFG};
+  try{oPostAsync_({op:'secuEvt',type:'export',n:OC.length,detail:'sauvegarde complète (JSON)'}).catch(function(){});}catch(e){}   // v3.66
   var blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='sauvegarde-crm-olylife-'+new Date().toISOString().slice(0,10)+'.json';
@@ -3031,6 +3073,7 @@ function applyRole(){
   // Dashboard
   try{oCalNudge();}catch(e){}
   try{if(USER&&USER.push!==false)pushInit();}catch(e){}
+  try{PUSH_NUDGE_TRY=0;setTimeout(pushNudge,6000);}catch(e){}   // v3.66
   document.getElementById('d-refhello').classList.toggle('hide',!isRef);
   if(isRef)document.getElementById('d-refhello-t').textContent='Bienvenue, '+USER.nom;
   // Contacts : filtres avancés + import
@@ -5149,7 +5192,7 @@ function oOpenF(id){
       +(c.memberIdOlyLife&&!isRef?'<div class="od-row"><span class="od-lbl">1ʳᵉ commission</span><span class="od-val">'+(function(){var a=(c.actions||{}).premiereCommission;return stChip(!!(a&&a.done),a&&a.par,a&&a.doneAt,'Expliquée','À expliquer quand elle tombe')+' <button class="ob '+(a&&a.done?'bgh':'bgold')+' bsm" style="margin-left:6px" onclick="oCommOpen(\''+c.id+'\')">🎉 '+(a&&a.done?'Renvoyer':'Expliquer la première commission')+'</button>';})()+'</span></div>':'')
       +'<div class="od-row"><span class="od-lbl">Rang</span><span class="od-val">'+esc(c.rangOly||'Aucun rang')+'</span></div>'
       +'<div class="od-row"><span class="od-lbl">Commande sur le BO de</span><span class="od-val">'+esc(c.boCompte||'—')+'</span></div>'
-      +(c.pieceId?'<div class="od-row"><span class="od-lbl">Pièce d\'identité</span><span class="od-val">'+esc(maskIdView(c.pieceId))+'</span></div>':'')
+      +(c.pieceId?'<div class="od-row"><span class="od-lbl">Pièce d\'identité</span><span class="od-val"><span id="od-piece-'+c.id+'" style="font-family:monospace">'+esc(maskIdView(c.pieceId))+'</span>'+(can('identifiants')&&/^••••/.test(String(c.pieceId))?' <button type="button" class="ob bgh bsm" style="margin-left:6px" onclick="oPieceShow(\''+c.id+'\',this)">👁 Afficher</button>':'')+'</span></div>':'')
       +(c.numCommande?'<div class="od-row"><span class="od-lbl">N° commande</span><span class="od-val">'+c.numCommande+'</span></div>'
         +'<div class="od-row"><span class="od-lbl">Date</span><span class="od-val">'+fD(c.dateCommande)+'</span></div>'
         +'<div class="od-row"><span class="od-lbl">Transporteur</span><span class="od-val">'+(c.transporteur||'—')+'</span></div>'
@@ -6989,6 +7032,10 @@ function walEligible(c){return!!(c&&(c.memberIdOlyLife||cStatut(c)==='reseau'));
 function walVars(c){var v=tplVars(c,'fr');v.lienWallet=tunnelUrl(WALLET_TUNNEL,c);v.lienTap=WALLET_TAP;v.supportEmail=WALLET_SUPPORT;v.idMembre=c.memberIdOlyLife||'';v.nomComplet=((c.prenom||'')+' '+(c.nom||'')).trim();v.adresseWallet=walOf(c).adresse||'';v.lienPlan=commPlanUrl();v.lienRdv=rdvUrl();return v;}
 function walSet(c,k,extra){c.wallet=Object.assign({},walOf(c));c.wallet[k]=Object.assign({le:new Date().toISOString(),par:PARTNER_NOM()},extra||{});}
 function walUnset(c,k){c.wallet=Object.assign({},walOf(c));delete c.wallet[k];}
+// v3.66 — adresse de wallet masquée par défaut ; l'affichage est noté au journal d'administration, et tout changement d'une adresse déjà notée alerte le super-admin
+var WAL_VU={};
+function walMask(a){a=String(a||'');return a.length>10?a.slice(0,4)+'••••••••'+a.slice(-4):'••••';}
+function oWalVoir(cid){WAL_VU[cid]=1;try{oPostAsync_({op:'secuEvt',type:'wallet',contactId:cid}).catch(function(){});}catch(e){}var c=OC.find(function(x){return x.id===cid;});if(c&&typeof oOpenF==='function')oOpenF(cid);setTimeout(function(){delete WAL_VU[cid];},120000);}
 function walHtml(c){
   if(!walEligible(c))return'';
   var step=walStep(c),w=walOf(c);
@@ -6996,7 +7043,9 @@ function walHtml(c){
     var done=walDone(c,s.k),cur=i===step,info=s.k==='commission'?((c.actions||{}).premiereCommission||{}):(w[s.k]||{});
     var when=done?(info.doneAt||info.le):'',par=info.par||'';
     var extra='';
-    if(s.k==='cree')extra='<div style="margin-top:6px;display:flex;gap:6px;align-items:center"><input class="ofc" id="wal-adr" value="'+esc(w.adresse||'')+'" placeholder="Adresse USDT TRC20 (T…)" style="font-family:monospace;font-size:12px;padding:7px 10px" onchange="walAdr(\''+c.id+'\',this.value)">'+(w.adresse?'<button type="button" class="ob bgh bsm" onclick="sendCopy(\''+esc(w.adresse)+'\',\'Adresse copiée\')">📋</button>':'')+'</div>';
+    if(s.k==='cree')extra=(w.adresse&&!WAL_VU[c.id])
+      ?'<div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-family:monospace;font-size:12.5px;background:var(--navy3);border-radius:8px;padding:7px 10px">'+esc(walMask(w.adresse))+'</span><button type="button" class="ob bgh bsm" onclick="oWalVoir(\''+c.id+'\')">👁 Afficher / modifier</button></div>'
+      :'<div style="margin-top:6px;display:flex;gap:6px;align-items:center"><input class="ofc" id="wal-adr" value="'+esc(w.adresse||'')+'" placeholder="Adresse USDT TRC20 (T…)" style="font-family:monospace;font-size:12px;padding:7px 10px" onchange="walAdr(\''+c.id+'\',this.value)">'+(w.adresse?'<button type="button" class="ob bgh bsm" onclick="sendCopy(\''+esc(w.adresse)+'\',\'Adresse copiée\')">📋</button>':'')+'</div>';
     if(s.k==='enregistre'&&!done&&info.envoyeLe)extra='<div style="font-size:11.5px;color:var(--t2);margin-top:2px">✉️ Modèle préparé le '+fD(info.envoyeLe)+' — cochez « Fait » quand le BO affiche USDT (TRC20) + l\'adresse.</div>';
     if(s.k==='retrait'&&done&&info.montant)extra='<div style="font-size:11.5px;color:var(--t2);margin-top:2px">Demande du '+fD(info.date||info.le)+' · '+esc(info.montant)+' USD'+(info.montant?' → paiement attendu vers le '+walPaiementPrevu(info.date||info.le):'')+'</div>';
     var btns='';
@@ -9971,6 +10020,23 @@ function pushInit(){
     }).catch(function(){PUSH_LOADING=false;});
   });
 }
+// v3.66 — invitation à activer les notifications : proposée à chaque membre dont l'appareil ne les reçoit pas encore (un seul toucher)
+function pushNudge(){
+  try{
+    if(!USER||USER.push===false||!pushAppId()||!pushSupported()||document.getElementById('opush-nudge'))return;   // celui qui les a coupées volontairement n'est pas relancé
+    var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!isStandalone();
+    var snooze=0;try{snooze=+localStorage.getItem('owlht2_push_later')||0;}catch(e){}
+    if(Date.now()<snooze)return;
+    if(document.getElementById('olock').classList.contains('on')||document.getElementById('ologin').classList.contains('on')){setTimeout(pushNudge,8000);return;}
+    if(!ios){var st=pushState();if(st==='init'){pushInit();PUSH_NUDGE_TRY++;if(PUSH_NUDGE_TRY<6)setTimeout(pushNudge,2500);return;}if(st!=='off')return;}
+    var b=document.createElement('div');b.id='opush-nudge';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:1500;max-width:520px;margin:0 auto;background:#0F3B22;color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-family:Outfit,sans-serif';
+    b.innerHTML='<div style="font-weight:700;font-size:15px">🔔 Recevoir les alertes sur cet appareil</div><div style="font-size:12.5px;line-height:1.5;opacity:.9;margin:4px 0 12px">'+(ios?'Sur iPhone / iPad, les notifications fonctionnent une fois l\'application installée : touchez <b>Partager ↑</b> puis <b>« Sur l\'écran d\'accueil »</b>, ouvrez-la depuis l\'icône et activez-les.':'Nouvelle demande, rendez-vous réservé, avance ou don, rappel d\'échéance, nouvelle connexion à votre compte : vous êtes prévenu même quand l\'application est fermée.')+'</div><div style="display:flex;gap:8px">'+(ios?'':'<button class="ob bgold" style="flex:1;min-height:44px;font-weight:700" onclick="pushNudgeGo()">🔔 Activer</button>')+'<button class="ob" style="flex:'+(ios?'1':'0 0 auto')+';min-height:44px;background:rgba(255,255,255,.14);color:#fff;border:none" onclick="pushNudgeLater()">'+(ios?'J\'ai compris':'Plus tard')+'</button></div>';
+    document.body.appendChild(b);
+  }catch(e){}
+}
+var PUSH_NUDGE_TRY=0;
+function pushNudgeLater(){try{localStorage.setItem('owlht2_push_later',String(Date.now()+7*864e5));}catch(e){}var b=document.getElementById('opush-nudge');if(b)b.remove();}
+function pushNudgeGo(){var b=document.getElementById('opush-nudge');if(b)b.remove();pushToggle(true);}
 function pushState(){
   try{if(!PUSH_READY||!window.OneSignal)return'init';var perm=OneSignal.Notifications.permission;var sub=OneSignal.User.PushSubscription.optedIn;if(Notification.permission==='denied')return'denied';return(perm&&sub)?'on':'off';}catch(e){return'init';}
 }
@@ -9982,7 +10048,7 @@ function pushProfSt(){
   var s=pushState();cb.disabled=false;
   if(s==='init'){cb.checked=false;st.textContent='Initialisation…';pushInit();setTimeout(pushProfSt,1500);return;}
   if(s==='denied'){cb.checked=false;cb.disabled=true;st.innerHTML='Notifications <b>bloquées</b> par le navigateur pour ce site — réautorisez-les dans les réglages du site (cadenas / 🔔), puis revenez.';return;}
-  cb.checked=(s==='on');st.textContent=s==='on'?'✅ Actives sur cet appareil ('+(USER.push===false?'mais désactivées dans vos préférences serveur — recochez pour réactiver':'alertes nouvelle demande, RDV, avances, rappels')+').':'Désactivées sur cet appareil.';
+  cb.checked=(s==='on');st.textContent=s==='on'?'✅ Actives sur cet appareil ('+(USER.push===false?'mais désactivées dans vos préférences serveur — recochez pour réactiver':'alertes nouvelle demande, RDV, avances, rappels, nouvelle connexion à votre compte')+').':'Désactivées sur cet appareil.';
 }
 function pushToggle(on){
   var cb=document.getElementById('oprof-push');
@@ -10470,11 +10536,14 @@ function oInscrOly(cid){
     }).catch(function(){openWith('',piece);});return;}
     openWith('',piece);
   };
+  var go=function(){
   if(c.mdpSet&&c.mdpSet.main){
     oPostAsync_({op:'mdpGet',contactId:c.id,key:'main'}).then(function(d){
       if(d&&d.ok&&d.mdp)openWith(d.mdp,piece);else tryLead();
     }).catch(tryLead);
-  }else tryLead();
+  }else tryLead();};
+  // v3.66 — la pièce d'identité n'est plus dans la fiche en clair : on la demande au serveur (tracé) pour ceux qui en ont le droit
+  if(/^••••/.test(String(piece||''))&&can('identifiants'))pieceFetch(c.id).then(function(p){if(p)piece=p;go();});else go();
 }
 function oInscrCopy(btn,val,lbl){
   try{navigator.clipboard&&navigator.clipboard.writeText(val).then(function(){var o=btn.textContent;btn.textContent='✅';setTimeout(function(){btn.textContent=o;},900);oT('📋 '+lbl+' copié','s');});}catch(e){oT('Copie impossible','e');}
@@ -10794,13 +10863,22 @@ function celConfetti(k){try{if(window.matchMedia&&window.matchMedia('(prefers-re
 function oCelToggle(cb){try{if(cb.checked)localStorage.removeItem('owlht2_cel_off');else localStorage.setItem('owlht2_cel_off','1');}catch(e){}if(cb.checked)celebrate();}
 
 // ── Verrou PIN par appareil (v3.12) ──────────────────────────────────
-var PIN_BUF='',PIN_MODE='check',PIN_TMP='',PIN_HIDDEN_AT=0;
+var PIN_BUF='',PIN_MODE='check',PIN_TMP='',PIN_HIDDEN_AT=0,PIN_FORCE=false;
+// v3.66 — verrou obligatoire pour les gestionnaires et les administrateurs (réglage du super-admin : Équipe → 🛡 Sécurité)
+function secuPinRequis(){return !!(CFG&&CFG.secu&&CFG.secu.pin&&USER&&(ROLE()==='admin'||ROLE()==='gestionnaire'));}
+function secuPinCheck(){
+  if(!secuPinRequis()||pinStored()||(bioStored()&&bioAvail()))return;
+  var L=document.getElementById('olock');if(L.classList.contains('on'))return;
+  PIN_FORCE=true;oPinSet();
+  document.getElementById('olock-hello').textContent='Verrou de l\'appareil';
+  oPinRender('Votre rôle donne accès à des données sensibles : choisissez un code PIN (4 à 6 chiffres) pour cet appareil');
+}
 function pinHash(p){var h=5381;for(var i=0;i<p.length;i++)h=((h<<5)+h+p.charCodeAt(i))|0;return'p'+(h>>>0).toString(36)+'_'+p.length;}
 function pinStored(){try{return localStorage.getItem('owlht2_pin')||'';}catch(e){return'';}}
 function lockHello(){var h=new Date().getHours(),n='';try{n=String((USER&&USER.nom)||'').trim().split(/\s+/)[0]||'';}catch(e){}return(h>=18||h<5?'Bonsoir':'Bonjour')+(n?' '+n:'');}
 function oLockPad(on){var L=document.getElementById('olock');L.classList.toggle('show-pad',!!on);if(PIN_MODE==='check')oPinRender(on?'Saisissez votre code PIN':'Appuyer sur le lecteur d\'empreinte digital');}
 function lockOpen(){var L=document.getElementById('olock');PIN_BUF='';L.classList.add('ok');setTimeout(function(){L.classList.add('out');},180);setTimeout(function(){L.classList.remove('on','out','ok');},650);try{if(!TOKEN&&CODE&&GAS_URL)setTimeout(oReLoginSilent,100);}catch(e){}}
-function oPinGate(){var bio=bioStored()&&bioAvail(),pin=pinStored();if(!bio&&!pin)return;var L=document.getElementById('olock');if(L.classList.contains('on')&&PIN_MODE==='check')return;PIN_MODE='check';PIN_BUF='';
+function oPinGate(){var bio=bioStored()&&bioAvail(),pin=pinStored();if(!bio&&!pin)return;var L=document.getElementById('olock');if(L.classList.contains('on')&&PIN_MODE==='check')return;PIN_MODE='check';PIN_BUF='';PIN_FORCE=false;var lk=document.getElementById('olock-link');if(lk)lk.textContent='Me reconnecter avec mon code d\'accès';
   document.getElementById('olock-hello').textContent=lockHello();
   document.getElementById('olock-bioz').style.display=bio?'':'none';document.getElementById('olock-topin').style.display=pin?'':'none';document.getElementById('olock-tobio').style.display=bio?'':'none';
   L.classList.remove('out','ok');L.classList.toggle('show-pad',!bio);oPinRender(bio?'Appuyer sur le lecteur d\'empreinte digital':'Saisissez votre code PIN');L.classList.add('on');if(bio)setTimeout(function(){oBioUnlock(false);},350);}
@@ -10817,7 +10895,7 @@ function oBioSet(){
       .then(function(cred){if(!cred)return;try{localStorage.setItem('owlht2_bio',b64u(cred.rawId));}catch(e){}oT('👆 Déverrouillage par empreinte / schéma activé sur cet appareil','s');oProfOpen();});
   }).catch(function(){oT('Activation annulée ou refusée par l\'appareil','w');});
 }
-function oBioRemove(){try{localStorage.removeItem('owlht2_bio');}catch(e){}oT('Déverrouillage par l\'appareil retiré','s');oProfOpen();}
+function oBioRemove(){if(secuPinRequis()&&!pinStored()){oT('🔒 Un verrou est obligatoire pour votre rôle : activez d\'abord un code PIN','w');return;}try{localStorage.removeItem('owlht2_bio');}catch(e){}oT('Déverrouillage par l\'appareil retiré','s');oProfOpen();}
 var BIO_BUSY=false;
 function oBioUnlock(manual){
   var id=bioStored();if(!id||BIO_BUSY||!bioAvail())return;BIO_BUSY=true;var bb=document.getElementById('olock-bio');if(bb)bb.classList.add('busy');
@@ -10836,11 +10914,16 @@ function oPinSubmit(){
   if(PIN_BUF.length<4){oPinRender('4 à 6 chiffres');return;}
   if(PIN_MODE==='check'){if(pinHash(PIN_BUF)===pinStored()){lockOpen();}else{PIN_BUF='';oPinRender('Code incorrect — réessayez');var dd=document.getElementById('olock-dots');dd.classList.remove('shake');void dd.offsetWidth;dd.classList.add('shake');try{navigator.vibrate&&navigator.vibrate(120);}catch(e){}}return;}
   if(PIN_MODE==='set1'){PIN_TMP=PIN_BUF;PIN_BUF='';PIN_MODE='set2';oPinRender('Confirmez le code PIN');return;}
-  if(PIN_MODE==='set2'){if(PIN_BUF===PIN_TMP){try{localStorage.setItem('owlht2_pin',pinHash(PIN_BUF));}catch(e){}document.getElementById('olock').classList.remove('on');PIN_BUF='';PIN_TMP='';PIN_MODE='check';oT('🔒 Verrou PIN activé sur cet appareil','s');oProfOpen();}else{PIN_BUF='';PIN_TMP='';PIN_MODE='set1';oPinRender('Les deux codes diffèrent — recommencez');}}
+  if(PIN_MODE==='set2'){if(PIN_BUF===PIN_TMP){try{localStorage.setItem('owlht2_pin',pinHash(PIN_BUF));}catch(e){}document.getElementById('olock').classList.remove('on');PIN_BUF='';PIN_TMP='';PIN_MODE='check';var wasF=PIN_FORCE;PIN_FORCE=false;oT('🔒 Verrou PIN activé sur cet appareil','s');if(!wasF)oProfOpen();}else{PIN_BUF='';PIN_TMP='';PIN_MODE='set1';oPinRender('Les deux codes diffèrent — recommencez');}}
 }
-function oPinSet(){var L0=document.getElementById('olock');L0.classList.remove('out','ok');L0.classList.add('show-pad');document.getElementById('olock-tobio').style.display='none';document.getElementById('olock-hello').textContent='Code PIN de l\'appareil';PIN_MODE='set1';PIN_BUF='';oPinRender('Choisissez un code PIN (4 à 6 chiffres)');document.getElementById('olock').classList.add('on');}
-function oPinRemove(){try{localStorage.removeItem('owlht2_pin');}catch(e){}oT('Verrou PIN retiré','s');oProfOpen();}
-function oPinForgot(){if(confirm('Vous serez déconnecté de cet appareil ; il faudra ressaisir votre code d\'accès.'))oLogout();document.getElementById('olock').classList.remove('on');}
+function oPinSet(){var L0=document.getElementById('olock');L0.classList.remove('out','ok');L0.classList.add('show-pad');document.getElementById('olock-tobio').style.display='none';document.getElementById('olock-hello').textContent='Code PIN de l\'appareil';PIN_MODE='set1';PIN_BUF='';oPinRender('Choisissez un code PIN (4 à 6 chiffres)');var lk=document.getElementById('olock-link');if(lk)lk.textContent=PIN_FORCE?'Me déconnecter':'Annuler';document.getElementById('olock').classList.add('on');}
+function oPinRemove(){if(secuPinRequis()&&!(bioStored()&&bioAvail())){oT('🔒 Un verrou est obligatoire pour votre rôle : vous pouvez changer le code, pas le retirer','w');return;}try{localStorage.removeItem('owlht2_pin');}catch(e){}oT('Verrou PIN retiré','s');oProfOpen();}
+// v3.66 — correctif : répondre « Annuler » à la question ne lève plus le verrou (il s'ouvrait sans code)
+function oPinForgot(){
+  var L=document.getElementById('olock');
+  if(PIN_MODE!=='check'&&!PIN_FORCE){L.classList.remove('on');PIN_MODE='check';PIN_BUF='';PIN_TMP='';return;}   // création volontaire d'un PIN : simple annulation
+  if(confirm('Vous serez déconnecté de cet appareil ; il faudra ressaisir votre code d\'accès.')){PIN_FORCE=false;PIN_MODE='check';oLogout();L.classList.remove('on');}
+}
 document.addEventListener('visibilitychange',function(){if(document.hidden){PIN_HIDDEN_AT=Date.now();}else if((pinStored()||bioStored())&&USER&&PIN_HIDDEN_AT&&Date.now()-PIN_HIDDEN_AT>120000){oPinGate();}});
 
 // ── Sessions / appareils connectés (v3.12) ──────────────────────────
@@ -10860,7 +10943,92 @@ function oUserSessions(i){
   var u=USERS[i];if(!u)return;
   var modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';modal.onclick=function(e){if(e.target===modal)modal.remove();};
   modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:80vh;overflow:auto"><div style="font-weight:700;margin-bottom:10px">📱 Appareils connectés — '+esc(u.nom)+'</div><div id="sess-admin-box" data-uid="'+esc(u.id)+'"></div><button class="ob bgh bfull" style="margin-top:12px" onclick="this.closest(\'div[style*=fixed]\').remove()">Fermer</button></div>';
-  document.body.appendChild(modal);oSessList(u.id,'sess-admin-box');
+  document.body.appendChild(modal);oDevList(u.id,'sess-admin-box');
+}
+// ── v3.66 — SÉCURITÉ : appareils reconnus, panneau du super-admin, départ d'un membre ──
+function secuModal(id,html,w){var o=document.getElementById(id);if(o)o.remove();var m=document.createElement('div');m.id=id;m.style.cssText='position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px';m.onclick=function(e){if(e.target===m)m.remove();};m.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;max-width:'+(w||560)+'px;width:100%;max-height:88vh;overflow:auto">'+html+'</div>';document.body.appendChild(m);return m;}
+function secuVu(ts){if(!ts)return'jamais connecté';var d=Math.floor((Date.now()-new Date(ts).getTime())/864e5);return d<=0?'actif aujourd\'hui':d===1?'actif hier':'vu il y a '+d+' jours';}
+function oDevList(userId,boxId){
+  var box=document.getElementById(boxId);if(!box)return;box.innerHTML='<div style="font-size:12px;color:var(--t3)">Chargement…</div>';
+  var mine=!userId||userId===(USER&&USER.id);
+  oPostAsync_({op:'appareils',userId:userId||''}).then(function(d){
+    if(!d.ok){if(d.error==='op'){oSessList(userId,boxId);return;}box.innerHTML='<div style="font-size:12px;color:var(--t3)">Indisponible</div>';return;}
+    var ids={},h='';
+    (d.appareils||[]).forEach(function(a){ids[a.id]=1;var ici=mine&&a.id===d.ici;
+      h+='<div class="sess-it"><span>'+(ici?'📍':'📱')+'</span><div class="b"><b>'+esc(a.label||'Appareil')+'</b>'+(ici?' <span class="obdg bgr">cet appareil</span>':a.connecte?' <span class="obdg baq">connecté</span>':' <span class="obdg" style="background:#eee;color:#666">déconnecté</span>')+'<small>reconnu depuis le '+fD(a.depuis)+' · '+secuVu(a.vu)+'</small></div>'+(ici?'':'<button class="ob bgh bsm" onclick="oDevForget(\''+esc(userId||'')+'\',\''+esc(a.id)+'\',\''+esc(String(a.label||'').replace(/\'/g,' '))+'\',\''+boxId+'\')">Oublier</button>')+'</div>';});
+    var autres=(d.sessions||[]).filter(function(s){return!(s.device&&ids[s.device.id]);});
+    if(autres.length)h+=sessHtml(autres,mine);
+    if(!h)h='<div style="font-size:12px;color:var(--t3)">Aucun appareil reconnu.</div>';
+    h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ob bsm" style="background:#C63E47;color:#fff;border:none;min-height:40px" onclick="oDevLogoutAll(\''+esc(userId||'')+'\',\''+boxId+'\')">⏏️ '+(mine?'Déconnecter tous mes autres appareils':'Déconnecter tous ses appareils')+'</button></div>'
+      +'<div style="font-size:11px;color:var(--t3);margin-top:8px;line-height:1.5">« Oublier » déconnecte l\'appareil et lui redemandera un code de vérification par e-mail à la prochaine connexion.</div>';
+    box.innerHTML=h;
+  }).catch(function(){box.innerHTML='<div style="font-size:12px;color:var(--t3)">Hors ligne</div>';});
+}
+function oDevForget(uid,devId,label,boxId){if(!confirm('Oublier « '+label+' » ?\n\nL\'appareil est déconnecté tout de suite. Pour revenir, il faudra le code d\'accès puis le code reçu par e-mail.'))return;oPostAsync_({op:'appareilOublier',userId:uid,devId:devId,label:label}).then(function(d){oT(d.ok?'Appareil oublié':'Impossible : '+secuErr(d.error),d.ok?'s':'e');oDevList(uid,boxId);if(document.getElementById('osecu'))oSecuLoad();});}
+function oDevLogoutAll(uid,boxId){var mine=!uid||uid===(USER&&USER.id);if(!confirm(mine?'Déconnecter tous vos autres appareils ? Celui-ci reste connecté.':'Déconnecter cette personne de tous ses appareils ?\n\nElle devra ressaisir son code d\'accès, puis le code reçu par e-mail.'))return;oPostAsync_({op:'userDeconnecter',userId:uid}).then(function(d){oT(d.ok?'⏏️ '+(d.n||0)+' session(s) fermée(s)':'Impossible : '+secuErr(d.error),d.ok?'s':'e');oDevList(uid,boxId);if(document.getElementById('osecu'))oSecuLoad();});}
+function secuErr(e){return e==='super_admin'?'réservé au super-admin':e==='forbidden'?'non autorisé':e==='op'?'script serveur à mettre à jour (3.66)':e==='gestionnaire'?'gestionnaire inconnu':(e||'?');}
+var SECU=null;
+function oSecu(){
+  if(ROLE()!=='admin'){oT('Réservé aux administrateurs','w');return;}
+  secuModal('osecu','<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-size:16px">🛡 Sécurité du CRM</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osecu\').remove()">✕</button></div><div id="osecu-bd" style="font-size:13px">Chargement…</div>',680);
+  oSecuLoad();
+}
+function oSecuLoad(){
+  oPostAsync_({op:'secuGet'}).then(function(d){var b=document.getElementById('osecu-bd');if(!b)return;
+    if(!d.ok){b.innerHTML=d.error==='op'?'<div style="padding:12px;border-radius:12px;background:#FFF7E0;border:1px solid #F1DFA0;color:#7A5C14;line-height:1.55">Le script serveur est en version <b>'+esc((CFG&&CFG.srv)||'?')+'</b>. Les réglages de sécurité demandent la version <b>3.66</b> : collez le nouveau script dans Apps Script puis <b>Déployer → Gérer les déploiements → ✏️ → Nouvelle version → Déployer</b>.</div>':'Indisponible : '+esc(secuErr(d.error));return;}
+    SECU=d;oSecuRender();
+  }).catch(function(){var b=document.getElementById('osecu-bd');if(b)b.textContent='Hors ligne';});
+}
+function oSecuRender(){
+  var d=SECU,b=document.getElementById('osecu-bd');if(!d||!b)return;var s=d.secu||{},sup=IS_SUPER();
+  var sw=function(k,on,titre,txt){return'<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;cursor:'+(sup?'pointer':'default')+';background:'+(on?'#EEF8F1':'#fff')+'"><input type="checkbox" '+(on?'checked':'')+(sup?'':' disabled')+' onchange="oSecuSet(\''+k+'\',this.checked)" style="width:20px;height:20px;margin-top:2px;flex:0 0 auto"><span><b>'+titre+'</b><br><span style="font-size:12px;color:var(--t2);line-height:1.5">'+txt+'</span></span></label>';};
+  var h='';
+  if(d.sansEmail&&d.sansEmail.length)h+='<div style="padding:10px 12px;border-radius:12px;background:#FDECEC;border:1px solid #F1B8B8;color:#8A1F1F;margin-bottom:10px;line-height:1.5">⚠️ <b>'+d.sansEmail.length+' accès sans adresse e-mail</b> : '+esc(d.sansEmail.join(', '))+'.<br><span style="font-size:12px">'+(s.verif?'Ces personnes ne pourront pas se connecter depuis un nouvel appareil.':'Ajoutez leur e-mail (Équipe → Modifier) avant d\'activer la vérification des appareils.')+'</span></div>';
+  h+=sw('verif',s.verif,'📧 Vérifier les nouveaux appareils par e-mail','À la première connexion depuis un appareil inconnu, un code à 6 chiffres est envoyé à l\'e-mail de la personne. Les appareils déjà reconnus ne redemandent rien. Un code d\'accès qui fuite ne suffit plus pour entrer.')
+    +sw('pin',s.pin,'🔒 Verrou obligatoire pour les gestionnaires et les administrateurs','Chaque appareil d\'un gestionnaire ou d\'un administrateur doit avoir un code PIN (ou l\'empreinte). Le verrou se remet après 2 minutes hors de l\'application.')
+    +sw('alertes',s.alertes,'🔔 Alertes de sécurité par e-mail','Nouvelle connexion depuis un appareil inconnu (à la personne et à vous), suppressions ou exports en masse, adresse de wallet modifiée, restauration, codes de vérification refusés. La chute du nombre de contacts est toujours signalée.');
+  if(!sup)h+='<div style="font-size:11.5px;color:var(--t3);margin:-2px 0 8px">Ces trois réglages sont réservés au super-admin.</div>';
+  h+='<div style="padding:10px 12px;border-radius:12px;background:var(--navy3);margin-bottom:8px;font-size:12.5px;line-height:1.55">📲 <b>Notifications sur les téléphones</b> — '+(pushAppId()?'actives : chaque membre est invité à les activer à l\'ouverture de l\'application (un toucher). Les alertes de sécurité vous arrivent aussi sur votre téléphone, et chaque personne est prévenue d\'une nouvelle connexion à son compte.':'<span style="color:#B7791F;font-weight:600">pas encore configurées.</span> Renseignez l\'App ID OneSignal dans Administration → Liens &amp; intégrations et la clé REST (ONESIGNAL_KEY) dans les propriétés du script ; les alertes partent par e-mail en attendant.')+'</div>';
+  h+='<div style="font-size:12px;color:var(--t3);margin:4px 0 12px;line-height:1.5">Session fermée après '+(d.sessionJours||30)+' jours sans utilisation · appareil à revérifier après '+(d.appareilJours||90)+' jours sans connexion'+(d.mailReste>=0?' · e-mails restants aujourd\'hui : '+d.mailReste:'')+'</div>';
+  h+='<div style="font-weight:700;margin-bottom:6px">👥 Accès ('+(d.acces||[]).filter(function(a){return a.actif;}).length+' actifs)</div>';
+  h+=(d.acces||[]).slice().sort(function(a,b){return(b.actif-a.actif)||String(b.vu||'').localeCompare(String(a.vu||''));}).map(function(a){
+    var vieux=a.actif&&(!a.vu||(Date.now()-new Date(a.vu).getTime())>45*864e5);
+    var canAct=a.id!=='root'&&(a.role!=='admin'||sup);
+    return'<div class="sess-it" style="align-items:flex-start;'+(a.actif?'':'opacity:.55')+'"><span>'+(a.superAdmin?'👑':a.role==='admin'?'🛡':a.role==='gestionnaire'?'🧭':'👤')+'</span><div class="b"><b>'+esc(a.nom)+'</b> <span style="font-size:11px;color:var(--t3)">'+esc(roleLabel(a.role))+'</span>'+(a.actif?'':' <span class="obdg bor">désactivé</span>')+(a.autorise?' <span class="obdg baq">nouvel appareil autorisé 24 h</span>':'')
+      +'<small>'+(a.email?'✉️ '+esc(a.email):'<span style="color:#C0392B;font-weight:600">⚠️ pas d\'e-mail</span>')+' · '+(vieux?'<span style="color:#B7791F;font-weight:600">'+secuVu(a.vu)+'</span>':secuVu(a.vu))+' · '+a.appareils+' appareil'+(a.appareils>1?'s':'')+' reconnu'+(a.appareils>1?'s':'')+'</small>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ob bgh bsm" onclick="oSecuDev(\''+esc(a.id)+'\',\''+esc(String(a.nom).replace(/\'/g,' '))+'\')">📱 Appareils</button>'
+      +(canAct&&a.actif&&s.verif?'<button class="ob bgh bsm" onclick="oSecuAutoriser(\''+esc(a.id)+'\','+(a.autorise?'true':'false')+')">'+(a.autorise?'↩︎ Annuler l\'autorisation':'🔓 Autoriser un nouvel appareil')+'</button>':'')
+      +(canAct&&a.actif?'<button class="ob bsm" style="background:#C63E47;color:#fff;border:none" onclick="oUserDepart(\''+esc(a.id)+'\')">🚪 Départ de l\'équipe</button>':'')
+      +'</div></div></div>';
+  }).join('');
+  h+='<div style="font-size:11.5px;color:var(--t3);margin-top:10px;line-height:1.5">En orange : accès qui ne s\'est pas connecté depuis plus de 45 jours — à désactiver s\'il n\'est plus utilisé. Chaque action de cette page est notée dans le journal d\'administration.</div>';
+  b.innerHTML=h;
+}
+function oSecuSet(k,on){
+  if(!IS_SUPER()||!SECU)return;var s=Object.assign({},SECU.secu);s[k]=!!on;
+  if(k==='verif'&&on){var se=SECU.sansEmail||[];if(!confirm('Activer la vérification des nouveaux appareils ?\n\n• Les appareils connectés en ce moment restent reconnus : personne n\'est déconnecté.\n• Tout nouvel appareil devra saisir un code reçu par e-mail.'+(se.length?'\n\n⚠️ '+se.length+' accès sans e-mail ne pourront plus ajouter d\'appareil : '+se.join(', ')+'.':'')+'\n\nDemandez à l\'équipe de fermer puis rouvrir l\'application pour avoir la version '+APP_VERSION.split(' ')[0]+'.')){oSecuRender();return;}}
+  if(k==='verif'&&!on&&!confirm('Désactiver la vérification des appareils ? Un code d\'accès suffira de nouveau pour se connecter depuis n\'importe où.')){oSecuRender();return;}
+  oPostAsync_({op:'secuSet',secu:s}).then(function(d){if(!d.ok){oT('Impossible : '+secuErr(d.error),'e');oSecuRender();return;}SECU=d;CFG.secu=d.secu;oSaveCache();oSecuRender();oT('🛡 Réglage enregistré','s');if(k==='pin'&&on)setTimeout(secuPinCheck,600);});
+}
+function oSecuDev(uid,nom){secuModal('osecu-dev','<div style="font-weight:700;margin-bottom:10px">📱 Appareils — '+esc(nom)+'</div><div id="osecu-dev-box"></div><button class="ob bgh bfull" style="margin-top:12px" onclick="document.getElementById(\'osecu-dev\').remove()">Fermer</button>',520);oDevList(uid,'osecu-dev-box');}
+function oSecuAutoriser(uid,annuler){oPostAsync_({op:'userAutoriser',userId:uid,annuler:!!annuler}).then(function(d){oT(d.ok?(annuler?'Autorisation annulée':'🔓 Son prochain nouvel appareil entrera sans code e-mail (valable 24 h, une seule fois)'):'Impossible : '+secuErr(d.error),d.ok?'s':'e');oSecuLoad();});}
+function oUserDepart(uid){
+  var a=((SECU&&SECU.acces)||[]).find(function(x){return x.id===uid;})||USERS.find(function(x){return x.id===uid;});if(!a)return;
+  var suivis=OC.filter(function(c){var l=(c.suivis&&c.suivis.length)?c.suivis:String(c.suiviPar||'').split(',').map(function(x){return x.trim();});return l.indexOf(a.nom)>=0;}).length;
+  var opts=(CFG.suiveurs||[]).filter(function(n){return n!==a.nom;}).map(function(n){return'<option>'+esc(n)+'</option>';}).join('');
+  secuModal('osecu-dep','<div style="font-weight:700;font-size:15px;margin-bottom:8px">🚪 Départ de '+esc(a.nom)+'</div>'
+    +'<div style="font-size:13px;line-height:1.6;color:var(--t2)">En validant :<br>• son accès est <b>désactivé</b> (son code ne fonctionne plus) ;<br>• <b>tous ses appareils</b> sont déconnectés immédiatement ;<br>• les fiches qu\'il ou elle suit passent au gestionnaire choisi ci-dessous, avec une ligne dans le journal de chaque fiche.<br>Rien n\'est supprimé : l\'accès peut être réactivé depuis Équipe → Modifier.</div>'
+    +(suivis?'<label class="ofl" style="margin-top:12px;display:block">Confier ses <b>'+suivis+'</b> fiche(s) suivie(s) à</label><select class="ofc" id="osecu-dep-vers"><option value="">— ne pas réattribuer —</option>'+opts+'</select>':'<div style="margin-top:12px;font-size:12.5px;color:var(--t3)">Cette personne ne suit aucune fiche comme gestionnaire : rien à réattribuer.</div><input type="hidden" id="osecu-dep-vers" value="">')
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="ob bgh" style="flex:1;min-height:46px" onclick="document.getElementById(\'osecu-dep\').remove()">Annuler</button><button class="ob" style="flex:1;min-height:46px;background:#C63E47;color:#fff;border:none" onclick="oUserDepartGo(\''+esc(uid)+'\')">Confirmer le départ</button></div>',480);
+}
+function oUserDepartGo(uid){
+  var v=(document.getElementById('osecu-dep-vers')||{}).value||'';
+  oPostAsync_({op:'userDepart',userId:uid,vers:v}).then(function(d){
+    if(!d.ok){oT('Impossible : '+secuErr(d.error),'e');return;}
+    var m=document.getElementById('osecu-dep');if(m)m.remove();
+    oT('🚪 Accès désactivé et appareils déconnectés'+(d.fiches?' · '+d.fiches+' fiche(s) confiée(s) à '+v:''),'s');
+    if(document.getElementById('osecu'))oSecuLoad();oPull();
+  }).catch(function(){oT('Hors ligne — réessayez','e');});
 }
 function oAdminLog(){
   var modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';modal.onclick=function(e){if(e.target===modal)modal.remove();};
@@ -10880,7 +11048,17 @@ function oRestore(id,name){
   if(prompt('Pour confirmer, tapez RESTAURER :')!=='RESTAURER')return;
   oPostAsync_({op:'restoreBackup',id:id}).then(function(d){if(d.ok){oT('✅ Restauration effectuée — '+d.contacts+' contacts','s');setTimeout(function(){location.reload();},900);}else oT('Échec : '+(d.error||'?'),'e');});
 }
-function maskIdView(v){if(!v)return'';if(can('identifiants'))return v;return/^••••/.test(v)?v:'••••'+String(v).slice(-4);}
+function maskIdView(v){if(!v)return'';return/^••••/.test(v)?v:'••••'+String(v).slice(-4);}   // v3.66 — toujours masquée à l'écran ; « Afficher » demande la valeur au serveur (consultation tracée)
+function pieceFetch(cid){return oPostAsync_({op:'pieceGet',contactId:cid}).then(function(d){return(d&&d.ok)?(d.pieceId||''):'';}).catch(function(){return'';});}
+function oPieceShow(cid,btn){
+  var sp=document.getElementById('od-piece-'+cid);if(!sp)return;btn.disabled=true;
+  oPostAsync_({op:'pieceGet',contactId:cid}).then(function(d){btn.disabled=false;
+    if(!d||!d.ok){oT(d&&d.error==='op'?'Script serveur à mettre à jour (3.66)':d&&d.error==='forbidden'?'Vous n\'avez pas le droit de voir cette pièce en clair':'Indisponible','w');return;}
+    var masque=sp.textContent;sp.textContent=d.pieceId||'—';btn.textContent='📋 Copier';btn.onclick=function(){sendCopy(d.pieceId||'','Numéro copié');};
+    oT('👁 Affiché 30 secondes — consultation notée au journal','i');
+    setTimeout(function(){if(document.body.contains(sp)){sp.textContent=masque;btn.textContent='👁 Afficher';btn.onclick=function(){oPieceShow(cid,btn);};}},30000);
+  }).catch(function(){btn.disabled=false;oT('Hors ligne','e');});
+}
 
 // ── Photos de profil · Mon profil · émojis (v3.6) ───────────────────
 function pickPhoto(cb,size){
@@ -10936,7 +11114,7 @@ function oProfOpen(){
   var pr=document.getElementById('oprof-pin-row');if(pr)pr.innerHTML=pinStored()?'<span>🔒 Verrou PIN actif à l\'ouverture</span><button class="ob bgh bsm" type="button" onclick="oPinSet()">Changer</button><button class="ob bgh bsm" type="button" onclick="oPinRemove()">Retirer</button>':'<span>Pas de verrou PIN — conseillé si votre téléphone n\'est pas verrouillé</span><button class="ob bgh bsm" type="button" onclick="oPinSet()">🔒 Activer un PIN</button>';
   var pc0=document.getElementById('oprof-cel');if(pc0)pc0.checked=!celOff();
   var br=document.getElementById('oprof-bio-row');if(br)br.innerHTML=!bioAvail()?'<span style="color:var(--t3)">👆 Empreinte / schéma : non disponible sur ce navigateur</span>':bioStored()?'<span>👆 Déverrouillage par empreinte / schéma du téléphone actif</span><button class="ob bgh bsm" type="button" onclick="oBioRemove()">Retirer</button>':'<span>👆 Ouvrir l\'app avec l\'empreinte, le visage ou le schéma du téléphone</span><button class="ob bgold bsm" type="button" onclick="oBioSet()">Activer</button>';
-  oSessList('', 'oprof-sess');
+  oDevList('', 'oprof-sess');
   var pc=document.getElementById('oprof-canal');if(pc)pc.value=sendPref();
   var oc=document.getElementById('oprof-cal');if(oc){oc.value=USER.calendlyUrl||'';}oProfCalSt();
   oProfTzRender();
