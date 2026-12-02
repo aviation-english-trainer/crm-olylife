@@ -1483,6 +1483,12 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         </div>
         <div id="eq-user-form" style="display:none;padding:14px 16px;border-top:1px solid var(--bd);background:var(--navy3)">
           <input type="hidden" id="u-id">
+          <div id="u-pick" style="display:none;background:#fff;border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:14px">
+            <div style="font-weight:700;font-size:14px">👥 Choisir une personne déjà dans le CRM</div>
+            <div style="font-size:12px;color:var(--t2);margin:2px 0 8px;line-height:1.5">Touchez le rôle à lui donner : son nom, son téléphone et son e-mail se remplissent tout seuls, il ne reste qu'à vérifier puis enregistrer. Sans recherche, la liste montre les personnes « dans le réseau » qui n'ont pas encore d'accès.</div>
+            <input type="search" class="ofc" id="u-pick-q" placeholder="🔍 Nom, prénom ou téléphone…" autocomplete="off" oninput="oUserPickRender()">
+            <div id="u-pick-list" style="max-height:290px;overflow:auto;margin-top:8px"></div>
+          </div>
           <div class="ofg">
             <div class="ofg1"><label class="ofl">Nom affiché</label><input type="text" class="ofc" id="u-nom" placeholder="Sophie MARTIN"></div>
             <div class="ofg1"><label class="ofl">Rôle</label>
@@ -2647,7 +2653,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.66 · 02/12';
+var APP_VERSION='v3.66.1 · 02/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3350,6 +3356,39 @@ function oUserNew(){
   document.getElementById('u-cal').value='';document.getElementById('u-zoom').value='';
   oUserRoleOpts();
   document.getElementById('eq-user-form').style.display='block';
+  var pk=document.getElementById('u-pick');if(pk){pk.style.display='block';document.getElementById('u-pick-q').value='';oUserPickRender();}
+}
+// v3.66.1 — créer un accès à partir d'une personne déjà dans le CRM (nom, téléphone, e-mail repris de sa fiche)
+function userPickNom(c){return((c.prenom||'')+' '+(c.nom||'')).trim();}
+function userPickHas(c){var n=rqNorm(userPickNom(c)),n2=rqNorm((c.nom||'')+' '+(c.prenom||'')),t=String(c.tel||'').replace(/\D/g,'').slice(-9),e=rqNorm(c.email);
+  return USERS.some(function(u){var un=rqNorm(u.nom),ut=String(u.tel||'').replace(/\D/g,'').slice(-9);return(un&&(un===n||un===n2))||(t&&ut&&t===ut)||(e&&rqNorm(u.email)===e);});}
+function oUserPickRender(){
+  var box=document.getElementById('u-pick-list');if(!box)return;var q=rqNorm(document.getElementById('u-pick-q').value),qd=q.replace(/\D/g,'');
+  var list=OC.filter(function(c){if(!userPickNom(c))return false;
+    if(!q)return(cStatut(c)==='reseau'||!!c.memberIdOlyLife)&&!userPickHas(c);
+    return rqNorm(userPickNom(c)).indexOf(q)>=0||rqNorm((c.nom||'')+' '+(c.prenom||'')).indexOf(q)>=0||(qd.length>=4&&String(c.tel||'').replace(/\D/g,'').indexOf(qd)>=0);});
+  list.sort(function(a,b){return rqNorm((a.nom||'')+(a.prenom||'')).localeCompare(rqNorm((b.nom||'')+(b.prenom||'')));});
+  var tot=list.length;list=list.slice(0,40);
+  if(!list.length){box.innerHTML='<div style="font-size:12.5px;color:var(--t3);padding:8px 2px">'+(q?'Aucune fiche ne correspond — remplissez le formulaire ci-dessous à la main.':'Toutes les personnes « dans le réseau » ont déjà un accès. Tapez un nom pour chercher parmi tous les contacts.')+'</div>';return;}
+  var sup=IS_SUPER();
+  box.innerHTML=list.map(function(c){var has=userPickHas(c);
+    return'<div style="display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--bd);flex-wrap:wrap">'+cAv(c)+'<div style="flex:1;min-width:150px"><b>'+esc(userPickNom(c))+'</b><div style="font-size:11.5px;color:var(--t3);line-height:1.45">'+esc(c.tel||'sans téléphone')+' · '+(c.email?esc(c.email):'<span style="color:#C0392B">sans e-mail</span>')+' · '+esc((STATUT_DEF[cStatut(c)]||{}).l||'')+'</div></div>'
+      +(has?'<span class="obdg baq">a déjà un accès</span>':'<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ob bgold bsm" onclick="oUserPick(\''+c.id+'\',\'referent\')">＋ Référent</button><button type="button" class="ob bgh bsm" onclick="oUserPick(\''+c.id+'\',\'gestionnaire\')">＋ Gestionnaire</button><button type="button" class="ob bgh bsm" onclick="oUserPick(\''+c.id+'\',\'comite\')">＋ Comité</button>'+(sup?'<button type="button" class="ob bgh bsm" onclick="oUserPick(\''+c.id+'\',\'admin\')">＋ Admin</button>':'')+'</div>')+'</div>';
+  }).join('')+(tot>40?'<div style="font-size:11.5px;color:var(--t3);padding:8px 2px">… et '+(tot-40)+' autres — précisez la recherche.</div>':'');
+}
+function oUserPick(cid,role){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;var nom=userPickNom(c),sel=document.getElementById('u-role');
+  document.getElementById('u-nom').value=nom;
+  if(sel.querySelector('option[value="'+role+'"]')&&!sel.querySelector('option[value="'+role+'"]').disabled)sel.value=role;
+  document.getElementById('u-tel').value=c.tel||'';document.getElementById('u-email').value=c.email||'';
+  document.getElementById('u-tags').value=nom;
+  document.getElementById('u-digest-email').value=c.email||'';if(c.email&&!document.getElementById('u-digest-heure').value)document.getElementById('u-digest-heure').value='07:00';
+  if(c.photo){document.getElementById('u-photo').value=c.photo;setAv('u-photo-av',c.photo,ini(nom));}
+  var sg=c.suiviPar?String(c.suiviPar).split(',')[0].trim():'';try{oUserGests(role==='referent'||role==='comite'?(sg?[sg]:[]):[],sg);}catch(e){}
+  try{oUserRoleUi();}catch(e){}
+  document.getElementById('u-pick').style.display='none';
+  oT('👤 '+nom+' — vérifiez le rôle'+(c.email?'':' et ajoutez son e-mail (nécessaire pour vérifier ses appareils)')+', puis « Enregistrer »','i');
+  setTimeout(function(){var n=document.getElementById('u-nom');n.scrollIntoView({behavior:'smooth',block:'center'});},60);
 }
 function oUserEdit(i){
   var u=USERS[i];
@@ -3366,6 +3405,7 @@ function oUserEdit(i){
   document.getElementById('u-photo').value=u.photo||'';setAv('u-photo-av',u.photo,ini(u.nom||'?'));
   document.getElementById('u-cal').value=u.calendlyUrl||'';document.getElementById('u-zoom').value=u.zoomUrl||'';
   oUserRoleOpts();
+  var pk0=document.getElementById('u-pick');if(pk0)pk0.style.display='none';
   var f=document.getElementById('eq-user-form');f.style.display='block';
   setTimeout(function(){f.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
