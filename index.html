@@ -2611,6 +2611,101 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
 
 <script>
 // ═══════════════════════════════════════════════════════════════════
+// v3.67 — MODE DÉMO : ouvrir l'application avec « ?demo » à la fin de l'adresse.
+//   • données 100 % fictives, fabriquées ici ; aucune requête ne part vers le serveur
+//   • le stockage de l'appareil est remplacé par une mémoire temporaire : la vraie session
+//     et le vrai cache ne sont ni lus ni modifiés ; tout s'efface en fermant l'onglet
+// ═══════════════════════════════════════════════════════════════════
+(function(){
+  if(!/[?&]demo(=|&|$)/i.test(location.search))return;
+  window.DEMO=true;
+  var far=String(Date.now()+365*864e5);
+  var mem={owlht2_token:'DEMO',owlht2_installed:'1',owlht2_inst_skip_until:far,owlht2_push_later:far,owlht2_dev:'d_demo'};
+  try{
+    Storage.prototype.getItem=function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null;};
+    Storage.prototype.setItem=function(k,v){mem[k]=String(v);};
+    Storage.prototype.removeItem=function(k){delete mem[k];};
+    Storage.prototype.clear=function(){mem={};};
+    Storage.prototype.key=function(i){return Object.keys(mem)[i]||null;};
+  }catch(e){}
+  try{if(navigator.serviceWorker&&navigator.serviceWorker.register)navigator.serviceWorker.register=function(){return new Promise(function(){});};}catch(e){}
+
+  // ── Données fictives ──
+  var now=Date.now(),J=864e5;
+  function d(n){return new Date(now-n*J).toISOString();}
+  function dj(n){return d(n).slice(0,10);}
+  var EQUIPE=[
+    {id:'u_sophie',nom:'Sophie MARTIN',role:'gestionnaire',code:'DEMO-SOPHIE',actif:true,tel:'+33639980101',email:'sophie.martin@exemple.fr',tags:['Sophie MARTIN'],scope:'equipes'},
+    {id:'u_karim',nom:'Karim BENALI',role:'gestionnaire',code:'DEMO-KARIM',actif:true,tel:'+33639980102',email:'karim.benali@exemple.fr',tags:['Karim BENALI'],scope:'equipes'},
+    {id:'u_julie',nom:'Julie BERNARD',role:'referent',code:'DEMO-JULIE',actif:true,tel:'+33639980103',email:'julie.bernard@exemple.fr',tags:['Julie BERNARD'],gests:['Sophie MARTIN'],gestDef:'Sophie MARTIN'},
+    {id:'u_marc',nom:'Marc DUBOIS',role:'referent',code:'DEMO-MARC',actif:true,tel:'+33639980104',email:'marc.dubois@exemple.fr',tags:['Marc DUBOIS'],gests:['Karim BENALI'],gestDef:'Karim BENALI'},
+    {id:'u_claire',nom:'Dr Claire LEROY',role:'comite',code:'DEMO-CLAIRE',actif:true,tel:'+33639980105',email:'claire.leroy@exemple.fr',tags:['Dr Claire LEROY']}
+  ];
+  var NOMS=['LEFEBVRE','MOREAU','GARCIA','ROUX','FOURNIER','GIRARD','LAMBERT','BONNET','FRANCOIS','MERCIER','BLANC','GUERIN','MULLER','HENRY','ROUSSEL','NICOLAS','PERRIN','MATHIEU','CLEMENT','GAUTHIER','KOUASSI','DIALLO','TRAORE','N\'GUESSAN','ROBIN','MASSON','CHEVALIER','LEMAIRE','FONTAINE','BARBIER','ARNAUD','MARCHAND'];
+  var PRENOMS=['Nathalie','Olivier','Carmen','Antoine','Élodie','Pascal','Sandrine','Thomas','Hélène','Vincent','Camille','Jérôme','Monique','Lucas','Aurélie','Bruno','Valérie','Mathis','Corinne','Damien','Aya','Mamadou','Fatou','Koffi','Laura','Didier','Inès','Gérard','Manon','Yves','Chloé','Patrick'];
+  var VILLES=[['Nice','06000','France'],['Lyon','69003','France'],['Marseille','13008','France'],['Toulouse','31000','France'],['Bordeaux','33000','France'],['Nantes','44000','France'],['Lille','59000','France'],['Montpellier','34000','France'],['Abidjan','','Côte d\'Ivoire'],['Bruxelles','1000','Belgique'],['Genève','1201','Suisse'],['Strasbourg','67000','France']];
+  var PRODS=['Tera-P90+ (PEMF/Terahertz)','Tera-P90 (PEMF/Terahertz)','Shaken Massager (ceinture abdo)','Tera-P90+ (PEMF/Terahertz)','Tera-P90+ (PEMF/Terahertz)'];
+  var PRIX={'Tera-P90+ (PEMF/Terahertz)':1500,'Tera-P90 (PEMF/Terahertz)':1000,'Shaken Massager (ceinture abdo)':1000};
+  var STATS=['reseau','reseau','afaire','encours','close','encours','reseau','afaire','encours','reseau','close','abandon','encours','reseau','afaire','encours'];
+  var ETAPE={afaire:'Prospect',encours:'Relance en cours',close:'Achat en cours',reseau:'Client',abandon:'Abandon'};
+  var CANAUX=['WhatsApp','Recommandation','Salon / événement','Réseaux sociaux','QR code','Téléphone'];
+  var NOTES=['Découvert lors d\'une soirée de présentation, très intéressé(e) par la récupération après le sport.','Souhaite un essai à domicile avant de se décider.','A vu la vidéo de présentation, demande un rendez-vous en visio.','Recommandé(e) par un membre de l\'équipe, premier échange très positif.','Attend la fin du mois pour passer commande.','Se renseigne pour son cabinet (usage professionnel).'];
+  var GEST=['Sophie MARTIN','Karim BENALI','Jean-Charles'],REFS=['Julie BERNARD','Marc DUBOIS','','Julie BERNARD',''];
+  var CONTACTS=NOMS.map(function(nom,i){
+    var st=STATS[i%STATS.length],v=VILLES[i%VILLES.length],pr=PRENOMS[i],prod=PRODS[i%PRODS.length],g=GEST[i%3],ref=REFS[i%5],age=6+i*4;
+    var c={id:'demo_'+(i+1),createdAt:dj(age),nom:nom,prenom:pr,tel:'+336399811'+('0'+i).slice(-2),email:(pr+'.'+nom).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z.]/g,'')+'@exemple.fr',
+      ville:v[0],cp:v[1],pays:v[2],adresse:(3+i*7)+' rue des Lilas',statut:st,etape:ETAPE[st],qualification:['Chaud','Tiède','Froid'][i%3],canal:CANAUX[i%CANAUX.length],registre:i%4===0?'pro':'perso',
+      produits:st==='afaire'?[]:[prod],suiviPar:g,createdBy:ref||g,refere:ref,ctags:ref?[ref]:[],actions:{},notes:NOTES[i%NOTES.length],
+      statutPar:g,statutLe:d(Math.max(1,age-3)),
+      journal:[{id:'j'+i+'a',ts:d(age),auteur:ref||g,role:ref?'referent':'gestionnaire',type:'note',texte:'📥 Fiche créée — '+NOTES[i%NOTES.length]}]};
+    if(st!=='afaire')c.journal.push({id:'j'+i+'b',ts:d(Math.max(1,age-2)),auteur:g,role:'gestionnaire',type:'appel',texte:'📞 Premier échange téléphonique : présentation de l\'appareil et réponses aux questions.'});
+    if(st==='close'||st==='reseau')c.journal.push({id:'j'+i+'c',ts:d(Math.max(1,age-4)),auteur:g,role:'gestionnaire',type:'note',texte:'🎥 Rendez-vous en visio effectué — démonstration et explication du paiement en plusieurs fois.'});
+    if(st==='reseau'){c.memberIdOlyLife='EA9'+('00000'+(1017+i*37)).slice(-5);c.numCommande='2026'+('0'+(1+i%11)).slice(-2)+('0'+(1+i%27)).slice(-2)+'0000'+(1000+i);c.dateCommande=dj(Math.max(2,age-6));c.montantUSD=PRIX[prod]||1500;c.paiement={mode:i%2?'klarna':'cb',fois:i%2?3:1};c.rangOly='P'+(1+i%3);c.estPartenaire=i%4===1;
+      c.journal.push({id:'j'+i+'d',ts:d(Math.max(1,age-6)),auteur:g,role:'gestionnaire',type:'statut',texte:'🌳 Commande passée — bienvenue dans le réseau !'});}
+    if(i===1)c.wallet={adresse:'TDemoAdresseFictive0000000000000001'};
+    return c;
+  });
+  var CFGD={srv:'3.66',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],evenements:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var USERS_D=EQUIPE.slice();
+  function payload(){return{ok:true,token:'DEMO',user:{id:'root',nom:'Jean-Charles',role:'admin',superAdmin:true,tags:['Jean-Charles'],push:false,email:'demo@exemple.fr'},contacts:JSON.parse(JSON.stringify(CONTACTS)),users:JSON.parse(JSON.stringify(USERS_D)),config:JSON.parse(JSON.stringify(CFGD))};}
+  function reponse(o){
+    var op=o&&o.op;
+    if(op==='login'||op==='pull')return payload();
+    if(op==='upsert'){(o.contacts||[]).forEach(function(nc){if(!nc||!nc.id)return;var i=-1;CONTACTS.forEach(function(c,k){if(c.id===nc.id)i=k;});if(i>=0)CONTACTS[i]=nc;else CONTACTS.unshift(nc);});return{ok:true};}
+    if(op==='delete'){CONTACTS=CONTACTS.filter(function(c){return(o.ids||[]).indexOf(c.id)<0;});return{ok:true};}
+    if(op==='saveUsers'&&o.users){USERS_D=o.users;return{ok:true};}
+    if(op==='saveEvenements'&&o.evenements){CFGD.evenements=o.evenements;return{ok:true};}
+    if(o&&o.params&&typeof o.params==='object'){CFGD.params=o.params;return{ok:true};}
+    if(op==='secuGet'||op==='secuSet'){if(o.secu)CFGD.secu=o.secu;return{ok:true,secu:CFGD.secu,appareilJours:90,sessionJours:30,mailReste:95,sansEmail:[],acces:[{id:'root',nom:'Jean-Charles',role:'admin',superAdmin:true,actif:true,email:'de•••@exemple.fr',vu:d(0),appareils:2,sessions:2}].concat(USERS_D.map(function(u,i){return{id:u.id,nom:u.nom,role:u.role,actif:u.actif!==false,email:'••••@exemple.fr'.replace('••••',u.nom.slice(0,2).toLowerCase()+'•••'),vu:d(i*i*5),appareils:1+(i%2),sessions:1};}))};}
+    if(op==='appareils')return{ok:true,ici:'d_demo',appareils:[{id:'d_demo',label:'Mac · Chrome',depuis:d(40),vu:d(0),connecte:true},{id:'d_tel',label:'iPhone · Safari · app installée',depuis:d(25),vu:d(1),connecte:true}],sessions:[]};
+    if(op==='sessions')return{ok:true,sessions:[]};
+    if(op==='pieceGet')return{ok:true,pieceId:'DEMO123456'};
+    if(op==='adminLog')return{ok:true,log:[],journal:[]};
+    if(op==='leads')return{ok:true,leads:[]};
+    if(op==='backups')return{ok:true,backups:[],list:[]};
+    return{ok:true};
+  }
+  var vraiFetch=window.fetch?window.fetch.bind(window):null;
+  window.fetch=function(url,opt){
+    var u=String((url&&url.url)||url||'');
+    if(/script\.google(usercontent)?\.com|onesignal\.com/i.test(u)){
+      var o={};try{o=JSON.parse((opt&&opt.body)||'{}');}catch(e){}
+      var txt=JSON.stringify(reponse(o));
+      return new Promise(function(res){setTimeout(function(){res(new Response(txt,{status:200,headers:{'Content-Type':'text/plain'}}));},180);});
+    }
+    return vraiFetch?vraiFetch(url,opt):Promise.reject(new Error('demo'));
+  };
+  // Bandeau discret, visible à l'enregistrement
+  document.addEventListener('DOMContentLoaded',function(){
+    try{document.title='CRM OlyLife — démonstration';
+      var b=document.createElement('div');b.id='odemo-flag';b.textContent='🎬 DÉMONSTRATION — données fictives';
+      b.style.cssText='position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:3000;background:#C8922B;color:#fff;font:700 12px/1 Outfit,Arial,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;letter-spacing:.3px;white-space:nowrap';
+      document.body.appendChild(b);}catch(e){}
+  });
+})();
+</script>
+<script>
+// ═══════════════════════════════════════════════════════════════════
 // CONFIGURATION — pour épargner la saisie de l'URL à toute l'équipe,
 // collez ici l'URL /exec de votre déploiement Apps Script :
 var DEFAULT_GAS_URL='https://script.google.com/macros/s/AKfycbzHmK4tcWPRr1G-4_f5yTkEPg3uTNTnrloEC8Y3-sZLcOoHTCRGQ9-Gv-FaZ4B4Kxjs/exec';
@@ -2653,7 +2748,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.66.1 · 02/12';
+var APP_VERSION='v3.67 · 03/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
