@@ -339,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.66';   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
+var SRV_VERSION = '3.68';   // v3.68 — invitations aux présentations (format, thème, vidéo, rappels J-3 / veille / jour J / lendemain)   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
 function secrets_(db) { if (!db.secrets || typeof db.secrets !== 'object') db.secrets = {}; return db.secrets; }
 function secKey_(cid, key) { return String(cid || '') + '|' + String(key || 'main'); }
 function mdpFlags_(db, cid) {
@@ -1607,6 +1607,8 @@ function doPost(e) {
         if (!e || !e.id || !S9(e.nom, 80)) return;
         var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
         evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300), drive: S9(e.drive || prev.drive, 300),
+          format: S9(e.format, 12), theme: S9(e.theme, 12), videoLien: S9(e.videoLien, 300),                                   // v3.68 — invitations : présentiel / en ligne, thème, vidéo d'invitation
+          video: (e.video && e.video.id) ? { id: S9(e.video.id, 80), url: S9(e.video.url, 200), name: S9(e.video.name, 120) } : null,
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
           photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
           creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
@@ -2088,6 +2090,44 @@ function envoyerDigests() {
     props.setProperty(key, today);
   });
   try { pushUrgences_(db, heureNow, today, props); } catch (pe) { Logger.log('push urgences : ' + pe); }
+  try { evtRappels_(db, heureNow, today, props); } catch (ee) { Logger.log('rappels événements : ' + ee); }
+}
+// ═══ v3.68 — INVITATIONS AUX PRÉSENTATIONS : le jour où un rappel est à envoyer (J-3, veille, jour J, lendemain),
+//     l'organisateur et les gestionnaires des invités sont prévenus (notification sur le téléphone, e-mail à défaut).
+//     Les messages eux-mêmes partent depuis le CRM, un toucher par personne. ═══
+var EVT_SEQ_SRV = [
+  { k: 'confirm', off: -3, l: 'rappel J-3 (confirmation)', st: ['invite'] },
+  { k: 'veille', off: -1, l: 'rappel de la veille', st: ['invite', 'inscrit'] },
+  { k: 'jourj', off: 0, l: 'rappel du jour J', st: ['invite', 'inscrit'] },
+  { k: 'merci', off: 1, l: 'message du lendemain (merci / rattrapage)', st: ['present', 'absent'] }
+];
+function evtRappels_(db, heureNow, today, props) {
+  if (heureNow < 8 || heureNow > 20) return;
+  var t0 = new Date(today + 'T12:00:00').getTime();
+  (db.config.evenements || []).forEach(function (e) {
+    if (!e || e.clos || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''))) return;
+    var diff = Math.round((t0 - new Date(e.date + 'T12:00:00').getTime()) / 86400000);
+    var step = EVT_SEQ_SRV.filter(function (s) { return s.off === diff; })[0]; if (!step) return;
+    var key = 'evt_rap_' + e.id + '_' + step.k; if (props.getProperty(key)) return;
+    var noms = {}, n = 0;
+    (db.contacts || []).forEach(function (c) {
+      var p = (c.evenements || []).filter(function (x) { return x && x.id === e.id; })[0];
+      if (!p || step.st.indexOf(p.statut) < 0) return;
+      var env = p.env || {};
+      if (step.k === 'merci' ? (env.merci || env.absent) : env[step.k]) return;
+      if (step.k !== 'merci' && env.invitation && String(env.invitation.le || '').slice(0, 10) >= today) return;   // invité aujourd'hui même : pas de rappel en plus
+      n++; suivis_(c).forEach(function (s) { noms[s] = 1; });
+    });
+    props.setProperty(key, today);
+    if (!n) return;
+    if (e.creePar) noms[e.creePar] = 1;
+    var dest = usersByNoms_(db, Object.keys(noms)); if (!dest.length) dest = [{ id: 'root' }];
+    var titre = '📨 ' + n + ' message' + (n > 1 ? 's' : '') + ' à envoyer — ' + e.nom, corps = 'Aujourd\'hui : ' + step.l + '. Ouvrez Invitations & événements, un toucher par personne.';
+    var url = 'https://crm.team-waterlifehightech.com/?inv=' + encodeURIComponent(e.id);
+    if (pushSend_(db, dest, titre, corps, url)) return;
+    var mails = {}; dest.forEach(function (u) { var m = u.id === 'root' ? MON_EMAIL : (u.email || u.digestEmail || ''); if (!m && u.id) { var fu = (db.users || []).filter(function (x) { return x.id === u.id; })[0]; m = fu ? (fu.email || fu.digestEmail || '') : ''; } if (m) mails[String(m).toLowerCase()] = 1; });
+    if (Object.keys(mails).length) try { MailApp.sendEmail({ to: Object.keys(mails).join(','), subject: titre, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p><b>' + h_(e.nom) + '</b> — ' + h_(e.date.slice(8, 10) + '/' + e.date.slice(5, 7)) + (e.heure ? ' à ' + h_(e.heure) : '') + '</p><p>' + h_(corps) + '</p><p><a href="' + url + '" style="background:#0F3B22;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none">Ouvrir les invitations</a></p></div>', name: 'CRM OlyLife — WLHT' }); } catch (me) { Logger.log('mail rappel événement : ' + me); }
+  });
 }
 // ═══ v3.34 — Notification push quotidienne des URGENCES (une par jour et par personne, à l'heure de son résumé ou 8 h) ═══
 function annonceActive_(db) { var a = db.config.annonce; if (!a || !a.le) return null; return (Date.now() - new Date(a.le).getTime()) < 7 * 86400000 ? a : null; }
