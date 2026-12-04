@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.69';   // v3.69 — vidéo envoyée par morceaux, invitation e-mail avec affiche intégrée, événement annulé / terminé   // v3.68 — invitations aux présentations (format, thème, vidéo, rappels J-3 / veille / jour J / lendemain)   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
+var SRV_VERSION = '3.70';   // v3.70 — invitations : ton, accroche, titre public, carte d'invitation, e-mail encadré aux couleurs choisies
+var SRV_VERSION_PREC = '3.69';   // v3.69 — vidéo envoyée par morceaux, invitation e-mail avec affiche intégrée, événement annulé / terminé   // v3.68 — invitations aux présentations (format, thème, vidéo, rappels J-3 / veille / jour J / lendemain)   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
 function secrets_(db) { if (!db.secrets || typeof db.secrets !== 'object') db.secrets = {}; return db.secrets; }
 function secKey_(cid, key) { return String(cid || '') + '|' + String(key || 'main'); }
 function mdpFlags_(db, cid) {
@@ -1460,8 +1461,9 @@ function doPost(e) {
     else if (op === 'evtAffiche') {
       lock.releaseLock();
       var ea = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0];
-      if (!ea || !ea.affiche || !ea.affiche.id) return out_({ ok: false, error: 'affiche' });
-      try { var ab = DriveApp.getFileById(ea.affiche.id).getBlob(); return out_({ ok: true, data: Utilities.base64Encode(ab.getBytes()), mime: ab.getContentType() || 'image/jpeg' }); }
+      var eaImg = ea ? (req.quoi === 'carte' ? ea.carte : ea.affiche) : null;   // v3.70 — carte d'invitation ou affiche
+      if (!eaImg || !eaImg.id) return out_({ ok: false, error: 'affiche' });
+      try { var ab = DriveApp.getFileById(eaImg.id).getBlob(); return out_({ ok: true, data: Utilities.base64Encode(ab.getBytes()), mime: ab.getContentType() || 'image/jpeg' }); }
       catch (ae) { return out_({ ok: false, error: 'affiche' }); }
     }
     // ── v3.69 — invitation par e-mail envoyée par le serveur : l'affiche est intégrée dans le message, la réponse revient au membre ──
@@ -1475,11 +1477,18 @@ function doPost(e) {
       try { mReste = MailApp.getRemainingDailyQuota(); } catch (qe) { mReste = 0; }
       if (mNb >= 40 || mReste <= 15) return out_({ ok: false, error: 'quota' });   // on garde une réserve pour les codes de vérification et les alertes
       var mRep = userMail_(user) || MON_EMAIL, mInline = {}, mImg = '';
-      if (req.affiche !== false && em.affiche && em.affiche.id) { try { mInline.affiche = DriveApp.getFileById(em.affiche.id).getBlob().setName('affiche.jpg'); mImg = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="' + h_(em.nom) + '" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; } catch (ie) {} }
-      var mHtml = h_(mTxt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#1B6B3A">$1</a>').replace(/\n/g, '<br>');
+      var emImg = req.image === 'carte' ? em.carte : req.image === 'aucune' ? null : em.affiche;   // v3.70 — image jointe choisie
+      var TH = { vert: ['#0F3B22', '#E8F3EC', '#1B6B3A'], dore: ['#7A5A1E', '#FBF3E2', '#8A6420'], nuit: ['#141B2D', '#EEF1F8', '#2C3E66'], aube: ['#B5651D', '#FBEFE6', '#9A5418'] }[String(req.theme || 'vert')] || ['#0F3B22', '#E8F3EC', '#1B6B3A'];
+      if (req.affiche !== false && emImg && emImg.id) { try { mInline.affiche = DriveApp.getFileById(emImg.id).getBlob().setName('invitation.jpg'); mImg = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="' + h_(em.nom) + '" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; } catch (ie) {} }
+      var mHtml = h_(mTxt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + TH[2] + '">$1</a>').replace(/\n/g, '<br>');
+      // v3.70 — « trame de fond » : cadre coloré aux couleurs choisies (tableaux + couleurs pleines : rendu fiable dans Gmail, Outlook, Apple Mail)
+      var mBody = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + TH[1] + ';padding:24px 0"><tr><td align="center" style="padding:24px 12px">'
+        + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border-top:6px solid ' + TH[0] + '"><tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222">'
+        + mImg + '<div>' + mHtml + '</div></td></tr></table>'
+        + '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#888;margin-top:12px">Message envoyé par ' + h_(user.nom) + ' · répondez simplement à cet e-mail</div></td></tr></table>';
       try {
         MailApp.sendEmail({ to: mTo, replyTo: mRep, name: user.nom + ' — Water Life High Tech', subject: String(req.sujet || em.nom).slice(0, 140), body: mTxt,
-          htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:560px;margin:auto">' + mImg + '<div>' + mHtml + '</div></div>', inlineImages: mInline });
+          htmlBody: mBody, inlineImages: mInline });
       } catch (se5) { return out_({ ok: false, error: 'envoi' }); }
       mCache.put(mKey, String(mNb + 1), 21600);
       return out_({ ok: true, a: maskMail_(mTo), reponse: maskMail_(mRep) });
@@ -1671,6 +1680,8 @@ function doPost(e) {
           annule: S9(e.annule, 30), annuleMotif: S9(e.annuleMotif, 200), termine: S9(e.termine, 30),                          // v3.69 — événement annulé / terminé (bilan fait)
           format: S9(e.format, 12), theme: S9(e.theme, 12), videoLien: S9(e.videoLien, 300),                                   // v3.68 — invitations : présentiel / en ligne, thème, vidéo d'invitation
           video: (e.video && e.video.id) ? { id: S9(e.video.id, 80), url: S9(e.video.url, 200), name: S9(e.video.name, 120) } : null,
+          ton: S9(e.ton, 5), style: S9(e.style, 10), titrePublic: S9(e.titrePublic, 120), imgInv: S9(e.imgInv, 10), theme2: S9(e.theme2, 12),   // v3.70 — ton, accroche, titre public, image jointe, couleur
+          carte: (e.carte && e.carte.id) ? { id: S9(e.carte.id, 80), url: S9(e.carte.url, 200), name: S9(e.carte.name, 120) } : null,
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
           photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
           creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
