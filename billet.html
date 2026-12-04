@@ -31,6 +31,12 @@ html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Outfit,syste
 .st{margin:14px 0 0;padding:12px;border-radius:14px;font-size:14.5px;font-weight:600}
 .ok{background:#E6F6EC;color:#14532D}.no{background:#FDECEC;color:#8A1F1F}
 .foot{text-align:center;font-size:11.5px;color:var(--t3);margin-top:16px}
+.acc{margin-top:14px;background:#fff;border:1px solid var(--bd);border-radius:18px;padding:16px}
+.acc h3{margin:0 0 4px;font-size:15px;color:var(--g)}
+.acc input{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:11px;font:inherit;font-size:16px;margin-top:8px}
+.acc .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acc button{width:100%;margin-top:12px;border:none;border-radius:14px;background:linear-gradient(120deg,#C9A84C,#B38F35);color:#1E2B10;font:inherit;font-weight:700;font-size:15px;padding:14px;cursor:pointer}
+.acc .msg{font-size:13px;margin-top:10px;line-height:1.5}
 .load{text-align:center;padding:60px 10px;color:var(--t2)}
 </style>
 </head>
@@ -56,8 +62,21 @@ else fetch(GAS,{method:'POST',body:JSON.stringify({op:'billet',t:T})}).then(func
     +'<div class="mid"><div class="who">Pour <b>'+esc(pr||'vous')+'</b></div><div class="qr">'+svg+'</div><div class="code">'+esc(d.code.slice(0,4)+'-'+d.code.slice(4))+'</div>'
     +(d.annule?'<div class="st no">Cet événement est annulé. La personne qui vous a invité(e) vous préviendra de la prochaine date.</div>':d.present?'<div class="st ok">✅ Présence confirmée — merci d\'être venu(e) !</div>':'<p class="hint">Montrez ce QR code à l\'accueil : votre arrivée est enregistrée en un instant.<br>Pensez à garder cette page (capture d\'écran ou favori).</p>')
     +'</div><div class="cut"></div><div class="mid" style="padding-top:16px"><p class="hint" style="margin:0">Entrée libre, sans engagement'+(d.orga?' · sur invitation de '+esc(d.orga):'')+'</p></div></div>'
-    +'<div class="foot">Water Life High Tech — billet personnel, merci de ne pas le partager</div>';
+    +((d.annule||d.present)?'':'<div class="acc"><h3>👥 Une autre personne souhaite venir avec vous ?</h3><p class="hint" style="margin:0">Ce billet est personnel. Indiquez qui vous accompagne : la personne qui vous a invité(e) recevra la demande et lui enverra son propre accès.</p>'
+      +((d.accomp||[]).length?'<div class="msg">'+d.accomp.map(function(a){return'• '+esc(a.prenom)+' — '+(a.statut==='ajoute'?'✅ accès envoyé':'⏳ demande transmise');}).join('<br>')+'</div>':'')
+      +'<div class="row"><input id="a-prenom" placeholder="Prénom *" autocomplete="off"><input id="a-nom" placeholder="Nom" autocomplete="off"></div><input id="a-tel" type="tel" placeholder="Téléphone / WhatsApp" autocomplete="off"><input id="a-email" type="email" placeholder="E-mail" autocomplete="off"><button id="a-go" onclick="accomp()">Envoyer la demande</button><div class="msg" id="a-msg"></div></div>')
+    +'<div class="foot">Water Life High Tech — billet personnel et nominatif, vérifié à l\'accueil</div>';
 }).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});
+function accomp(){
+  var g=function(i){return(document.getElementById(i).value||'').trim();},m=document.getElementById('a-msg'),b=document.getElementById('a-go');
+  if(!g('a-prenom')||(!g('a-tel')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g('a-email')))){m.style.color='#8A1F1F';m.textContent='Indiquez au moins son prénom et son téléphone (ou son e-mail).';return;}
+  b.disabled=true;b.textContent='Envoi…';
+  fetch(GAS,{method:'POST',body:JSON.stringify({op:'billetAccomp',t:T,prenom:g('a-prenom'),nom:g('a-nom'),tel:g('a-tel'),email:g('a-email')})}).then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}
+    b.disabled=false;b.textContent='Envoyer la demande';
+    if(d.ok){m.style.color='#14532D';m.innerHTML='✅ Demande transmise à <b>'+esc(d.qui||'la personne qui vous a invité(e)')+'</b>. '+esc(g('a-prenom'))+' recevra son propre accès dès qu\'elle sera validée.';['a-prenom','a-nom','a-tel','a-email'].forEach(function(i){document.getElementById(i).value='';});}
+    else{m.style.color='#8A1F1F';m.textContent=d.error==='trop'?'Vous avez déjà plusieurs demandes en attente : la personne qui vous a invité(e) va revenir vers vous.':d.error==='champs'?'Indiquez au moins son prénom et son téléphone (ou son e-mail).':'Envoi impossible pour le moment — réessayez plus tard.';}
+  }).catch(function(){b.disabled=false;b.textContent='Envoyer la demande';m.style.color='#8A1F1F';m.textContent='Connexion impossible.';});
+}
 </script>
 </body>
 </html>
