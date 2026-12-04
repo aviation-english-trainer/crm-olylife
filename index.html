@@ -2676,7 +2676,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(i%2===0)c.evenements=[{id:'ev_demo1',statut:i%4===0?'inscrit':'invite',profil:i%3===0?'sante':'part',canal:i%5===0?'mail':'wa',par:c.suiviPar,le:d(4),env:{invitation:{le:d(4),par:c.suiviPar,canal:'wa'}}}];
     else if(i%3===0)c.evenements=[{id:'ev_demo2',statut:'invite',profil:'affaires',canal:'wa',par:c.suiviPar,le:d(1)}];
   });
-  var CFGD={evenements:[EV1,EV2],srv:'3.70',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var CFGD={evenements:[EV1,EV2],srv:'3.71',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
   var USERS_D=EQUIPE.slice();
   function payload(){
     var cp=function(x){return JSON.parse(JSON.stringify(x));},cfg=cp(CFGD);
@@ -2699,6 +2699,8 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(op==='uploadPart')return(o.i<o.n-1)?{ok:true,recu:o.i+1}:{ok:true,id:'demoVideo',url:'https://drive.google.com/file/d/demoVideo/preview'};
     if(op==='evtMail')return{ok:true,a:'in•••@exemple.fr',reponse:'de•••@exemple.fr'};
     if(op==='evtAffiche')return{ok:false,error:'affiche'};
+    if(op==='evtMerciAuto'){var nn=0,se=0;(o.presents||[]).forEach(function(id){var c=CONTACTS.find(function(x){return x.id===id;});if(c&&c.email)nn++;else se++;});return{ok:true,n:nn,sansEmail:se};}
+    if(op==='evtScan')return{ok:false,error:'billet'};
     if(o&&o.params&&typeof o.params==='object'){CFGD.params=o.params;return{ok:true};}
     if(op==='secuGet'||op==='secuSet'){if(o.secu)CFGD.secu=o.secu;return{ok:true,secu:CFGD.secu,appareilJours:90,sessionJours:30,mailReste:95,sansEmail:[],acces:[{id:'root',nom:'Jean-Charles',role:'admin',superAdmin:true,actif:true,email:'de•••@exemple.fr',vu:d(0),appareils:2,sessions:2}].concat(USERS_D.map(function(u,i){return{id:u.id,nom:u.nom,role:u.role,actif:u.actif!==false,email:'••••@exemple.fr'.replace('••••',u.nom.slice(0,2).toLowerCase()+'•••'),vu:d(i*i*5),appareils:1+(i%2),sessions:1};}))};}
     if(op==='appareils')return{ok:true,ici:'d_demo',appareils:[{id:'d_demo',label:'Mac · Chrome',depuis:d(40),vu:d(0),connecte:true},{id:'d_tel',label:'iPhone · Safari · app installée',depuis:d(25),vu:d(1),connecte:true}],sessions:[]};
@@ -2773,7 +2775,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.70 · 04/12';
+var APP_VERSION='v3.71 · 04/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7137,6 +7139,8 @@ function oEvtEdit(id){
       +f('Date','<input class="ofc" type="date" id="ev-date" value="'+esc(e.date)+'">')
       +f('Heure','<input class="ofc" type="time" id="ev-heure" value="'+esc(e.heure)+'">')
       +f('Fin (si plusieurs jours)','<input class="ofc" type="date" id="ev-fin" value="'+esc(e.fin||'')+'">')
+      +f('Durée prévue','<select class="ofc" id="ev-duree">'+[[60,'1 h'],[90,'1 h 30'],[120,'2 h'],[150,'2 h 30'],[180,'3 h'],[240,'Demi-journée (4 h)'],[480,'Journée (8 h)']].map(function(x){return'<option value="'+x[0]+'"'+(x[0]===(parseInt(e.duree,10)||120)?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select>')
+      +f('Remerciement','<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4;cursor:pointer;padding:6px 0"><input type="checkbox" id="ev-merci" '+(e.merciAuto===false?'':'checked')+' style="width:18px;height:18px;flex:0 0 auto;margin-top:1px">Envoyer automatiquement le merci par e-mail à la fin, avec le lien découverte personnel</label>')
     +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
       +f('Format','<select class="ofc" id="ev-format" onchange="evtFmtUi()">'+Object.keys(EVT_FORMATS).map(function(k){return'<option value="'+k+'"'+(k===(e.format||'presentiel')?' selected':'')+'>'+EVT_FORMATS[k]+'</option>';}).join('')+'</select>')
@@ -7159,7 +7163,7 @@ function oEvtSave(){
   var nom=val('ev-nom').trim();if(!nom){oT('Le nom de l\'événement est obligatoire','e');return;}
   var list=EVTS().slice(),e=EVT_EDIT_ID?list.find(function(x){return x.id===EVT_EDIT_ID;}):null,neuf=!e;
   if(!e){e={id:'ev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),creePar:PARTNER_NOM(),creeLe:new Date().toISOString()};list.unshift(e);}
-  e.nom=nom;e.type=val('ev-type');e.date=val('ev-date');e.heure=val('ev-heure');e.fin=val('ev-fin');e.lieu=val('ev-lieu').trim();e.lien=val('ev-lien').trim();e.note=val('ev-note').trim();e.album=val('ev-album').trim();e.format=val('ev-format')||'presentiel';e.theme=val('ev-theme')||'sante';
+  e.nom=nom;e.type=val('ev-type');e.date=val('ev-date');e.heure=val('ev-heure');e.fin=val('ev-fin');e.lieu=val('ev-lieu').trim();e.lien=val('ev-lien').trim();e.note=val('ev-note').trim();e.album=val('ev-album').trim();e.format=val('ev-format')||'presentiel';e.duree=parseInt(val('ev-duree'),10)||120;e.merciAuto=!!(document.getElementById('ev-merci')&&document.getElementById('ev-merci').checked);e.theme=val('ev-theme')||'sante';
   if(neuf)EVT_INV_ID=e.id;   // v3.68 — un nouvel événement ouvre directement ses invitations
   e.affiche=(TEM_PH['ev-aff']||[])[0]||null;e.photos=(TEM_PH['ev-ph']||[]).slice(0,8);if(TEM_DRIVE_URL)e.drive=TEM_DRIVE_URL;
   EVT_EDIT_ID=null;evtSave(list,neuf?'🎪 Événement créé':'✅ Événement mis à jour');
@@ -7229,17 +7233,17 @@ MSG_DEFAULTS.evt_acc_esthetique={g:'Événements — accroches',l:'Accroche : es
 MSG_DEFAULTS.evt_acc_entrepreneur={g:'Événements — accroches',l:'Accroche : entrepreneur, commerçant, indépendant',vars:[],t:'[savez]\n{v:Savez-vous|Sais-tu} que le bien-être est devenu l\'un des sujets qui intéressent le plus les consommateurs ? Pour un entrepreneur, c\'est une tendance à regarder de près.\n--\n{v:Savez-vous|Sais-tu} que la vente de personne à personne existe depuis plus d\'un siècle, et qu\'elle a son propre cadre en France ?\n[question]\n{v:Avez-vous|As-tu} déjà envisagé d\'ajouter une corde à {v:votre|ton} arc, sans tout changer à {v:votre|ton} activité ? C\'est exactement le sujet d\'un moment que j\'organise.\n[perso]\n{v:Vous avez|Tu as} l\'esprit d\'entreprise : j\'aimerais {v:vous|te} présenter un projet sur lequel je travaille, et avoir {v:votre|ton} avis franc.'};
 MSG_DEFAULTS.evt_acc_affaires={g:'Événements — accroches',l:'Accroche : activité complémentaire / opportunité',vars:[],t:'[savez]\n{v:Savez-vous|Sais-tu} que de nombreuses personnes développent aujourd\'hui une activité à côté de leur métier, à leur rythme ? J\'ai découvert un modèle vraiment intéressant.\n--\n{v:Savez-vous|Sais-tu} que la vente directe a son propre cadre légal en France, et sa fédération professionnelle ? C\'est souvent très différent de ce qu\'on imagine…\n[question]\nSi {v:vous pouviez|tu pouvais} construire quelque chose à côté, à {v:votre|ton} rythme, autour du bien-être, à quoi cela ressemblerait-il ? J\'aimerais {v:vous|te} montrer une piste concrète.\n[perso]\n{v:Vous m\'avez dit|Tu m\'as dit} avoir envie de construire quelque chose de nouveau : j\'ai un projet à {v:vous|te} présenter, en toute transparence.'};
 MSG_DEFAULTS.evt_acc_reseau={g:'Événements — accroches',l:'Accroche : habitué(e) du marketing de réseau',vars:[],t:'[savez]\n{v:Savez-vous|Sais-tu} qu\'un réseau solide se construit d\'abord sur des produits que les gens gardent et recommandent ? J\'en ai trouvé qui font vraiment parler d\'eux.\n--\n{v:Savez-vous|Sais-tu} que le marketing de réseau se joue aujourd\'hui sur l\'accompagnement et la formation ? C\'est ce qui fait la différence dans le projet que je veux {v:vous|te} présenter.\n[question]\nQu\'est-ce qui {v:vous|te} ferait dire oui à un nouveau projet aujourd\'hui ? J\'ai une réponse à {v:vous|te} montrer, et elle risque de {v:vous|te} surprendre.\n[perso]\n{v:Vous connaissez|Tu connais} le marketing de réseau : j\'aimerais {v:vous|te} faire découvrir ce que nous construisons, et avoir {v:votre|ton} œil d\'expert(e).'};
-var EVT_VARS=['prenom','accroche','quoi','quand','lieu','enLigne','lienVisio','heure','video','motif','lienRdv','moi','telMoi'];
+var EVT_VARS=['prenom','accroche','quoi','quand','lieu','enLigne','lienVisio','heure','video','billet','code','lienDec','motif','lienRdv','moi','telMoi'];
 MSG_DEFAULTS.evt_invitation={g:'Événements',l:'Invitation (1er message)',vars:EVT_VARS,
   t:'Bonjour {prenom} 🌿\n\n{accroche}\n\n{v:Je vous invite|Je t\'invite} à {quoi}, {quand}.{?lieu:\n📍 {lieu}}{?enLigne:\n💻 En ligne, depuis {v:chez vous|chez toi} : {v:je vous envoie|je t\'envoie} le lien la veille.}\n\n{v:Je ne vous en dis pas plus|Je ne t\'en dis pas plus} ici 😉 c\'est bien plus parlant en vrai.{?video:\n\n🎥 Un petit mot pour {v:vous|toi} : {video}}\n\n{v:Je vous garde une place ?|Je te garde une place ?} Un simple OUI suffit. Entrée libre, sans engagement.\n\n{moi}{?telMoi: · {telMoi}}'};
 MSG_DEFAULTS.evt_confirm={g:'Événements',l:'Rappel J-3 (demande de confirmation)',vars:EVT_VARS,
-  t:'Bonjour {prenom},\n\nPetit rappel : {quoi}, c\'est {quand}.\n\n{v:Serez-vous des nôtres ?|Tu seras des nôtres ?} Un simple OUI et {v:je vous garde|je te garde} une place.{?enLigne: {v:Je vous enverrai|Je t\'enverrai} le lien de connexion la veille.} {v:Vous pouvez|Tu peux} aussi venir accompagné(e) : {v:dites-moi|dis-moi} simplement de qui.\n\nÀ très vite,\n{moi}'};
+  t:'Bonjour {prenom},\n\nPetit rappel : {quoi}, c\'est {quand}.\n\n{v:Serez-vous des nôtres ?|Tu seras des nôtres ?} Un simple OUI et {v:je vous garde|je te garde} une place.{?enLigne: {v:Je vous enverrai|Je t\'enverrai} le lien de connexion la veille.} {v:Vous pouvez|Tu peux} aussi venir accompagné(e) : {v:dites-moi|dis-moi} simplement de qui.{?billet:\n\n🎟 {v:Votre|Ton} billet d\'entrée, à montrer à l\'accueil : {billet}}\n\nÀ très vite,\n{moi}'};
 MSG_DEFAULTS.evt_veille={g:'Événements',l:'Rappel de la veille',vars:EVT_VARS,
-  t:'Bonjour {prenom} 😊\n\nC\'est demain : {quoi}, {quand}.{?lieu:\n📍 {lieu}}{?lienVisio:\n💻 Le lien pour {v:vous|te} connecter : {lienVisio}\n({v:connectez-vous|connecte-toi} 5 minutes avant pour vérifier le son)}\n\nUn empêchement ? {v:Prévenez-moi, je vous proposerai|Préviens-moi, je te proposerai} une autre date.\n\nÀ demain,\n{moi}{?telMoi: · {telMoi}}'};
+  t:'Bonjour {prenom} 😊\n\nC\'est demain : {quoi}, {quand}.{?lieu:\n📍 {lieu}}{?lienVisio:\n💻 Le lien pour {v:vous|te} connecter : {lienVisio}\n({v:connectez-vous|connecte-toi} 5 minutes avant pour vérifier le son)}{?billet:\n🎟 {v:Votre|Ton} billet d\'entrée, à montrer à l\'accueil : {billet}}\n\nUn empêchement ? {v:Prévenez-moi, je vous proposerai|Préviens-moi, je te proposerai} une autre date.\n\nÀ demain,\n{moi}{?telMoi: · {telMoi}}'};
 MSG_DEFAULTS.evt_jourj={g:'Événements',l:'Rappel du jour J',vars:EVT_VARS,
-  t:'Bonjour {prenom} 🚀\n\nC\'est aujourd\'hui{?heure: à {heure}} !{?lieu:\n📍 {lieu}}{?lienVisio:\n💻 Pour nous rejoindre : {lienVisio}}\n\n{v:Je serai là pour vous accueillir|Je serai là pour t\'accueillir}. À tout à l\'heure !\n{moi}{?telMoi: · {telMoi}}'};
+  t:'Bonjour {prenom} 🚀\n\nC\'est aujourd\'hui{?heure: à {heure}} !{?lieu:\n📍 {lieu}}{?lienVisio:\n💻 Pour nous rejoindre : {lienVisio}}{?billet:\n🎟 {v:Votre|Ton} billet, à montrer à l\'accueil : {billet}}\n\n{v:Je serai là pour vous accueillir|Je serai là pour t\'accueillir}. À tout à l\'heure !\n{moi}{?telMoi: · {telMoi}}'};
 MSG_DEFAULTS.evt_merci={g:'Événements',l:'Merci aux présents (après l\'événement)',vars:EVT_VARS,
-  t:'Bonjour {prenom} 🙏\n\nMerci d\'être venu(e) ! J\'espère que ce moment {v:vous a plu|t\'a plu}.\n\n{v:Qu\'en avez-vous retenu ?|Qu\'est-ce que tu en as retenu ?} {v:Avez-vous|As-tu} des questions restées en suspens ?{?lienRdv:\n\nPour en parler tranquillement, à deux : {lienRdv}}\n\nBelle journée,\n{moi}'};
+  t:'Bonjour {prenom} 🙏\n\nMerci d\'être venu(e) ! J\'espère que ce moment {v:vous a plu|t\'a plu}.\n\n{v:Qu\'en avez-vous retenu ?|Qu\'est-ce que tu en as retenu ?} {v:Avez-vous|As-tu} des questions restées en suspens ?{?lienDec:\n\n🌱 Pour aller plus loin, {v:votre|ta} page personnelle : {lienDec}}{?lienRdv:\n\nPour en parler tranquillement, à deux : {lienRdv}}\n\nBelle journée,\n{moi}'};
 MSG_DEFAULTS.evt_absent={g:'Événements',l:'Rattrapage pour les absents (après l\'événement)',vars:EVT_VARS,
   t:'Bonjour {prenom},\n\nDommage de ne pas {v:vous avoir vu(e)|t\'avoir vu(e)} ! Ce n\'est que partie remise 🙂\n\n{v:Voulez-vous que je vous prévienne|Veux-tu que je te prévienne} de la prochaine date, ou {v:préférez-vous|préfères-tu} un petit échange à deux ?{?lienRdv: Mon agenda : {lienRdv}}\n\n{v:Bien à vous|À bientôt},\n{moi}'};
 MSG_DEFAULTS.evt_annule={g:'Événements',l:'Annulation',vars:EVT_VARS,
@@ -7397,7 +7401,7 @@ function evtMsgText(e,c,p,step,opt){
   var v=tplVars(c,'fr',c.registre);v.prenom=evtPrenom(c)||'';
   v.evenement=e.titrePublic||evtQuoi(e);v.titre=e.titrePublic||'';v.quoi=evtQuoi(e);v.quand=evtQuand(e);v.heure=e.heure?e.heure.replace(':',' h ').replace(' h 00',' h'):'';
   v.lieu=e.format==='zoom'?'':(e.lieu||'');v.lienVisio=e.format==='presentiel'?'':(e.lien||'');v.enLigne=e.format==='zoom'?'En ligne':e.format==='mixte'?'Possible aussi en ligne':'';
-  v.video=evtVideoUrl(e);v.motif=e.annuleMotif||'';
+  v.video=evtVideoUrl(e);v.motif=e.annuleMotif||'';v.billet=(e.format!=='zoom'&&p&&p.qr)?evtBilletUrl(p):'';v.code=p&&p.qr?evtQrFmt(p.qr):'';v.lienDec=evtDecUrl(p);
   var prof=evtProfilKey(p&&p.profil),l=evtAccList(prof,opt.style||e.style||'savez'),n=(opt.n!=null?opt.n:evtHash(c.id+e.id))%Math.max(1,l.length);
   v.accroche=renderTpl(evtV(l[n]||'',tu),v);
   return renderTpl(evtV(tplText('evt_'+step),tu),v).replace(/\n{3,}/g,'\n\n').trim();
@@ -7427,8 +7431,8 @@ function oEvtInvRender(){
       +'</div>':'')+'</div>';
   if(bilanDu&&d>=1)h+='<div class="os-note" style="margin-bottom:12px;background:var(--goldp);border-color:var(--gold)">🏁 <b>L\'événement est passé.</b> Touchez « Événement terminé » : vous cochez les personnes venues, vous ajoutez les photos, et les messages de remerciement (présents) et de rattrapage (absents) sont prêts à partir.<div style="margin-top:8px"><button type="button" class="ob bgold" style="min-height:44px" onclick="oEvtBilan(\''+e.id+'\',1)">🏁 Faire le bilan maintenant</button></div></div>';
   if(e.annule)h+='<div class="os-note" style="margin-bottom:12px;background:#FDECEC;border-color:#F1B8B8;color:#8A1F1F">🚫 <b>Événement annulé.</b> Le message d\'annulation est prêt pour chaque personne déjà invitée ; les rappels sont arrêtés.</div>';
-  if(g&&srvNum()<3070)h+='<div class="os-note" style="margin-bottom:12px;background:#FFF7E0;border-color:#F1DFA0;color:#7A5C14">Le script serveur est en version '+esc((CFG&&CFG.srv)||'?')+' : les réglages d\'accroche, la carte d\'invitation, la vidéo, l\'e-mail illustré, l\'annulation et le bilan demandent la version <b>3.70</b>.</div>';
-  h+=evtCfgHtml(e,g);
+  if(g&&srvNum()<3071)h+='<div class="os-note" style="margin-bottom:12px;background:#FFF7E0;border-color:#F1DFA0;color:#7A5C14">Le script serveur est en version '+esc((CFG&&CFG.srv)||'?')+' : les réglages d\'accroche, la carte d\'invitation, la vidéo, l\'e-mail illustré, l\'annulation et le bilan demandent la version <b>3.71</b> (billets QR, scan et remerciement automatique compris).</div>';
+  h+=evtCfgHtml(e,g);h+=evtAccueilHtml(e,g);if(can('evenements')&&!e.annule)evtEnsureQr(e);
   // séquence
   h+='<div style="display:flex;gap:6px;overflow:auto;padding-bottom:4px;margin-bottom:12px">'+evtSeqOf(e).map(function(s){var c=cnt[s.k];return'<div title="'+esc(s.q)+'" style="flex:0 0 auto;min-width:92px;border:1.5px solid '+(c.todo?'var(--gold)':'var(--bd)')+';background:'+(c.todo?'var(--goldp)':'#fff')+';border-radius:12px;padding:8px 10px;text-align:center"><div style="font-size:12px;font-weight:700">'+s.ic+' '+s.l+'</div><div style="font-size:11px;color:var(--t3);margin-top:2px">'+(c.todo?'<b style="color:#B7791F">'+c.todo+' à envoyer</b>':c.env?'✓ '+c.env+' envoyé'+(c.env>1?'s':''):'—')+'</div></div>';}).join('')+'</div>';
   // vidéo d'invitation
@@ -7473,6 +7477,8 @@ function evtInvRow(e,c){
     +(ed?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><select class="ofc" style="flex:1;min-width:130px;padding:5px 8px;font-size:12px" onchange="oEvtInvSet(\''+e.id+'\',\''+c.id+'\',\'profil\',this.value)">'+evtProfilOpts(evtProfilKey(p.profil))+'</select><select class="ofc" style="flex:1;min-width:130px;padding:5px 8px;font-size:12px" onchange="oEvtInvSet(\''+e.id+'\',\''+c.id+'\',\'canal\',this.value)">'+Object.keys(EVT_CANAUX).map(function(x){return'<option value="'+x+'"'+(x===canal?' selected':'')+'>'+esc(EVT_CANAUX[x])+'</option>';}).join('')+'</select><select class="ofc" style="flex:0 1 150px;padding:5px 8px;font-size:12px" title="Tutoiement ou vouvoiement" onchange="oEvtInvSet(\''+e.id+'\',\''+c.id+'\',\'ton\',this.value)"><option value=""'+(p.ton?'':' selected')+'>🗣 '+(evtTon(e,c,Object.assign({},p,{ton:''}))==='tu'?'Tu':'Vous')+' (par défaut)</option><option value="vous"'+(p.ton==='vous'?' selected':'')+'>🗣 Vous</option><option value="tu"'+(p.ton==='tu'?' selected':'')+'>🗣 Tu</option></select><button type="button" class="ob bgh bsm" title="Retirer des invités" onclick="oEvtInvDel(\''+e.id+'\',\''+c.id+'\')">🗑</button></div>':'')
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">'+(hist||'<span style="font-size:11.5px;color:var(--t3)">Aucun message envoyé</span>')
       +(manque?'<span style="font-size:11.5px;color:#C0392B;font-weight:600">⚠️ '+manque+'</span>':'')
+      +(p.scanLe?'<span title="Billet scanné le '+esc(fDT(p.scanLe))+(p.scanPar?' par '+esc(p.scanPar):'')+'" style="font-size:11.5px;background:#E6F6EC;border-radius:999px;padding:2px 8px">🎟 scanné</span>':'')
+      +(ed&&e.format!=='zoom'&&!e.annule&&(p.statut==='invite'||p.statut==='inscrit')?'<button type="button" class="ob bgh bsm" title="Envoyer son billet d\'entrée (QR code unique)" onclick="oEvtBillet(\''+e.id+'\',\''+c.id+'\')">🎟'+(p.billetLe?' ✓':'')+'</button>':'')
       +(past&&ed&&(p.statut==='invite'||p.statut==='inscrit')?'<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="ob bgh bsm" onclick="oEvtInvSt(\''+e.id+'\',\''+c.id+'\',\'present\')">🙋 Présent</button><button type="button" class="ob bgh bsm" onclick="oEvtInvSt(\''+e.id+'\',\''+c.id+'\',\'absent\')">🚫 Absent</button></span>':'')
       +(k?'<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="ob bgh bsm" title="Relire ou adapter le message avant l\'envoi" onclick="oEvtInvPreview(\''+e.id+'\',\''+c.id+'\',\''+k+'\')">✏️</button>'+(evtImgOf(e)!=='aucune'&&canal!=='mail'&&evtCanFiles()&&(k==='confirm'||k==='veille')?'<button type="button" class="ob bgh bsm" title="Envoyer l\'affiche en image avec le message (vous choisissez la conversation)" onclick="oEvtInvShare(\''+e.id+'\',\''+c.id+'\',\''+k+'\')">🖼</button>':'')+'<button type="button" class="ob '+(canal==='wa'?'bwa':'bgold')+' bsm" onclick="oEvtInvSend(\''+e.id+'\',\''+c.id+'\',\''+k+'\')">📤 '+evtSeq(k).l+'</button></span>'
         :(ed&&p.statut!=='orga'?'<button type="button" class="ob bgh bsm" style="margin-left:auto" title="Renvoyer un message, quel qu\'il soit" onclick="oEvtInvPick(\''+e.id+'\',\''+c.id+'\')">✉️ Autre message…</button>':''))
@@ -7554,9 +7560,10 @@ function oEvtBilan(id,etape){
 }
 function evtBilanCount(){var a=document.querySelectorAll('.ev-bil-cb'),n=0;a.forEach(function(x){if(x.checked)n++;});var el=document.getElementById('ev-bil-n');if(el)el.textContent='🙋 '+n+' présent'+(n>1?'s':'')+' · 🚫 '+(a.length-n)+' absent'+((a.length-n)>1?'s':'');}
 function oEvtBilanOk(id){
-  var ch=[],np=0;document.querySelectorAll('.ev-bil-cb').forEach(function(x){var c=OC.find(function(y){return y.id===x.getAttribute('data-cid');});if(!c)return;var st=x.checked?'present':'absent';if(x.checked)np++;if(evtPart(c,id).statut!==st&&evtAttach(c,id,st,true))ch.push(c);});
+  var ch=[],np=0,pres=[];document.querySelectorAll('.ev-bil-cb').forEach(function(x){var c=OC.find(function(y){return y.id===x.getAttribute('data-cid');});if(!c)return;var st=x.checked?'present':'absent';if(x.checked){np++;pres.push(c.id);}if(evtPart(c,id).statut!==st&&evtAttach(c,id,st,true))ch.push(c);});
   if(ch.length)oPush(ch);
   EVT_INV_ONLY=false;evtVidSet(id,{termine:(evtById(id).termine||new Date().toISOString())},'🏁 Bilan enregistré : '+np+' présent'+(np>1?'s':''));
+  evtMerciGo(id,pres);   // v3.71 — remerciement automatique par e-mail aux présents
   oEvtBilan(id,2);
 }
 function oEvtBilanFin(id,save){
@@ -7571,7 +7578,7 @@ function oEvtInvPick(eid,cid){
 }
 function evtInvAdd(e,c){
   var had=!!evtPart(c,e.id);if(!had)evtAttach(c,e.id,'invite',true,'invitation');
-  var p=evtInvTouch(c,e.id);if(!p.profil)p.profil=evtProfilDef(e);if(!p.canal){var cn=EVT_INV_DEF.canal||evtCanalDe(c,null);if(cn==='mail'&&!c.email&&c.tel)cn='wa';else if(cn!=='mail'&&cn!=='autre'&&!c.tel&&c.email)cn='mail';p.canal=cn;}   // le canal choisi doit être possible avec les coordonnées de la fiche
+  var p=evtInvTouch(c,e.id);if(!p.qr)p.qr=evtQrNew();if(!p.profil)p.profil=evtProfilDef(e);if(!p.canal){var cn=EVT_INV_DEF.canal||evtCanalDe(c,null);if(cn==='mail'&&!c.email&&c.tel)cn='wa';else if(cn!=='mail'&&cn!=='autre'&&!c.tel&&c.email)cn='mail';p.canal=cn;}   // le canal choisi doit être possible avec les coordonnées de la fiche
   return!had;
 }
 function oEvtInvSug(){
@@ -7677,6 +7684,103 @@ function oDemoOpen(){
     +'<div style="display:flex;gap:8px;margin-top:4px"><button class="ob bgh" style="flex:1" onclick="sendCopy(SITE_URL+\'?demo\',\'🔗 Lien de la démo copié\')">🔗 Copier le lien</button><button class="ob bgh" style="flex:1" onclick="document.getElementById(\'odemo\').remove()">Fermer</button></div>',460);
 }
 function oDemoGo(role){var u=location.origin+location.pathname+'?demo='+role;var m=document.getElementById('odemo');if(m)m.remove();if(window.DEMO){location.href=u;return;}window.open(u,'_blank');}
+
+// ═══ v3.71 — BILLETS QR UNIQUES, SCAN À L'ACCUEIL, REMERCIEMENT AUTOMATIQUE ═══
+function evtQrNew(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='',r=new Uint8Array(8);try{crypto.getRandomValues(r);}catch(e){for(var i=0;i<8;i++)r[i]=Math.floor(Math.random()*256);}for(var j=0;j<8;j++)s+=a.charAt(r[j]%32);return s;}
+function evtBilletUrl(p){return(p&&p.qr)?SITE_URL+'billet.html?t='+p.qr:'';}
+function evtQrFmt(t){t=String(t||'');return t.length===8?t.slice(0,4)+'-'+t.slice(4):t;}
+function evtDecUrl(p){var tok=(USER&&USER.pubToken)||'';return(tok&&p&&p.qr)?SITE_URL+'decouverte.html?r='+encodeURIComponent(tok)+'&t='+p.qr:'';}
+function evtEnsureQr(e){var ch=[];evtInvites(e.id).forEach(function(c){var p=evtPart(c,e.id);if(p&&!p.qr){p=evtInvTouch(c,e.id);p.qr=evtQrNew();ch.push(c);}});if(ch.length)oPush(ch);}
+function evtPresents(e){return evtInvites(e.id).filter(function(c){return evtPart(c,e.id).statut==='present';}).length;}
+function evtAccueilHtml(e,g){
+  var d=evtDiff(e),pres=e.format!=='zoom',n=evtInvites(e.id).length,np=evtPresents(e),jour=d!==null&&d>=-1&&d<=1&&!e.annule;
+  var h='<div class="ocard" style="padding:12px 14px;margin-bottom:12px;'+(jour&&pres?'border:1.5px solid var(--gold);background:var(--goldp)':'')+'"><div style="font-weight:700;font-size:13.5px;margin-bottom:4px">🎟 Accueil et remerciement automatique</div>'
+    +'<div style="font-size:12px;color:var(--t2);line-height:1.55">'+(pres?'Chaque invité reçoit un <b>billet QR unique</b> avec les rappels (J-3, veille, jour J). À l\'accueil, scannez-le : sa présence est confirmée. ':'Événement en ligne : les présences se cochent dans le bilan (« Événement terminé »). ')
+    +(e.merciAuto===false?'Le remerciement automatique est <b>désactivé</b> pour cet événement (Modifier l\'événement).':'À la fin'+(e.heure?' (vers '+evtFinTxt(e)+')':'')+', chaque présent qui a un e-mail reçoit <b>automatiquement</b> le remerciement avec son <b>lien découverte personnel</b> ; la page qui suit propose aussi le <b>lien d\'inscription</b> pour commander.')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">'+(pres&&!e.annule?'<button type="button" class="ob '+(jour?'bgold':'bgh')+'" style="min-height:44px" onclick="oEvtScan(\''+e.id+'\')">📷 Scanner les billets</button>':'')
+    +'<span style="font-size:12.5px;font-weight:700">🙋 '+np+' présent'+(np>1?'s':'')+' / '+n+'</span></div></div>';
+  return h;
+}
+function evtFinTxt(e){if(!e.heure)return'';var p=e.heure.split(':'),m=(+p[0])*60+(+p[1])+(parseInt(e.duree,10)||120);m=m%1440;return Math.floor(m/60)+' h '+('0'+(m%60)).slice(-2);}
+// Envoyer le billet seul (bouton 🎟 sur la ligne)
+function oEvtBillet(eid,cid){
+  var e=evtById(eid),c=OC.find(function(x){return x.id===cid;});if(!e||!c)return;var p=evtInvTouch(c,eid);if(!p)return;if(!p.qr){p.qr=evtQrNew();}
+  var tu=evtTon(e,c,p)==='tu',txt=renderTpl(evtV('Bonjour {prenom} 🎟\n\n{v:Voici votre|Voici ton} billet d\'entrée pour {quoi}, {quand} :\n{billet}\n\n{v:Il vous suffit|Il te suffit} de le montrer à l\'accueil (code {code}). À très vite !\n{moi}',tu),{prenom:evtPrenom(c),quoi:evtQuoi(e),quand:evtQuand(e),billet:evtBilletUrl(p),code:evtQrFmt(p.qr),moi:PARTNER_NOM()});
+  var canal=evtCanalDe(c,p),num=String(c.tel||'').replace(/\D/g,'');
+  if(canal==='mail'){if(!c.email){oT('Pas d\'e-mail sur cette fiche','w');return;}location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Votre billet d\'entrée')+'&body='+encodeURIComponent(txt);}
+  else if(canal==='autre'){sendCopy(txt,'📋 Billet copié — collez-le dans la conversation');}
+  else{if(!num){oT('Pas de téléphone sur cette fiche','w');return;}sendVia(canal,num,txt,c.email);}
+  p.billetLe=new Date().toISOString();jrnAdd(c,'note','🎟 Billet d\'entrée « '+e.nom+' » envoyé');oPush([c]);setTimeout(oEvtInvRender,300);
+}
+// ── Scanner (caméra arrière ; BarcodeDetector si disponible, sinon jsQR, chargé à la demande) ──
+var SCAN={};
+function oEvtScan(eid){
+  var e=evtById(eid);if(!e)return;evtEnsureQr(e);SCAN={eid:eid,last:'',lastT:0,run:true};
+  var m=secuModal('oevt-scan','<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:16px">📷 Accueil — scan des billets</b><button class="ob bgh bsm" style="margin-left:auto" onclick="oEvtScanClose()">✕ Terminer</button></div>'
+    +'<div style="position:relative;border-radius:14px;overflow:hidden;background:#111;width:100%;max-width:420px;aspect-ratio:1/1;margin:0 auto"><video id="scan-v" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:16%;border:3px solid rgba(232,199,122,.95);border-radius:18px;box-shadow:0 0 0 2000px rgba(0,0,0,.25)"></div></div>'
+    +'<div id="scan-r" style="min-height:66px;margin-top:10px"></div>'
+    +'<div style="display:flex;gap:6px;margin-top:4px"><input class="ofc" id="scan-code" placeholder="Ou le code du billet (ex. K7M4-QX9P)" autocomplete="off" autocapitalize="characters" style="flex:1" onkeydown="if(event.key===\'Enter\')oEvtScanCode()"><button class="ob bgh" onclick="oEvtScanCode()">Valider</button></div>'
+    +'<div id="scan-tot" style="font-size:12.5px;color:var(--t2);margin-top:10px;text-align:center;font-weight:600"></div>',470);
+  m.onclick=null;evtScanTot();evtScanMsg('info','Présentez le QR code du billet dans le cadre.');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){evtScanMsg('warn','Caméra indisponible sur cet appareil — saisissez le code imprimé sous le QR.');return;}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(s){
+    if(!SCAN.run||!document.getElementById('scan-v')){s.getTracks().forEach(function(t){t.stop();});return;}
+    SCAN.stream=s;document.getElementById('scan-v').srcObject=s;evtScanLoop();
+  }).catch(function(){evtScanMsg('warn','Caméra refusée — autorisez-la pour ce site, ou saisissez le code imprimé sous le QR.');});
+}
+function oEvtScanClose(){SCAN.run=false;try{if(SCAN.stream)SCAN.stream.getTracks().forEach(function(t){t.stop();});}catch(e){}SCAN.stream=null;var m=document.getElementById('oevt-scan');if(m)m.remove();if(EVT_INV_ID)oEvtInvRender();}
+function evtScanLib(){if(window.jsQR)return Promise.resolve();return new Promise(function(res){var s=document.createElement('script');s.src='jsqr.js';s.onload=res;s.onerror=res;document.head.appendChild(s);});}
+function evtScanLoop(){
+  if(window.BarcodeDetector&&!SCAN.det){try{SCAN.det=new BarcodeDetector({formats:['qr_code']});}catch(e){SCAN.det=null;}}
+  evtScanLib().then(function(){
+    var v=document.getElementById('scan-v'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+    (function tick(){
+      if(!SCAN.run||!document.getElementById('scan-v'))return;
+      if(v.readyState>=2&&v.videoWidth&&!SCAN.busy){
+        if(SCAN.det){SCAN.busy=true;SCAN.det.detect(v).then(function(r){SCAN.busy=false;if(r&&r[0])evtScanHit(r[0].rawValue);}).catch(function(){SCAN.busy=false;SCAN.det=null;});}
+        else if(window.jsQR){var w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);try{var r=jsQR(cx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});if(r&&r.data)evtScanHit(r.data);}catch(e){}}
+      }
+      setTimeout(tick,200);
+    })();
+  });
+}
+function evtScanTok(raw){var m=String(raw||'').match(/[?&]t=([A-Za-z0-9-]+)/),t=(m?m[1]:String(raw||'')).toUpperCase().replace(/[^A-Z0-9]/g,'');return t.length>=6&&t.length<=12?t:'';}
+function oEvtScanCode(){var i=document.getElementById('scan-code');if(!i)return;var t=evtScanTok(i.value);if(!t){evtScanMsg('warn','Code incomplet : 8 caractères, par exemple K7M4-QX9P.');return;}SCAN.last='';evtScanHit(t);i.value='';}
+function evtScanMsg(kind,html){var b=document.getElementById('scan-r');if(!b)return;var st={ok:'background:#E6F6EC;border:1.5px solid #2E9E5B;color:#14532D',deja:'background:#EEF3FB;border:1.5px solid #6B8FD6;color:#1E3A8A',warn:'background:#FFF7E0;border:1.5px solid #E2B84B;color:#7A5C14',err:'background:#FDECEC;border:1.5px solid #E08A8A;color:#8A1F1F',wait:'background:#F4F6F5;border:1px solid var(--bd);color:var(--t2)',info:'background:#F4F6F5;border:1px solid var(--bd);color:var(--t2)'}[kind]||'';b.innerHTML='<div style="padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.45;'+st+'">'+html+'</div>';}
+function evtScanTot(){var e=evtById(SCAN.eid),el=document.getElementById('scan-tot');if(!e||!el)return;var n=evtInvites(e.id).length,np=evtPresents(e);el.textContent='🙋 '+np+' présent'+(np>1?'s':'')+' sur '+n+' invité'+(n>1?'s':'');}
+function evtBeep(ok){try{var A=window.AudioContext||window.webkitAudioContext;if(!A)return;var a=window._scanAc||(window._scanAc=new A()),o=a.createOscillator(),g=a.createGain();o.frequency.value=ok?880:330;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+(ok?.12:.3));}catch(e){}try{if(navigator.vibrate)navigator.vibrate(ok?90:[60,60,60]);}catch(e){}}
+function evtScanOk(c,deja){
+  var nom=esc(((c.prenom||'')+' '+(c.nom||'')).trim());evtBeep(!deja);
+  evtScanMsg(deja?'deja':'ok',deja?'ℹ️ <b>'+nom+'</b> — déjà enregistré(e) comme présent(e).':'✅ <b>Bienvenue '+nom+' !</b><br><span style="font-size:12.5px">Présence confirmée'+(c.email?' · le remerciement partira automatiquement à la fin':' · pas d\'e-mail : remerciement à envoyer par WhatsApp')+'</span>');
+  evtScanTot();
+}
+function evtScanHit(raw){
+  var t=evtScanTok(raw);if(!t){evtBeep(false);evtScanMsg('warn','Ce QR code n\'est pas un billet du CRM.');return;}
+  if(t===SCAN.last&&Date.now()-SCAN.lastT<5000)return;SCAN.last=t;SCAN.lastT=Date.now();
+  var hit=null,autre=null;
+  OC.some(function(c){return evtOf(c).some(function(p){if(String(p.qr||'').toUpperCase()!==t)return false;if(p.id===SCAN.eid)hit=c;else autre={c:c,e:evtById(p.id)};return true;});});
+  if(autre&&!hit){evtBeep(false);evtScanMsg('warn','⚠️ Billet de <b>'+esc(((autre.c.prenom||'')+' '+(autre.c.nom||'')).trim())+'</b> pour un autre événement'+(autre.e?' (« '+esc(autre.e.nom)+' »)':'')+'.');return;}
+  if(hit){
+    var p=evtPart(hit,SCAN.eid),deja=p.statut==='present';
+    if(!deja){evtAttach(hit,SCAN.eid,'present',true,'billet scanné');p=evtInvTouch(hit,SCAN.eid);p.scanLe=new Date().toISOString();p.scanPar=PARTNER_NOM();jrnAdd(hit,'note','🎟 Billet scanné à l\'accueil');oPush([hit]);}
+    evtScanOk(hit,deja);return;
+  }
+  evtScanMsg('wait','⏳ Vérification du billet…');
+  oPostAsync_({op:'evtScan',t:t,evtId:SCAN.eid}).then(function(d){
+    if(d&&d.ok){var c=OC.find(function(x){return x.id===d.cid;});if(c&&d.part){c.evenements=evtOf(c).filter(function(x){return x.id!==d.part.id;}).concat([d.part]);try{oSaveCache();}catch(e){}}evtScanOk(c||{prenom:d.nom,nom:''},d.deja);return;}
+    evtBeep(false);
+    evtScanMsg(d&&d.error==='autre'?'warn':'err',d&&d.error==='autre'?'⚠️ Billet de <b>'+esc(d.nom)+'</b> pour un autre événement (« '+esc(d.evt)+' »).':d&&d.error==='annule'?'Cet événement est annulé.':d&&d.error==='op'?'Le script serveur 3.71 est nécessaire pour ce billet.':'❌ Billet inconnu. Vérifiez le code, ou ajoutez la personne aux invités (« Nouvelle personne »).');
+  }).catch(function(){evtBeep(false);evtScanMsg('err','Hors ligne : ce billet n\'est pas sur cet appareil.');});
+}
+// Remerciement automatique dès la validation du bilan
+function evtMerciGo(eid,presents){
+  var e=evtById(eid);if(!e||e.merciAuto===false||srvNum()<3071)return;
+  oPostAsync_({op:'evtMerciAuto',evtId:eid,presents:presents}).then(function(d){
+    if(!d||!d.ok)return;
+    oT((d.n?'📧 '+d.n+' remerciement'+(d.n>1?'s':'')+' envoyé'+(d.n>1?'s':'')+' par e-mail, avec le lien découverte personnel.':'Aucun e-mail de remerciement à envoyer.')+(d.sansEmail?' '+d.sansEmail+' présent'+(d.sansEmail>1?'s':'')+' sans e-mail : à remercier par WhatsApp.':'')+(d.quota?' Quota d\'e-mails du jour atteint : la suite partira demain.':''),'s');
+    setTimeout(function(){try{oPull();}catch(x){}},800);
+  }).catch(function(){});
+}
 
 // ═════════════════ v3.64 — COMMISSIONS & WALLET : parcours « recevoir ses commissions » ═════════════════
 // c.wallet = { guide:{le,par,canal}, adresse:'T…', cree:{le,par}, enregistre:{le,par,envoyeLe}, retrait:{le,par,date,montant}, recu:{le,par,date} }

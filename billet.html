@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Mon billet d'entrée — Water Life High Tech</title>
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Cormorant+Garamond:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#126A3C;--g2:#0F3B22;--gold:#C9A84C;--bg:#F3F8F4;--bd:#D7E6DB;--tx:#20362A;--t2:#5A6E61;--t3:#7F9186}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Outfit,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:440px;margin:0 auto;padding:18px 16px 40px}
+.tk{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 10px 34px rgba(15,59,34,.14);border:1px solid var(--bd)}
+.top{background:linear-gradient(160deg,#0F3B22,#1E6B3A);color:#fff;padding:20px 20px 22px;text-align:center}
+.top .k{font-size:12px;letter-spacing:4px;color:#E8C77A;font-weight:600}
+.top h1{font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.15;margin:8px 0 6px}
+.top p{margin:2px 0;font-size:14.5px;opacity:.92}
+.img{display:block;width:100%;max-height:260px;object-fit:cover}
+.cut{position:relative;height:0;border-top:2px dashed var(--bd);margin:0 18px}
+.cut:before,.cut:after{content:'';position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.cut:before{left:-31px}.cut:after{right:-31px}
+.mid{padding:20px;text-align:center}
+.who{font-size:15px;color:var(--t2);margin-bottom:12px}
+.who b{color:var(--tx);font-size:18px}
+.qr{width:min(260px,72vw);margin:0 auto}
+.qr svg{width:100%;height:auto;display:block}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:20px;letter-spacing:3px;font-weight:700;margin-top:8px}
+.hint{font-size:13px;color:var(--t2);line-height:1.5;margin:12px 0 0}
+.st{margin:14px 0 0;padding:12px;border-radius:14px;font-size:14.5px;font-weight:600}
+.ok{background:#E6F6EC;color:#14532D}.no{background:#FDECEC;color:#8A1F1F}
+.foot{text-align:center;font-size:11.5px;color:var(--t3);margin-top:16px}
+.load{text-align:center;padding:60px 10px;color:var(--t2)}
+</style>
+</head>
+<body>
+<div class="wrap" id="w"><div class="load">Chargement de votre billet…</div></div>
+<script src="qr.js"></script>
+<script>
+var GAS='https://script.google.com/macros/s/AKfycbzHmK4tcWPRr1G-4_f5yTkEPg3uTNTnrloEC8Y3-sZLcOoHTCRGQ9-Gv-FaZ4B4Kxjs/exec';
+var T=(new URLSearchParams(location.search).get('t')||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var PHR={'Présentation':'Un moment de découverte','Conférence':'Conférence','Séminaire':'Séminaire','Soirée découverte':'Soirée découverte','Atelier / démonstration':'Atelier découverte','Portes ouvertes':'Portes ouvertes','Webinaire':'Webinaire','Réunion Zoom':'Rencontre en visio','Réunion d\'information (activité)':'Réunion d\'information','Salon / stand':'Notre stand','Formation équipe':'Formation','Convention':'Convention'};
+function bad(m){document.getElementById('w').innerHTML='<div class="tk"><div class="mid"><div style="font-size:40px">🎟</div><p class="hint" style="font-size:15px">'+m+'</p></div></div>';}
+if(!T)bad('Ce lien de billet est incomplet. Demandez-le à nouveau à la personne qui vous a invité(e).');
+else fetch(GAS,{method:'POST',body:JSON.stringify({op:'billet',t:T})}).then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}
+  if(!d.ok){bad('Ce billet n\'est pas valide ou n\'est plus actif. Demandez-le à nouveau à la personne qui vous a invité(e).');return;}
+  var quand='';if(d.date){var dt=new Date(d.date+'T12:00:00');quand=dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});quand=quand.charAt(0).toUpperCase()+quand.slice(1);if(d.heure)quand+=' · '+d.heure.replace(':',' h ').replace(' h 00',' h');}
+  var pr=String(d.prenom||'');if(pr&&pr===pr.toUpperCase())pr=pr.charAt(0)+pr.slice(1).toLowerCase();
+  var titre=d.titre||PHR[d.type]||'Invitation',url='https://crm.team-waterlifehightech.com/billet.html?t='+d.code,svg='';
+  try{var q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag({cellSize:6,margin:2,scalable:true});}catch(e){}
+  document.title='Billet — '+titre;
+  document.getElementById('w').innerHTML='<div class="tk">'+(d.image?'<img class="img" src="'+esc(d.image)+'" alt="">':'')
+    +'<div class="top"><div class="k">BILLET D\'ENTRÉE</div><h1>'+esc(titre)+'</h1>'+(quand?'<p>📅 '+esc(quand)+'</p>':'')+(d.lieu?'<p>📍 '+esc(d.lieu)+'</p>':'')+'</div>'
+    +'<div class="mid"><div class="who">Pour <b>'+esc(pr||'vous')+'</b></div><div class="qr">'+svg+'</div><div class="code">'+esc(d.code.slice(0,4)+'-'+d.code.slice(4))+'</div>'
+    +(d.annule?'<div class="st no">Cet événement est annulé. La personne qui vous a invité(e) vous préviendra de la prochaine date.</div>':d.present?'<div class="st ok">✅ Présence confirmée — merci d\'être venu(e) !</div>':'<p class="hint">Montrez ce QR code à l\'accueil : votre arrivée est enregistrée en un instant.<br>Pensez à garder cette page (capture d\'écran ou favori).</p>')
+    +'</div><div class="cut"></div><div class="mid" style="padding-top:16px"><p class="hint" style="margin:0">Entrée libre, sans engagement'+(d.orga?' · sur invitation de '+esc(d.orga):'')+'</p></div></div>'
+    +'<div class="foot">Water Life High Tech — billet personnel, merci de ne pas le partager</div>';
+}).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});
+</script>
+</body>
+</html>

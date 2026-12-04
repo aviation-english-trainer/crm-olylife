@@ -105,6 +105,10 @@ input:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3
     <h2>Merci, <span id="ok-nom"></span> !</h2>
     <p class="hint" style="font-size:14px"><b id="ok-ref"></b> a bien reçu votre demande et vous envoie les informations sur WhatsApp très prochainement.</p>
     <a class="btn wa" id="ok-wa" style="display:none;text-decoration:none;align-items:center;justify-content:center" target="_blank">💬 Lui écrire dès maintenant</a>
+    <div id="ok-cmd" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--bd)">
+      <p class="hint" style="font-size:14px;margin-bottom:8px"><b>Vous savez déjà ce qu'il vous faut ?</b> Vous pouvez passer commande dès maintenant : vos coordonnées sont reprises, il ne reste qu'à compléter.</p>
+      <a class="btn" id="ok-cmd-a" style="display:flex;text-decoration:none;align-items:center;justify-content:center">🛒 Je souhaite commander</a>
+    </div>
     <p class="foot">Water Life High Tech — Groupe d'entraide et de partage pour une énergie de vie augmentée</p>
   </div>
   <div class="card" id="bad" style="display:none;text-align:center">
@@ -114,11 +118,11 @@ input:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3
 </div>
 <script>
 var GAS='https://script.google.com/macros/s/AKfycbzHmK4tcWPRr1G-4_f5yTkEPg3uTNTnrloEC8Y3-sZLcOoHTCRGQ9-Gv-FaZ4B4Kxjs/exec';
-var Q=new URLSearchParams(location.search),R=(Q.get('r')||'').trim(),E=(Q.get('e')||'').trim(),REF=null,EVT=null;   // v3.64 — ?e=<id> : inscription à un événement
+var Q=new URLSearchParams(location.search),R=(Q.get('r')||'').trim(),E=(Q.get('e')||'').trim(),T=(Q.get('t')||'').trim(),REF=null,EVT=null;   // v3.71 — ?t=<code du billet> : lien personnel envoyé après un événement   // v3.64 — ?e=<id> : inscription à un événement
 function post(o){o.r=R;return fetch(GAS,{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.text();}).then(function(t){try{return JSON.parse(t);}catch(e){return{ok:false,error:'reponse'};}});}
 function showBad(){document.getElementById('f').style.display='none';document.getElementById('bad').style.display='block';document.getElementById('by').textContent='Lien invalide';}
 if(!R){showBad();}
-else post({op:'leadInfo',e:E}).then(function(d){if(!d.ok){showBad();return;}REF=d;if(d.evt){EVT=d.evt;var eb=document.createElement('div');eb.style.cssText='margin:10px auto 0;max-width:520px;padding:10px 14px;border-radius:12px;background:#EEF7F1;border:1px solid #BFE3CB;color:#0F3D23;font-size:14px;text-align:center';var dd=d.evt.date?new Date(d.evt.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'';eb.innerHTML=(d.evt.affiche?'<img src="'+String(d.evt.affiche).replace(/"/g,'')+'" alt="Affiche" style="display:block;max-width:100%;max-height:360px;margin:0 auto 10px;border-radius:10px">':'')+'🎪 <b>Inscription : '+String(d.evt.nom).replace(/</g,'&lt;')+'</b>'+(dd?'<br>'+dd+(d.evt.heure?' à '+d.evt.heure:''):'')+(d.evt.lieu?'<br>'+String(d.evt.lieu).replace(/</g,'&lt;'):'');document.getElementById('by').insertAdjacentElement('afterend',eb);}document.getElementById('by').textContent='Transmis par '+d.nom+(d.role==='admin'?' — Water Life High Tech':'');document.getElementById('who-txt').textContent=d.nom;if(d.role==='admin')document.getElementById('via').classList.add('on');}).catch(function(){document.getElementById('by').textContent='Water Life High Tech';});
+else post({op:'leadInfo',e:E,t:T}).then(function(d){if(!d.ok){showBad();return;}REF=d;if(d.prefill){['nom','prenom','tel','email'].forEach(function(k){var el=document.getElementById(k);if(el&&d.prefill[k]&&!el.value)el.value=d.prefill[k];});}if(d.evt){EVT=d.evt;var eb=document.createElement('div');eb.style.cssText='margin:10px auto 0;max-width:520px;padding:10px 14px;border-radius:12px;background:#EEF7F1;border:1px solid #BFE3CB;color:#0F3D23;font-size:14px;text-align:center';var dd=d.evt.date?new Date(d.evt.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'';eb.innerHTML=(d.evt.affiche?'<img src="'+String(d.evt.affiche).replace(/"/g,'')+'" alt="Affiche" style="display:block;max-width:100%;max-height:360px;margin:0 auto 10px;border-radius:10px">':'')+'🎪 <b>Inscription : '+String(d.evt.nom).replace(/</g,'&lt;')+'</b>'+(dd?'<br>'+dd+(d.evt.heure?' à '+d.evt.heure:''):'')+(d.evt.lieu?'<br>'+String(d.evt.lieu).replace(/</g,'&lt;'):'');document.getElementById('by').insertAdjacentElement('afterend',eb);}document.getElementById('by').textContent='Transmis par '+d.nom+(d.role==='admin'?' — Water Life High Tech':'');document.getElementById('who-txt').textContent=d.nom;if(d.role==='admin')document.getElementById('via').classList.add('on');}).catch(function(){document.getElementById('by').textContent='Water Life High Tech';});
 // pré-remplissage éventuel (?p=Prénom&i=Tera-P90+,Galaxy)
 (function(){var p=Q.get('p');if(p)document.getElementById('prenom').value=p;var i=(Q.get('i')||'').split(',');document.querySelectorAll('#chips input').forEach(function(cb){if(i.indexOf(cb.value)>=0){cb.checked=true;cb.parentNode.classList.add('on');}});})();
 document.querySelectorAll('#chips input').forEach(function(cb){cb.addEventListener('change',function(){cb.parentNode.classList.toggle('on',cb.checked);});});
@@ -136,12 +140,13 @@ document.getElementById('f').addEventListener('submit',function(e){
   else if(document.getElementById('via').classList.contains('on')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('viaEmail')))msg='L\'e-mail de la personne qui vous a parlé de nous ne semble pas valide.';
   if(msg){err.textContent=msg;err.style.display='block';err.scrollIntoView({behavior:'smooth',block:'center'});return;}
   var btn=document.getElementById('go');btn.disabled=true;btn.textContent='Envoi en cours…';
-  var o={op:'lead',type:'decouverte',evt:E,website:v('website'),nom:v('nom'),prenom:v('prenom'),tel:v('tel'),email:v('email'),interets:interets(),message:v('message'),consent:true,consentEmail:document.getElementById('consentEmail').checked,lang:'fr',viaPrenom:v('viaPrenom'),viaNom:v('viaNom'),viaTel:v('viaTel'),viaEmail:v('viaEmail')};
+  var o={op:'lead',type:'decouverte',evt:E,t:T,website:v('website'),nom:v('nom'),prenom:v('prenom'),tel:v('tel'),email:v('email'),interets:interets(),message:v('message'),consent:true,consentEmail:document.getElementById('consentEmail').checked,lang:'fr',viaPrenom:v('viaPrenom'),viaNom:v('viaNom'),viaTel:v('viaTel'),viaEmail:v('viaEmail')};
   post(o).then(function(d){
     if(!d.ok){btn.disabled=false;btn.textContent='Recevoir les informations';err.textContent=d.error==='trop'?'Trop de demandes pour l\'instant — réessayez dans une heure.':d.error==='lien'?'Ce lien n\'est plus valide.':d.error==='champs'?'Le lien utilisé attend une version plus récente du service — contactez votre référent.':'Envoi impossible pour le moment ('+(d.error||'?')+'). Réessayez ou contactez votre référent.';err.style.display='block';return;}
     document.getElementById('f').style.display='none';var ok=document.getElementById('ok');ok.style.display='block';
     document.getElementById('ok-nom').textContent=v('prenom').split(' ')[0];document.getElementById('ok-ref').textContent=d.referent||(REF&&REF.nom)||'Votre référent';
     if(REF&&REF.tel){var wa=document.getElementById('ok-wa');wa.href='https://wa.me/'+REF.tel.replace(/\D/g,'')+'?text='+encodeURIComponent('Bonjour '+REF.nom.split(' ')[0]+', je viens de remplir le formulaire découverte OlyLife 🌿 ('+interets().join(', ')+')');wa.style.display='flex';}
+    var ca=document.getElementById('ok-cmd-a');if(ca)ca.href='inscription.html?r='+encodeURIComponent(R)+(T?'&t='+encodeURIComponent(T):'');   // v3.71 — lien d'inscription pour commander
     window.scrollTo(0,0);
   }).catch(function(){btn.disabled=false;btn.textContent='Recevoir les informations';err.textContent='Connexion impossible. Vérifiez votre réseau et réessayez.';err.style.display='block';});
 });
