@@ -339,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.68';   // v3.68 — invitations aux présentations (format, thème, vidéo, rappels J-3 / veille / jour J / lendemain)   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
+var SRV_VERSION = '3.69';   // v3.69 — vidéo envoyée par morceaux, invitation e-mail avec affiche intégrée, événement annulé / terminé   // v3.68 — invitations aux présentations (format, thème, vidéo, rappels J-3 / veille / jour J / lendemain)   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
 function secrets_(db) { if (!db.secrets || typeof db.secrets !== 'object') db.secrets = {}; return db.secrets; }
 function secKey_(cid, key) { return String(cid || '') + '|' + String(key || 'main'); }
 function mdpFlags_(db, cid) {
@@ -1423,6 +1423,67 @@ function doPost(e) {
         return out_({ ok: true, id: file.getId(), url: 'https://drive.google.com/file/d/' + file.getId() + '/preview', dossierUrl: req.sousDossier ? 'https://drive.google.com/drive/folders/' + folder.getId() : '' });
       } catch (ue) { return out_({ ok: false, error: String(ue && ue.message ? ue.message : ue) }); }
     }
+    // ── v3.69 — envoi d'un gros fichier (vidéo) par morceaux : chaque requête reste petite, le fichier est reconstitué au dernier morceau ──
+    else if (op === 'uploadPart') {
+      lock.releaseLock();
+      try {
+        var upId = String(req.uid || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40), upI = parseInt(req.i, 10) || 0, upN = parseInt(req.n, 10) || 0;
+        if (!upId || upN < 1 || upN > 80 || upI < 0 || upI >= upN) return out_({ ok: false, error: 'morceau' });
+        var tmpIt = DriveApp.getFoldersByName('CRM OlyLife — envois en cours'), tmpF = tmpIt.hasNext() ? tmpIt.next() : DriveApp.createFolder('CRM OlyLife — envois en cours');
+        var pBytes = Utilities.base64Decode(req.data || ''); if (!pBytes.length) return out_({ ok: false, error: 'vide' });
+        var pName = 'part_' + user.id + '_' + upId + '_' + ('00' + upI).slice(-3), old = tmpF.getFilesByName(pName); while (old.hasNext()) old.next().setTrashed(true);
+        tmpF.createFile(Utilities.newBlob(pBytes, 'application/octet-stream', pName));
+        if (upI < upN - 1) return out_({ ok: true, recu: upI + 1 });
+        var tout = [], manque = -1, aJeter = [];
+        for (var pk = 0; pk < upN && manque < 0; pk++) {
+          var pf = tmpF.getFilesByName('part_' + user.id + '_' + upId + '_' + ('00' + pk).slice(-3));
+          if (!pf.hasNext()) { manque = pk; break; }
+          var pfile = pf.next(), pb = pfile.getBlob().getBytes(); aJeter.push(pfile);
+          for (var pj = 0; pj < pb.length; pj++) tout.push(pb[pj]);
+          if (tout.length > 12 * 1024 * 1024) { aJeter.forEach(function (x) { x.setTrashed(true); }); return out_({ ok: false, error: 'trop_lourd' }); }
+        }
+        if (manque >= 0) return out_({ ok: false, error: 'morceau_manquant', i: manque });
+        var dName = String(req.dossier || '') === 'evenements' ? 'CRM OlyLife — Événements' : 'CRM OlyLife — Témoignages';
+        var dIt = DriveApp.getFoldersByName(dName), dF = dIt.hasNext() ? dIt.next() : DriveApp.createFolder(dName);
+        if (dName === 'CRM OlyLife — Événements' && req.sousDossier) {
+          var sN = String(req.sousDossier).replace(/[\/\\:*?"<>|]/g, ' ').trim().slice(0, 80) || 'Sans nom', sI = dF.getFoldersByName(sN);
+          dF = sI.hasNext() ? sI.next() : dF.createFolder(sN);
+          try { dF.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (se3) {}
+        }
+        var fin = dF.createFile(Utilities.newBlob(tout, String(req.mime || 'video/webm').slice(0, 60), String(req.name || ('video_' + Date.now())).replace(/[\/\\:*?"<>|]/g, '_').slice(0, 120)));
+        try { fin.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (se4) {}
+        aJeter.forEach(function (x) { try { x.setTrashed(true); } catch (te) {} });
+        return out_({ ok: true, id: fin.getId(), url: 'https://drive.google.com/file/d/' + fin.getId() + '/preview', dossierUrl: req.sousDossier ? 'https://drive.google.com/drive/folders/' + dF.getId() : '' });
+      } catch (upe) { return out_({ ok: false, error: String(upe && upe.message ? upe.message : upe) }); }
+    }
+    // ── v3.69 — affiche d'un événement renvoyée à l'application (pour la joindre à un partage WhatsApp) ──
+    else if (op === 'evtAffiche') {
+      lock.releaseLock();
+      var ea = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0];
+      if (!ea || !ea.affiche || !ea.affiche.id) return out_({ ok: false, error: 'affiche' });
+      try { var ab = DriveApp.getFileById(ea.affiche.id).getBlob(); return out_({ ok: true, data: Utilities.base64Encode(ab.getBytes()), mime: ab.getContentType() || 'image/jpeg' }); }
+      catch (ae) { return out_({ ok: false, error: 'affiche' }); }
+    }
+    // ── v3.69 — invitation par e-mail envoyée par le serveur : l'affiche est intégrée dans le message, la réponse revient au membre ──
+    else if (op === 'evtMail') {
+      var em = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0], mc = contactById_(db, req.contactId);
+      if (!em || !mc || !isVisible_(mc, user)) return out_({ ok: false, error: 'introuvable' });
+      var mTo = String(mc.email || '').trim(), mTxt = String(req.texte || '').slice(0, 6000);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mTo)) return out_({ ok: false, error: 'email' });
+      if (!mTxt.trim()) return out_({ ok: false, error: 'vide' });
+      var mCache = CacheService.getScriptCache(), mKey = 'evtmail_' + user.id + '_' + Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd'), mNb = parseInt(mCache.get(mKey) || '0', 10) || 0, mReste = 0;
+      try { mReste = MailApp.getRemainingDailyQuota(); } catch (qe) { mReste = 0; }
+      if (mNb >= 40 || mReste <= 15) return out_({ ok: false, error: 'quota' });   // on garde une réserve pour les codes de vérification et les alertes
+      var mRep = userMail_(user) || MON_EMAIL, mInline = {}, mImg = '';
+      if (req.affiche !== false && em.affiche && em.affiche.id) { try { mInline.affiche = DriveApp.getFileById(em.affiche.id).getBlob().setName('affiche.jpg'); mImg = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="' + h_(em.nom) + '" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; } catch (ie) {} }
+      var mHtml = h_(mTxt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#1B6B3A">$1</a>').replace(/\n/g, '<br>');
+      try {
+        MailApp.sendEmail({ to: mTo, replyTo: mRep, name: user.nom + ' — Water Life High Tech', subject: String(req.sujet || em.nom).slice(0, 140), body: mTxt,
+          htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222;max-width:560px;margin:auto">' + mImg + '<div>' + mHtml + '</div></div>', inlineImages: mInline });
+      } catch (se5) { return out_({ ok: false, error: 'envoi' }); }
+      mCache.put(mKey, String(mNb + 1), 21600);
+      return out_({ ok: true, a: maskMail_(mTo), reponse: maskMail_(mRep) });
+    }
     // ── v3.34 — annonce du super-admin : notification push sur tous les téléphones + bandeau dans l'app ──
     else if (op === 'pushAll') {
       if (!(user.id === 'root' || user.superAdmin)) return out_({ ok: false, error: 'forbidden' });
@@ -1607,6 +1668,7 @@ function doPost(e) {
         if (!e || !e.id || !S9(e.nom, 80)) return;
         var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
         evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300), drive: S9(e.drive || prev.drive, 300),
+          annule: S9(e.annule, 30), annuleMotif: S9(e.annuleMotif, 200), termine: S9(e.termine, 30),                          // v3.69 — événement annulé / terminé (bilan fait)
           format: S9(e.format, 12), theme: S9(e.theme, 12), videoLien: S9(e.videoLien, 300),                                   // v3.68 — invitations : présentiel / en ligne, thème, vidéo d'invitation
           video: (e.video && e.video.id) ? { id: S9(e.video.id, 80), url: S9(e.video.url, 200), name: S9(e.video.name, 120) } : null,
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
@@ -2105,7 +2167,7 @@ function evtRappels_(db, heureNow, today, props) {
   if (heureNow < 8 || heureNow > 20) return;
   var t0 = new Date(today + 'T12:00:00').getTime();
   (db.config.evenements || []).forEach(function (e) {
-    if (!e || e.clos || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''))) return;
+    if (!e || e.clos || e.annule || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.date || ''))) return;
     var diff = Math.round((t0 - new Date(e.date + 'T12:00:00').getTime()) / 86400000);
     var step = EVT_SEQ_SRV.filter(function (s) { return s.off === diff; })[0]; if (!step) return;
     var key = 'evt_rap_' + e.id + '_' + step.k; if (props.getProperty(key)) return;
