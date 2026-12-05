@@ -2793,7 +2793,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73.3 · 05/12';
+var APP_VERSION='v3.73.4 · 05/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7128,9 +7128,9 @@ function evtBackSync(){
   if(!on){if(el)el.remove();if(EVT_BACK&&CUR_VIEW!=='contacts')EVT_BACK=null;return;}
   if(!el){el=document.createElement('div');el.id='evt-back';document.body.appendChild(el);}
   var e=evtById(EVT_BACK.id);
-  el.innerHTML='<button type="button" onclick="oEvtBack()">← Retour à « '+esc(e.titrePublic||e.nom)+' »</button><button type="button" class="x" title="Masquer" onclick="EVT_BACK=null;evtBackSync()">✕</button>';
+  el.innerHTML='<button type="button" onclick="oEvtRetour()">← Retour à « '+esc(e.titrePublic||e.nom)+' »</button><button type="button" class="x" title="Masquer" onclick="EVT_BACK=null;evtBackSync()">✕</button>';
 }
-function oEvtBack(){var b=EVT_BACK;EVT_BACK=null;evtBackSync();if(!b)return;if(b.inv)oEvtInv(b.id);else oEvtOpen();}
+function oEvtRetour(){var b=EVT_BACK;EVT_BACK=null;evtBackSync();if(!b)return;if(b.inv)oEvtInv(b.id);else oEvtOpen();}
 function oEvtMsg(id){
   var n=evtCounts(id);if(!n.total&&!n.orga)return;
   var ev=evtById(id),st='';
