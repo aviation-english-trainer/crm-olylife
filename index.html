@@ -2392,6 +2392,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px">🔐 Sécurité de cet appareil</div>
       <div id="oprof-pin-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px"></div>
       <div id="oprof-bio-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin-top:8px"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin-top:8px"><span>🔓 Redemander l'empreinte / le PIN après</span><select class="ofc" id="oprof-lock" style="width:auto;min-height:34px;padding:4px 8px" onchange="lockDelaiSet(+this.value)"><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="240">4 h</option><option value="1440">1 jour</option></select><span style="color:var(--t3)">sans utiliser le CRM. En l'utilisant, plus aucune demande.</span></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-top:10px;cursor:pointer"><input type="checkbox" id="oprof-cel" onchange="oCelToggle(this)" style="width:18px;height:18px"> 🎉 Encouragements après chaque action (compteur du jour, paliers)</label>
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">🔔 Notifications sur cet appareil</div>
       <label class="ochk-row" style="margin:0"><input type="checkbox" id="oprof-push" onchange="pushToggle(this.checked)"><span>Recevoir les alertes même quand l'app est fermée : nouvelle demande, RDV réservé, avance / don, rappel d'échéance.</span></label>
@@ -2792,7 +2793,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73.1 · 05/12';
+var APP_VERSION='v3.73.2 · 05/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -11340,7 +11341,7 @@ function waFix(url){
 function waAppOpen(u){try{location.href=u;}catch(e){window.open(u,'_blank');}}
 function sendOpen(url){url=waFix(url);SEND_DIRECT=true;try{if(/^whatsapp:/.test(url))waAppOpen(url);else window.open(url,'_blank');}finally{setTimeout(function(){SEND_DIRECT=false;},50);}}
 // Test depuis Mon profil : un message plein d'émojis, sans destinataire (l'application demande à qui l'envoyer)
-setTimeout(function(){var se=document.getElementById('oprof-wa');if(se)se.value=waDesk();},0);
+setTimeout(function(){var se=document.getElementById('oprof-wa');if(se)se.value=waDesk();var sl=document.getElementById('oprof-lock');if(sl)sl.value=String(lockDelai()/60000);},0);
 function waTest(){sendOpen('https://wa.me/?text='+encodeURIComponent('Test CRM 🎟 👋 📅 📍 🌿 🎉 💚 — tous les émojis doivent s\'afficher.'));}
 function sendCopy(t,msg){var done=function(){oT(msg||'📋 Message copié','s');};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){prompt('Message :',t);});else prompt('Message :',t);}
 var CANAL_LBL={wa:'WhatsApp',tg:'Telegram',signal:'Signal',sms:'SMS',mail:'e-mail',copy:'copie',share:'partage'};
@@ -11939,8 +11940,16 @@ function pinHash(p){var h=5381;for(var i=0;i<p.length;i++)h=((h<<5)+h+p.charCode
 function pinStored(){try{return localStorage.getItem('owlht2_pin')||'';}catch(e){return'';}}
 function lockHello(){var h=new Date().getHours(),n='';try{n=String((USER&&USER.nom)||'').trim().split(/\s+/)[0]||'';}catch(e){}return(h>=18||h<5?'Bonsoir':'Bonjour')+(n?' '+n:'');}
 function oLockPad(on){var L=document.getElementById('olock');L.classList.toggle('show-pad',!!on);if(PIN_MODE==='check')oPinRender(on?'Saisissez votre code PIN':'Appuyer sur le lecteur d\'empreinte digital');}
-function lockOpen(){var L=document.getElementById('olock');PIN_BUF='';L.classList.add('ok');setTimeout(function(){L.classList.add('out');},180);setTimeout(function(){L.classList.remove('on','out','ok');},650);try{if(!TOKEN&&CODE&&GAS_URL)setTimeout(oReLoginSilent,100);}catch(e){}}
-function oPinGate(){var bio=bioStored()&&bioAvail(),pin=pinStored();if(!bio&&!pin)return;var L=document.getElementById('olock');if(L.classList.contains('on')&&PIN_MODE==='check')return;PIN_MODE='check';PIN_BUF='';PIN_FORCE=false;var lk=document.getElementById('olock-link');if(lk)lk.textContent='Me reconnecter avec mon code d\'accès';
+function lockOpen(){var L=document.getElementById('olock');PIN_BUF='';lockActif(true);L.classList.add('ok');setTimeout(function(){L.classList.add('out');},180);setTimeout(function(){L.classList.remove('on','out','ok');},650);try{if(!TOKEN&&CODE&&GAS_URL)setTimeout(oReLoginSilent,100);}catch(e){}}
+// v3.73.2 — session gardée ouverte : on ne redemande l'empreinte / le PIN qu'après une vraie absence (30 min par défaut, réglable dans Mon profil)
+function lockDelai(){var v=0;try{v=parseInt(localStorage.getItem('owlht2_lock_min')||'',10);}catch(e){}return(isFinite(v)&&v>0?v:30)*60000;}
+function lockDernier(){try{return parseInt(localStorage.getItem('owlht2_actif')||'0',10)||0;}catch(e){return 0;}}
+var LOCK_ECRIT=0;
+function lockActif(force){var L=document.getElementById('olock');if(!force&&L&&L.classList.contains('on'))return;var n=Date.now();if(!force&&n-LOCK_ECRIT<15000)return;LOCK_ECRIT=n;try{localStorage.setItem('owlht2_actif',String(n));}catch(e){}}
+['pointerdown','keydown','scroll','touchstart'].forEach(function(ev){document.addEventListener(ev,function(){lockActif(false);},{passive:true,capture:true});});
+function lockFrais(){var d=lockDernier();return d>0&&Date.now()-d<lockDelai();}
+function lockDelaiSet(v){try{localStorage.setItem('owlht2_lock_min',String(v));}catch(e){}oT(v>=1440?'🔓 Empreinte demandée une fois par jour':'🔓 Empreinte redemandée après '+(v>=60?(v/60)+' h':v+' min')+' sans utiliser le CRM','s');}
+function oPinGate(force){var bio=bioStored()&&bioAvail(),pin=pinStored();if(!bio&&!pin)return;if(!force&&lockFrais()){lockActif(true);return;}var L=document.getElementById('olock');if(L.classList.contains('on')&&PIN_MODE==='check')return;PIN_MODE='check';PIN_BUF='';PIN_FORCE=false;var lk=document.getElementById('olock-link');if(lk)lk.textContent='Me reconnecter avec mon code d\'accès';
   document.getElementById('olock-hello').textContent=lockHello();
   document.getElementById('olock-bioz').style.display=bio?'':'none';document.getElementById('olock-topin').style.display=pin?'':'none';document.getElementById('olock-tobio').style.display=bio?'':'none';
   L.classList.remove('out','ok');L.classList.toggle('show-pad',!bio);oPinRender(bio?'Appuyer sur le lecteur d\'empreinte digital':'Saisissez votre code PIN');L.classList.add('on');if(bio)setTimeout(function(){oBioUnlock(false);},350);}
@@ -11986,7 +11995,7 @@ function oPinForgot(){
   if(PIN_MODE!=='check'&&!PIN_FORCE){L.classList.remove('on');PIN_MODE='check';PIN_BUF='';PIN_TMP='';return;}   // création volontaire d'un PIN : simple annulation
   if(confirm('Vous serez déconnecté de cet appareil ; il faudra ressaisir votre code d\'accès.')){PIN_FORCE=false;PIN_MODE='check';oLogout();L.classList.remove('on');}
 }
-document.addEventListener('visibilitychange',function(){if(document.hidden){PIN_HIDDEN_AT=Date.now();}else if((pinStored()||bioStored())&&USER&&PIN_HIDDEN_AT&&Date.now()-PIN_HIDDEN_AT>120000){oPinGate();}});
+document.addEventListener('visibilitychange',function(){if(document.hidden){PIN_HIDDEN_AT=Date.now();lockActif(false);}else if((pinStored()||bioStored())&&USER){oPinGate();}});
 
 // ── Sessions / appareils connectés (v3.12) ──────────────────────────
 function sessHtml(list,mine){
