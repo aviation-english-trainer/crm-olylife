@@ -38,14 +38,17 @@ p{margin:0;opacity:.8;font-size:14px}
   <div class="b" id="b"></div>
 </div>
 <script>
+var GAS='https://script.google.com/macros/s/AKfycbzHmK4tcWPRr1G-4_f5yTkEPg3uTNTnrloEC8Y3-sZLcOoHTCRGQ9-Gv-FaZ4B4Kxjs/exec';
 var Q=new URLSearchParams(location.search),ID=(Q.get('v')||'').replace(/[^\w-]/g,''),T=(Q.get('t')||'').replace(/[^A-Za-z0-9]/g,'');
-var v=document.getElementById('v'),pl=document.getElementById('pl'),ring=document.getElementById('ring'),secours=false;
-if(!ID){document.getElementById('sub').textContent='Lien incomplet.';pl.style.display='none';}
-else{v.src='https://drive.google.com/uc?export=download&id='+ID;}
+var v=document.getElementById('v'),pl=document.getElementById('pl'),ring=document.getElementById('ring'),sub=document.getElementById('sub'),VL=null;
+if(!ID){sub.textContent='Lien incomplet.';pl.style.display='none';}
 if(T)document.getElementById('b').innerHTML='<a href="billet.html?t='+T+'">🎟 Voir mon billet</a>';
-function drive(){if(secours)return;secours=true;document.getElementById('r').innerHTML='<iframe src="https://drive.google.com/file/d/'+ID+'/preview" allow="autoplay" allowfullscreen></iframe>';document.getElementById('sub').textContent='La vidéo se lance dans le cercle.';}
-v.onerror=drive;
-pl.onclick=function(){v.play().then(function(){pl.style.display='none';document.getElementById('sub').textContent='';}).catch(drive);};
+// v3.73.3 — la vidéo se prépare dès l'ouverture et se lit DANS le cercle
+function vload(){if(VL)return VL;VL=fetch(GAS,{method:'POST',body:JSON.stringify({op:'evtVideoPub',v:ID,t:T})}).then(function(r){return r.json();}).then(function(d){if(!d||!d.ok||!d.data)throw new Error('v');var bin=atob(d.data),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);v.src=URL.createObjectURL(new Blob([u],{type:d.mime||'video/mp4'}));});VL.catch(function(){});return VL;}
+function drive(){document.getElementById('r').innerHTML='<iframe src="https://drive.google.com/file/d/'+ID+'/preview" allow="autoplay" allowfullscreen></iframe>';sub.textContent='Touchez ▶ dans le cercle.';}
+function go(){v.play().then(function(){pl.style.display='none';sub.textContent='';}).catch(function(){pl.querySelector('span').textContent='▶';sub.textContent='Touchez le cercle pour lancer la vidéo';});}
+if(ID)vload();
+pl.onclick=function(){if(v.src){go();return;}pl.querySelector('span').textContent='…';sub.textContent='Préparation de la vidéo…';vload().then(go).catch(drive);};
 v.onclick=function(){if(v.paused){v.play();}else{v.pause();pl.style.display='flex';}};
 v.ontimeupdate=function(){if(v.duration&&isFinite(v.duration))ring.setAttribute('stroke-dashoffset',String(301.6*(1-v.currentTime/v.duration)));};
 v.onended=function(){pl.style.display='flex';pl.querySelector('span').textContent='↻';};

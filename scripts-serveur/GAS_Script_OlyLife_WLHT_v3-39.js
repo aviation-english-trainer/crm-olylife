@@ -1001,6 +1001,20 @@ function doPost(e) {
       } catch (bae) { Logger.log('accompagnant : ' + bae); }
       return out_({ ok: true, qui: baQui, ami: { prenom: aPr, nom: aNom.toUpperCase(), tel: aTel, code: p2.qr, url: billetUrl, mail: mailOk, deja: dejaC }, invitant: baPr, titre: titre2, quand: quand2, lieu: ba.e.format === 'zoom' ? '' : (ba.e.lieu || ''), tu: tu2 });
     }
+    // ── v3.73.3 — vidéo d'un événement lue directement dans le rond (billet.html, video.html) : le fichier est servi ici,
+    //    uniquement s'il s'agit bien de la vidéo d'un événement (par son billet t, ou par l'identifiant v d'une vidéo d'événement)
+    if (op === 'evtVideoPub') {
+      var vpId = '';
+      if (req.t) { var vpB = evtTok_(db, req.t); if (vpB && vpB.e && vpB.e.video && vpB.e.video.id) vpId = vpB.e.video.id; }
+      if (!vpId && req.v) { var vv = String(req.v).replace(/[^\w-]/g, ''); if ((db.config.evenements || []).some(function (x) { return x && x.video && x.video.id === vv; })) vpId = vv; }
+      if (!vpId) return out_({ ok: false, error: 'video' });
+      var vpC = CacheService.getScriptCache(), vpK = 'vp_' + (req.t || req.v), vpN = parseInt(vpC.get(vpK) || '0', 10) + 1; vpC.put(vpK, String(vpN), 3600);
+      if (vpN > 40) return out_({ ok: false, error: 'trop' });
+      try {
+        var vpF = DriveApp.getFileById(vpId); if (vpF.getSize() > 15 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd' });
+        var vpBl = vpF.getBlob(); return out_({ ok: true, mime: vpBl.getContentType() || 'video/mp4', data: Utilities.base64Encode(vpBl.getBytes()) });
+      } catch (vpe) { return out_({ ok: false, error: 'lecture' }); }
+    }
     // ── v3.71 — billet d'entrée public : billet.html?t=<code> (rien de confidentiel : prénom, événement) ──
     if (op === 'billet') {
       var bt = evtTok_(db, req.t); if (!bt || !bt.e) return out_({ ok: false, error: 'billet' });
