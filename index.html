@@ -2365,8 +2365,8 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div><label class="ofl">E-mail</label><input type="email" class="ofc" id="oprof-email" placeholder="prenom@gmail.com"></div>
     </div>
     <div class="ofg1" id="oprof-wa-wrap" style="margin-top:8px"><label class="ofl">WhatsApp sur cet ordinateur</label>
-      <select class="ofc" id="oprof-wa" onchange="waDeskSet(this.value)"><option value="web">WhatsApp Web (recommandé) — tous les émojis s'affichent</option><option value="app">Application WhatsApp — message complet, aussi copié</option><option value="compat">Application WhatsApp — émojis remplacés (ancien mode)</option></select>
-      <div style="font-size:11px;color:var(--t3);margin-top:4px">L'application WhatsApp pour ordinateur abîme les émojis des messages pré-remplis (bug WhatsApp, pas du CRM). WhatsApp Web les affiche tous : c'est le réglage par défaut. Avec l'application, le message complet est aussi copié : en cas d'émoji abîmé, effacez et collez. Sur téléphone, tout passe toujours.</div></div>
+      <select class="ofc" id="oprof-wa" onchange="waDeskSet(this.value)"><option value="app">Application WhatsApp de l'ordinateur (recommandé)</option><option value="web">WhatsApp Web (navigateur)</option><option value="compat">Application WhatsApp — émojis remplacés (ancien mode)</option></select>
+      <div style="font-size:11px;color:var(--t3);margin-top:4px">Le CRM ouvre directement votre application WhatsApp avec le message complet, émojis compris, et le copie aussi : si un émoji s'affichait mal, ⌘A puis ⌘V (Ctrl+A, Ctrl+V sur PC). Pas d'application WhatsApp sur cet ordinateur ? Choisissez « WhatsApp Web ». <a href="#" onclick="waTest();return false" style="color:var(--aqua);font-weight:600">🧪 Tester les émojis</a></div></div>
     <div style="margin-top:12px;padding:12px;background:rgba(18,106,60,.07);border-radius:12px;border:1px solid rgba(18,106,60,.18)">
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px">📅 Mon lien Calendly (prise de rendez-vous)</div>
       <input type="url" class="ofc" id="oprof-cal" placeholder="https://calendly.com/prenom-nom/rdv-olylife">
@@ -2792,7 +2792,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73 · 05/12';
+var APP_VERSION='v3.73.1 · 05/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -11313,9 +11313,9 @@ function sendParse(u){var m=String(u||'').match(/^https:\/\/wa\.me\/(\d*)\?text=
 // v3.24.2 — WhatsApp sur ordinateur : l'application de bureau remplace les emojis « hors BMP » (👋 📄 🔐 📞…) par � dans
 // les messages pré-remplis par lien wa.me. On ouvre WhatsApp Web (emojis intacts) ; avec l'application, le texte est aussi copié.
 function isMobileDev(){var ua=navigator.userAgent||'';return/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);}
-// v3.73 — « une fois pour toutes » : par défaut WhatsApp Web (tous les émojis passent). Mode application : texte intact + copié.
-function waDesk(){try{return localStorage.getItem('owlht2_wa_desk2')||'web';}catch(e){return'web';}}
-function waDeskSet(v){try{localStorage.setItem('owlht2_wa_desk2',v);}catch(e){}oT(v==='web'?'💬 WhatsApp s\'ouvrira dans WhatsApp Web — tous les émojis s\'affichent':v==='compat'?'💬 Application WhatsApp, émojis remplacés par des équivalents compatibles':'💬 Application WhatsApp — le message complet est aussi copié','s');}
+// v3.73.1 — par défaut l'APPLICATION WhatsApp de l'ordinateur, ouverte directement (whatsapp://), texte intact, émojis compris, et copié en filet de sécurité.
+function waDesk(){try{return localStorage.getItem('owlht2_wa_desk3')||'app';}catch(e){return'app';}}
+function waDeskSet(v){try{localStorage.setItem('owlht2_wa_desk3',v);}catch(e){}oT(v==='web'?'💬 WhatsApp s\'ouvrira dans WhatsApp Web — tous les émojis s\'affichent':v==='compat'?'💬 Application WhatsApp, émojis remplacés par des équivalents compatibles':'💬 Application WhatsApp — le message complet est aussi copié','s');}
 // Emojis compatibles avec l'application WhatsApp de bureau (caractères du plan de base Unicode)
 var WA_BMP={'👋':'✋','🙂':'☺️','😊':'☺️','😄':'☺️','😉':'☺️','🙏':'✨','👇':'⬇️','👉':'➡️','📄':'➡️','📖':'➡️','🧭':'➡️','🔗':'➡️','📎':'➡️',
   '🔐':'ℹ️','🔒':'ℹ️','🔑':'ℹ️','📞':'☎️','📱':'☎️','🚚':'✈️','📦':'✈️','🎬':'▶️','🧪':'✔️','📅':'⏰','🗓':'⏰','🎁':'⭐','🎉':'✨','🏅':'⭐',
@@ -11332,11 +11332,16 @@ function waFix(url){
   var md=waDesk();
   if(md==='web')return'https://web.whatsapp.com/send?'+(p.num?'phone='+p.num+'&':'')+'text='+encodeURIComponent(p.text);
   if(md==='compat')return'https://wa.me/'+p.num+'?text='+encodeURIComponent(waBmp(p.text));
-  // mode application : texte intact (aucun émoji retiré) + copie dans le presse-papiers en filet de sécurité
-  try{navigator.clipboard.writeText(p.text).then(function(){oT('📋 Message complet copié — si un émoji s\'affiche mal dans l\'application, effacez et collez (⌘V / Ctrl+V)','s');}).catch(function(){});}catch(e){}
-  return'https://wa.me/'+p.num+'?text='+encodeURIComponent(p.text);
+  // mode application : ouverture DIRECTE de l'application (sans passer par la page wa.me), texte intact + copié en filet de sécurité
+  try{navigator.clipboard.writeText(p.text).then(function(){oT('💬 Ouverture de WhatsApp — message aussi copié : si un émoji s\'affichait mal, ⌘A puis ⌘V (Ctrl+A, Ctrl+V)','s');}).catch(function(){});}catch(e){}
+  return'whatsapp://send?'+(p.num?'phone='+p.num+'&':'')+'text='+encodeURIComponent(p.text);
 }
-function sendOpen(url){url=waFix(url);SEND_DIRECT=true;try{window.open(url,'_blank');}finally{setTimeout(function(){SEND_DIRECT=false;},50);}}
+// Ouvre directement l'application WhatsApp de l'ordinateur (sans page intermédiaire). Pas d'application ? Choisir WhatsApp Web dans Mon profil.
+function waAppOpen(u){try{location.href=u;}catch(e){window.open(u,'_blank');}}
+function sendOpen(url){url=waFix(url);SEND_DIRECT=true;try{if(/^whatsapp:/.test(url))waAppOpen(url);else window.open(url,'_blank');}finally{setTimeout(function(){SEND_DIRECT=false;},50);}}
+// Test depuis Mon profil : un message plein d'émojis, sans destinataire (l'application demande à qui l'envoyer)
+setTimeout(function(){var se=document.getElementById('oprof-wa');if(se)se.value=waDesk();},0);
+function waTest(){sendOpen('https://wa.me/?text='+encodeURIComponent('Test CRM 🎟 👋 📅 📍 🌿 🎉 💚 — tous les émojis doivent s\'afficher.'));}
 function sendCopy(t,msg){var done=function(){oT(msg||'📋 Message copié','s');};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){prompt('Message :',t);});else prompt('Message :',t);}
 var CANAL_LBL={wa:'WhatsApp',tg:'Telegram',signal:'Signal',sms:'SMS',mail:'e-mail',copy:'copie',share:'partage'};
 function sendContactFor(num){if(!num)return null;var t9=String(num).replace(/\D/g,'').slice(-9);if(t9.length<9)return null;return OC.find(function(x){return x.tel&&tel9(x.tel)===t9;})||null;}
