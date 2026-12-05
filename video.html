@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Un message vidéo pour vous — Water Life High Tech</title>
+<meta property="og:site_name" content="Water Life High Tech">
+<meta property="og:title" content="▶ Un petit message vidéo pour vous">
+<meta property="og:description" content="Quelques secondes, d'un toucher.">
+<meta property="og:image" content="https://crm.team-waterlifehightech.com/img/og-video.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 30%,#1E6B3A,#0F3B22 70%);color:#fff;font-family:Outfit,system-ui,sans-serif}
+.w{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+.r{width:min(78vw,380px);aspect-ratio:1/1;border-radius:50%;overflow:hidden;position:relative;border:5px solid #E8C77A;box-shadow:0 18px 50px rgba(0,0,0,.4);background:#0B2A18}
+.r video,.r iframe{width:100%;height:100%;object-fit:cover;display:block;border:0}
+.r iframe{transform:scale(1.35)}
+.pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.2);border:none;cursor:pointer;width:100%}
+.pl span{width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;font-size:40px;color:#126A3C;padding-left:6px}
+h1{font-size:20px;font-weight:600;margin:22px 0 4px}
+p{margin:0;opacity:.8;font-size:14px}
+.ring{position:absolute;inset:0;pointer-events:none}
+.ring circle{fill:none;stroke:#E8C77A;stroke-width:3;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.b{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.b a{color:#0F3B22;background:#E8C77A;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:14px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="r" id="r"><video id="v" playsinline preload="metadata"></video><svg class="ring" viewBox="0 0 100 100"><circle id="ring" cx="50" cy="50" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6"/></svg><button class="pl" id="pl" type="button" aria-label="Lire"><span>▶</span></button></div>
+  <h1>Un petit message vidéo pour vous</h1>
+  <p id="sub">Touchez le cercle pour l'écouter</p>
+  <div class="b" id="b"></div>
+</div>
+<script>
+var Q=new URLSearchParams(location.search),ID=(Q.get('v')||'').replace(/[^\w-]/g,''),T=(Q.get('t')||'').replace(/[^A-Za-z0-9]/g,'');
+var v=document.getElementById('v'),pl=document.getElementById('pl'),ring=document.getElementById('ring'),secours=false;
+if(!ID){document.getElementById('sub').textContent='Lien incomplet.';pl.style.display='none';}
+else{v.src='https://drive.google.com/uc?export=download&id='+ID;}
+if(T)document.getElementById('b').innerHTML='<a href="billet.html?t='+T+'">🎟 Voir mon billet</a>';
+function drive(){if(secours)return;secours=true;document.getElementById('r').innerHTML='<iframe src="https://drive.google.com/file/d/'+ID+'/preview" allow="autoplay" allowfullscreen></iframe>';document.getElementById('sub').textContent='La vidéo se lance dans le cercle.';}
+v.onerror=drive;
+pl.onclick=function(){v.play().then(function(){pl.style.display='none';document.getElementById('sub').textContent='';}).catch(drive);};
+v.onclick=function(){if(v.paused){v.play();}else{v.pause();pl.style.display='flex';}};
+v.ontimeupdate=function(){if(v.duration&&isFinite(v.duration))ring.setAttribute('stroke-dashoffset',String(301.6*(1-v.currentTime/v.duration)));};
+v.onended=function(){pl.style.display='flex';pl.querySelector('span').textContent='↻';};
+</script>
+</body>
+</html>

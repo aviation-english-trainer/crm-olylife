@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Mon billet d'entrée — Water Life High Tech</title>
+<title>Votre billet d'entrée — Water Life High Tech</title>
+<meta property="og:site_name" content="Water Life High Tech">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="🎟 Votre invitation personnelle">
+<meta property="og:description" content="Votre billet d'entrée nominatif, avec son QR code à présenter à l'accueil.">
+<meta property="og:image" content="https://crm.team-waterlifehightech.com/img/og-billet.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Billet d'entrée doré Water Life High Tech">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://crm.team-waterlifehightech.com/img/og-billet.jpg">
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Cormorant+Garamond:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -17,7 +27,7 @@ html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Outfit,syste
 .top .k{font-size:12px;letter-spacing:4px;color:#E8C77A;font-weight:600}
 .top h1{font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.15;margin:8px 0 6px}
 .top p{margin:2px 0;font-size:14.5px;opacity:.92}
-.img{display:block;width:100%;max-height:260px;object-fit:cover}
+.img{display:block;width:100%;max-height:320px;object-fit:cover}
 .cut{position:relative;height:0;border-top:2px dashed var(--bd);margin:0 18px}
 .cut:before,.cut:after{content:'';position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
 .cut:before{left:-31px}.cut:after{right:-31px}
@@ -33,49 +43,124 @@ html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Outfit,syste
 .foot{text-align:center;font-size:11.5px;color:var(--t3);margin-top:16px}
 .acc{margin-top:14px;background:#fff;border:1px solid var(--bd);border-radius:18px;padding:16px}
 .acc h3{margin:0 0 4px;font-size:15px;color:var(--g)}
-.acc input{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:11px;font:inherit;font-size:16px;margin-top:8px}
+.acc input,.pop textarea{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:11px;font:inherit;font-size:16px;margin-top:8px}
 .acc .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.acc button{width:100%;margin-top:12px;border:none;border-radius:14px;background:linear-gradient(120deg,#C9A84C,#B38F35);color:#1E2B10;font:inherit;font-weight:700;font-size:15px;padding:14px;cursor:pointer}
+.btn{display:block;width:100%;margin-top:12px;border:none;border-radius:14px;background:linear-gradient(120deg,#C9A84C,#B38F35);color:#1E2B10;font:inherit;font-weight:700;font-size:15px;padding:14px;cursor:pointer;text-align:center;text-decoration:none}
+.btn.wa{background:#25D366;color:#fff}.btn.gh{background:#EEF3EF;color:var(--tx)}
 .acc .msg{font-size:13px;margin-top:10px;line-height:1.5}
 .load{text-align:center;padding:60px 10px;color:var(--t2)}
+.vid{margin:16px auto 0;width:min(240px,64vw);aspect-ratio:1/1;border-radius:50%;overflow:hidden;position:relative;box-shadow:0 8px 26px rgba(15,59,34,.25);border:4px solid #fff;background:#0F3B22}
+.vid video{width:100%;height:100%;object-fit:cover;display:block}
+.vid .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:46px;color:#fff;background:rgba(0,0,0,.18);cursor:pointer;border:none;width:100%}
+.vlab{font-size:12.5px;color:var(--t2);text-align:center;margin-top:6px}
+/* Fenêtre de remerciement : confettis, feux d'artifice */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:60}
+.pop{position:fixed;inset:0;z-index:50;background:rgba(15,40,25,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+.pop .in{background:#fff;border-radius:22px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:22px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:pp .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pp{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.pop h2{font-family:'Cormorant Garamond',serif;font-size:30px;margin:6px 0 4px;color:var(--g2)}
+.spin{width:38px;height:38px;border-radius:50%;border:4px solid #E8F3EC;border-top-color:var(--g);margin:14px auto;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.mini{border:1px solid var(--bd);border-radius:18px;overflow:hidden;margin-top:14px;text-align:center}
+.mini .t{background:linear-gradient(160deg,#0F3B22,#1E6B3A);color:#fff;padding:12px}
+.mini .t b{font-family:'Cormorant Garamond',serif;font-size:21px;display:block}
+.mini .q{width:150px;margin:12px auto 4px}.mini .q svg{width:100%;height:auto}
 </style>
 </head>
 <body>
 <div class="wrap" id="w"><div class="load">Chargement de votre billet…</div></div>
+<canvas id="fx"></canvas>
 <script src="qr.js"></script>
 <script>
 var GAS='https://script.google.com/macros/s/AKfycbzHmK4tcWPRr1G-4_f5yTkEPg3uTNTnrloEC8Y3-sZLcOoHTCRGQ9-Gv-FaZ4B4Kxjs/exec';
-var T=(new URLSearchParams(location.search).get('t')||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+var QS=new URLSearchParams(location.search),T=(QS.get('t')||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),APERCU=QS.get('apercu')==='1',D={};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function cap(p){p=String(p||'').trim();return p&&p===p.toUpperCase()?p.charAt(0)+p.slice(1).toLowerCase():p;}
+function qrSvg(u,cs){try{var q=qrcode(0,'M');q.addData(u);q.make();return q.createSvgTag({cellSize:cs||6,margin:2,scalable:true});}catch(e){return'';}}
 var PHR={'Présentation':'Un moment de découverte','Conférence':'Conférence','Séminaire':'Séminaire','Soirée découverte':'Soirée découverte','Atelier / démonstration':'Atelier découverte','Portes ouvertes':'Portes ouvertes','Webinaire':'Webinaire','Réunion Zoom':'Rencontre en visio','Réunion d\'information (activité)':'Réunion d\'information','Salon / stand':'Notre stand','Formation équipe':'Formation','Convention':'Convention'};
 function bad(m){document.getElementById('w').innerHTML='<div class="tk"><div class="mid"><div style="font-size:40px">🎟</div><p class="hint" style="font-size:15px">'+m+'</p></div></div>';}
+function post(o){return fetch(GAS,{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.text();}).then(function(t){try{return JSON.parse(t);}catch(e){return{};}});}
 if(!T)bad('Ce lien de billet est incomplet. Demandez-le à nouveau à la personne qui vous a invité(e).');
-else fetch(GAS,{method:'POST',body:JSON.stringify({op:'billet',t:T})}).then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}
+else post({op:'billet',t:T,vu:1,apercu:APERCU}).then(function(d){
   if(!d.ok){bad('Ce billet n\'est pas valide ou n\'est plus actif. Demandez-le à nouveau à la personne qui vous a invité(e).');return;}
-  var quand='';if(d.date){var dt=new Date(d.date+'T12:00:00');quand=dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});quand=quand.charAt(0).toUpperCase()+quand.slice(1);if(d.heure)quand+=' · '+d.heure.replace(':',' h ').replace(' h 00',' h');}
-  var pr=String(d.prenom||'');if(pr&&pr===pr.toUpperCase())pr=pr.charAt(0)+pr.slice(1).toLowerCase();
-  var titre=d.titre||PHR[d.type]||'Invitation',url='https://crm.team-waterlifehightech.com/billet.html?t='+d.code,svg='';
-  try{var q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag({cellSize:6,margin:2,scalable:true});}catch(e){}
+  D=d;var quand='';if(d.date){var dt=new Date(d.date+'T12:00:00');quand=dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});quand=quand.charAt(0).toUpperCase()+quand.slice(1);if(d.heure)quand+=' · '+d.heure.replace(':',' h ').replace(' h 00',' h');}
+  D.quand=quand;var pr=cap(d.prenom);D.pr=pr;
+  var titre=d.titre||PHR[d.type]||'Invitation',url='https://crm.team-waterlifehightech.com/billet.html?t='+d.code;D.titreAff=titre;
   document.title='Billet — '+titre;
+  var vid='';
+  if(d.video&&d.video.src)vid='<div class="vid" id="vid"><video id="vv" playsinline preload="metadata" '+(d.video.poster?'poster="'+esc(d.video.poster)+'"':'')+' src="'+esc(d.video.src)+'"></video><button class="pl" id="vpl" type="button" onclick="vplay()" aria-label="Lire la vidéo">▶</button></div><div class="vlab">Un petit message vidéo pour vous</div>';
+  else if(d.videoLien)vid='<p class="hint"><a href="'+esc(d.videoLien)+'" target="_blank" rel="noopener" style="color:var(--g);font-weight:600">▶ Un petit message vidéo pour vous</a></p>';
   document.getElementById('w').innerHTML='<div class="tk">'+(d.image?'<img class="img" src="'+esc(d.image)+'" alt="">':'')
     +'<div class="top"><div class="k">BILLET D\'ENTRÉE</div><h1>'+esc(titre)+'</h1>'+(quand?'<p>📅 '+esc(quand)+'</p>':'')+(d.lieu?'<p>📍 '+esc(d.lieu)+'</p>':'')+'</div>'
-    +'<div class="mid"><div class="who">Pour <b>'+esc(pr||'vous')+'</b></div><div class="qr">'+svg+'</div><div class="code">'+esc(d.code.slice(0,4)+'-'+d.code.slice(4))+'</div>'
+    +'<div class="mid"><div class="who">Pour <b>'+esc(pr||'vous')+'</b></div><div class="qr">'+qrSvg(url)+'</div><div class="code">'+esc(d.code.slice(0,4)+'-'+d.code.slice(4))+'</div>'
     +(d.annule?'<div class="st no">Cet événement est annulé. La personne qui vous a invité(e) vous préviendra de la prochaine date.</div>':d.present?'<div class="st ok">✅ Présence confirmée — merci d\'être venu(e) !</div>':'<p class="hint">Montrez ce QR code à l\'accueil : votre arrivée est enregistrée en un instant.<br>Pensez à garder cette page (capture d\'écran ou favori).</p>')
-    +'</div><div class="cut"></div><div class="mid" style="padding-top:16px"><p class="hint" style="margin:0">Entrée libre, sans engagement'+(d.orga?' · sur invitation de '+esc(d.orga):'')+'</p></div></div>'
-    +((d.annule||d.present)?'':'<div class="acc"><h3>👥 Une autre personne souhaite venir avec vous ?</h3><p class="hint" style="margin:0">Ce billet est personnel. Indiquez qui vous accompagne : la personne qui vous a invité(e) recevra la demande et lui enverra son propre accès.</p>'
-      +((d.accomp||[]).length?'<div class="msg">'+d.accomp.map(function(a){return'• '+esc(a.prenom)+' — '+(a.statut==='ajoute'?'✅ accès envoyé':'⏳ demande transmise');}).join('<br>')+'</div>':'')
-      +'<div class="row"><input id="a-prenom" placeholder="Prénom *" autocomplete="off"><input id="a-nom" placeholder="Nom" autocomplete="off"></div><input id="a-tel" type="tel" placeholder="Téléphone / WhatsApp" autocomplete="off"><input id="a-email" type="email" placeholder="E-mail" autocomplete="off"><button id="a-go" onclick="accomp()">Envoyer la demande</button><div class="msg" id="a-msg"></div></div>')
+    +vid+'</div><div class="cut"></div><div class="mid" style="padding-top:16px"><p class="hint" style="margin:0">Entrée libre, sans engagement'+(d.orga?' · sur invitation de '+esc(d.orga):'')+'</p></div></div>'
+    +((d.annule||d.present)?'':'<div class="acc"><h3>👥 Envie de venir avec quelqu\'un ?</h3><p class="hint" style="margin:0">Ce billet est personnel. Invitez la personne qui vous accompagne : elle reçoit <b>tout de suite</b> sa propre invitation, que vous pouvez aussi lui envoyer vous-même.</p>'
+      +'<div id="a-list" class="msg">'+accList(d.accomp)+'</div>'
+      +'<div class="row"><input id="a-prenom" placeholder="Son prénom *" autocomplete="off"><input id="a-nom" placeholder="Son nom" autocomplete="off"></div><input id="a-tel" type="tel" placeholder="Son téléphone / WhatsApp *" autocomplete="off"><input id="a-email" type="email" placeholder="Son e-mail (conseillé)" autocomplete="off"><button class="btn" id="a-go" onclick="accomp()">🎟 Inviter cette personne</button><div class="msg" id="a-msg"></div></div>')
     +'<div class="foot">Water Life High Tech — billet personnel et nominatif, vérifié à l\'accueil</div>';
 }).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});
+function accList(l){l=(l||[]);return l.length?l.map(function(a){return'• '+esc(a.prenom)+' — '+(a.statut==='ajoute'?'✅ invité(e)':'⏳ demande transmise');}).join('<br>'):'';}
+function vplay(){var v=document.getElementById('vv'),b=document.getElementById('vpl');if(!v)return;v.play().then(function(){b.style.display='none';}).catch(function(){window.open('https://drive.google.com/file/d/'+D.video.id+'/preview','_blank');});v.onended=function(){b.style.display='flex';};v.onerror=function(){window.open('https://drive.google.com/file/d/'+D.video.id+'/preview','_blank');};}
+// ── Inviter un(e) ami(e) : merci chaleureux + confettis pendant la préparation, puis son invitation s'affiche tout de suite ──
+var AMI=null;
 function accomp(){
-  var g=function(i){return(document.getElementById(i).value||'').trim();},m=document.getElementById('a-msg'),b=document.getElementById('a-go');
-  if(!g('a-prenom')||(!g('a-tel')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g('a-email')))){m.style.color='#8A1F1F';m.textContent='Indiquez au moins son prénom et son téléphone (ou son e-mail).';return;}
-  b.disabled=true;b.textContent='Envoi…';
-  fetch(GAS,{method:'POST',body:JSON.stringify({op:'billetAccomp',t:T,prenom:g('a-prenom'),nom:g('a-nom'),tel:g('a-tel'),email:g('a-email')})}).then(function(r){return r.text();}).then(function(t){var d={};try{d=JSON.parse(t);}catch(e){}
-    b.disabled=false;b.textContent='Envoyer la demande';
-    if(d.ok){m.style.color='#14532D';m.innerHTML='✅ Demande transmise à <b>'+esc(d.qui||'la personne qui vous a invité(e)')+'</b>. '+esc(g('a-prenom'))+' recevra son propre accès dès qu\'elle sera validée.';['a-prenom','a-nom','a-tel','a-email'].forEach(function(i){document.getElementById(i).value='';});}
-    else{m.style.color='#8A1F1F';m.textContent=d.error==='trop'?'Vous avez déjà plusieurs demandes en attente : la personne qui vous a invité(e) va revenir vers vous.':d.error==='champs'?'Indiquez au moins son prénom et son téléphone (ou son e-mail).':'Envoi impossible pour le moment — réessayez plus tard.';}
-  }).catch(function(){b.disabled=false;b.textContent='Envoyer la demande';m.style.color='#8A1F1F';m.textContent='Connexion impossible.';});
+  var g=function(i){return(document.getElementById(i).value||'').trim();},m=document.getElementById('a-msg');
+  var tel=g('a-tel'),em=g('a-email');
+  if(!g('a-prenom')||(tel.replace(/\D/g,'').length<9&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))){m.style.color='#8A1F1F';m.textContent='Indiquez au moins son prénom et son téléphone (ou son e-mail).';return;}
+  var ami={prenom:cap(g('a-prenom')),nom:g('a-nom'),tel:tel,email:em};
+  popOpen('<div style="font-size:52px;line-height:1">🎉</div><h2>Merci '+esc(D.pr||'')+' !</h2><p style="font-size:15px;line-height:1.55;color:var(--t2);margin:6px 0 0">Quelle belle idée d\'inviter <b>'+esc(ami.prenom)+'</b> ! C\'est grâce à des personnes comme vous que ces moments sont si chaleureux. 💛</p><div class="spin"></div><p style="font-size:13px;color:var(--t3)">Nous préparons son invitation personnelle…</p>');
+  fete(4200);
+  post({op:'billetAccomp',t:T,prenom:ami.prenom,nom:ami.nom,tel:ami.tel,email:ami.email}).then(function(d){
+    if(d.ok&&d.ami){AMI=Object.assign({},ami,d.ami);['a-prenom','a-nom','a-tel','a-email'].forEach(function(i){document.getElementById(i).value='';});m.textContent='';
+      D.accomp=(D.accomp||[]).concat([{prenom:ami.prenom,statut:'ajoute'}]);document.getElementById('a-list').innerHTML=accList(D.accomp);
+      popAmi();fete(2600);return;}
+    if(d.ok){popOpen('<div style="font-size:46px">✅</div><h2>C\'est transmis !</h2><p style="color:var(--t2);line-height:1.55">'+esc(d.qui||'La personne qui vous a invité(e)')+' a reçu votre demande et enverra son accès à '+esc(ami.prenom)+'.</p><button class="btn gh" onclick="popClose()">Fermer</button>');return;}
+    popOpen('<div style="font-size:42px">🙏</div><h2>Un petit souci</h2><p style="color:var(--t2);line-height:1.55">'+(d.error==='trop'?'Plusieurs invitations ont déjà été faites depuis ce billet : la personne qui vous a invité(e) va revenir vers vous.':d.error==='champs'?'Il manque son prénom et son téléphone (ou son e-mail).':d.error==='soi'?'Ces coordonnées sont les vôtres : indiquez celles de la personne qui vous accompagne.':'L\'invitation n\'a pas pu être créée pour le moment. Réessayez dans un instant.')+'</p><button class="btn gh" onclick="popClose()">Fermer</button>');
+  }).catch(function(){popOpen('<div style="font-size:42px">📡</div><h2>Connexion perdue</h2><p style="color:var(--t2)">Vérifiez votre réseau et réessayez.</p><button class="btn gh" onclick="popClose()">Fermer</button>');});
+}
+function amiMsg(){
+  var a=AMI;return'Coucou '+a.prenom+' 🙂\n\nJe vais à « '+D.titreAff+' »'+(D.quand?' ('+D.quand+')':'')+(D.lieu?' — '+D.lieu:'')+' et j\'aimerais beaucoup que tu viennes avec moi !\n\n🎟 Voici ton billet personnel (QR code à montrer à l\'accueil) :\n'+a.url+'\n\nÀ très vite,\n'+(D.pr||'');
+}
+function waNum(t){var n=String(t||'').replace(/[^\d+]/g,'');if(n.charAt(0)==='+')return n.slice(1);if(n.indexOf('00')===0)return n.slice(2);if(n.length===10&&n.charAt(0)==='0')return'33'+n.slice(1);return n;}
+function popAmi(){
+  var a=AMI,code=String(a.code||''),svg=qrSvg(a.url,5);
+  popOpen('<div style="font-size:40px;line-height:1">🥳</div><h2>C\'est fait !</h2><p style="font-size:14.5px;color:var(--t2);line-height:1.55;margin:4px 0 0">'+esc(a.prenom)+' est invité(e) avec vous.'+(a.mail?' Son invitation vient de partir par e-mail ✉️':'')+'</p>'
+    +'<div class="mini"><div class="t"><span style="font-size:11px;letter-spacing:3px;color:#E8C77A">INVITATION PERSONNELLE</span><b>'+esc(D.titreAff)+'</b>'+(D.quand?'<span style="font-size:13px">📅 '+esc(D.quand)+'</span>':'')+'</div><div style="padding:10px 12px 14px"><div style="font-size:13px;color:var(--t2)">Pour <b style="font-size:16px;color:var(--tx)">'+esc((a.prenom+' '+(a.nom||'')).trim())+'</b></div><div class="q">'+svg+'</div><div class="code" style="font-size:16px">'+esc(code.slice(0,4)+'-'+code.slice(4))+'</div><div style="font-size:12px;color:var(--t3);margin-top:4px">de la part de '+esc(D.pr||'')+'</div></div></div>'
+    +'<p style="font-size:13px;color:var(--t2);margin:14px 0 0;text-align:left">💬 Envoyez-lui aussi vous-même, avec votre petit mot :</p><textarea id="ami-txt" rows="7">'+esc(amiMsg())+'</textarea>'
+    +(waNum(a.tel).length>=9?'<a class="btn wa" href="#" onclick="amiWA();return false">💬 L\'envoyer à '+esc(a.prenom)+' sur WhatsApp</a>':'')
+    +(navigator.share?'<button class="btn" onclick="amiShare()">📤 Partager son invitation (image + message)</button>':'')
+    +'<button class="btn gh" onclick="amiCopy()">📋 Copier le message</button><button class="btn gh" onclick="popClose()" style="margin-top:8px">Fermer</button>');
+}
+function amiWA(){var t=document.getElementById('ami-txt').value;window.open('https://wa.me/'+waNum(AMI.tel)+'?text='+encodeURIComponent(t),'_blank');}
+function amiCopy(){var t=document.getElementById('ami-txt').value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('📋 Message copié');},function(){prompt('Message :',t);});}
+function amiCard(){
+  var a=AMI,W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0F3B22');g.addColorStop(1,'#2E7D4F');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.strokeStyle='#E8C77A';x.globalAlpha=.55;x.lineWidth=3;x.strokeRect(46,46,W-92,H-92);x.globalAlpha=1;x.textAlign='center';
+  x.fillStyle='#E8C77A';x.font='600 32px Outfit, Arial';x.fillText('INVITATION PERSONNELLE',W/2,170);x.fillRect(W/2-60,205,120,4);
+  x.fillStyle='#fff';x.font='700 78px Georgia, serif';var w=String(D.titreAff).split(' '),l=[],cur='';w.forEach(function(m){var s=cur?cur+' '+m:m;if(x.measureText(s).width>W-200&&cur){l.push(cur);cur=m;}else cur=s;});if(cur)l.push(cur);var y=330;l.slice(0,3).forEach(function(t){x.fillText(t,W/2,y);y+=88;});
+  x.font='600 44px Outfit, Arial';if(D.quand){x.fillText(D.quand,W/2,y+20);y+=70;}x.font='400 34px Outfit, Arial';if(D.lieu)x.fillText(D.lieu,W/2,y+20,W-160);
+  var px=130,py=H-520,pw=820,ph=320;x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(px,py,pw,ph,26):x.rect(px,py,pw,ph);x.fill();
+  try{var q=qrcode(0,'M');q.addData(a.url);q.make();var n=q.getModuleCount(),cell=Math.floor(260/n),qs=cell*n,qy=py+(ph-qs)/2;x.fillStyle='#111';for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(px+28+k*cell,qy+r*cell,cell,cell);}catch(e){qs=0;}
+  x.textAlign='left';var tx=px+28+qs+34;x.fillStyle='#5A6E61';x.font='600 26px Outfit, Arial';x.fillText('Invitation nominative pour',tx,py+80);x.fillStyle='#14281C';x.font='700 50px Outfit, Arial';x.fillText(a.prenom,tx,py+145,px+pw-30-tx);x.font='700 34px Outfit, Arial';x.fillText(String(a.nom||'').toUpperCase(),tx,py+190,px+pw-30-tx);
+  x.fillStyle='#126A3C';x.font='700 30px ui-monospace, Menlo, monospace';x.fillText('Code '+a.code.slice(0,4)+'-'+a.code.slice(4),tx,py+250);
+  x.textAlign='center';x.fillStyle='#fff';x.font='400 32px Outfit, Arial';x.fillText('Avec '+(D.pr||'')+' · Water Life High Tech',W/2,H-100);
+  return new Promise(function(res){c.toBlob(function(b){res(b);},'image/jpeg',.88);});
+}
+function amiShare(){var t=document.getElementById('ami-txt').value;amiCard().then(function(b){var f=b?new File([b],'invitation_'+AMI.prenom.replace(/[^\w-]/g,'')+'.jpg',{type:'image/jpeg'}):null;var o={text:t};if(f&&navigator.canShare&&navigator.canShare({files:[f]}))o.files=[f];return navigator.share(o);}).catch(function(){});}
+function popOpen(h){var p=document.getElementById('pop');if(!p){p=document.createElement('div');p.id='pop';p.className='pop';p.onclick=function(e){if(e.target===p&&AMI)popClose();};document.body.appendChild(p);}p.innerHTML='<div class="in">'+h+'</div>';}
+function popClose(){var p=document.getElementById('pop');if(p)p.remove();}
+function toast(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14281C;color:#fff;padding:10px 16px;border-radius:99px;z-index:80;font-size:14px';document.body.appendChild(d);setTimeout(function(){d.remove();},2200);}
+// Confettis + feux d'artifice (canvas, sans bibliothèque)
+function fete(ms){
+  var cv=document.getElementById('fx'),x=cv.getContext('2d'),W=cv.width=innerWidth*devicePixelRatio,H=cv.height=innerHeight*devicePixelRatio;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';
+  var C=['#E8C77A','#C9A84C','#2E9E5B','#7DD3A0','#F2795C','#8EC9EA','#FFFFFF','#B9A7E0'],P=[],t0=performance.now(),dpr=devicePixelRatio;
+  for(var i=0;i<160;i++)P.push({k:'c',x:Math.random()*W,y:-Math.random()*H*.5,vx:(Math.random()-.5)*3*dpr,vy:(2+Math.random()*4)*dpr,r:Math.random()*6,vr:(Math.random()-.5)*.3,s:(5+Math.random()*7)*dpr,c:C[i%C.length]});
+  var boom=function(){var bx=W*(.15+Math.random()*.7),by=H*(.12+Math.random()*.35),c=C[Math.floor(Math.random()*C.length)];for(var j=0;j<70;j++){var a=Math.PI*2*j/70,v=(2+Math.random()*4)*dpr;P.push({k:'f',x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c:c});}};
+  var nb=0,iv=setInterval(function(){boom();if(++nb>=Math.max(3,Math.round(ms/600)))clearInterval(iv);},420);boom();
+  (function fr(now){var el=now-t0;x.clearRect(0,0,W,H);
+    P.forEach(function(p){if(p.k==='c'){p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore();}
+      else{p.x+=p.vx;p.y+=p.vy;p.vy+=.05*dpr;p.vx*=.985;p.l-=.012;if(p.l>0){x.globalAlpha=p.l;x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,2.4*dpr,0,7);x.fill();x.globalAlpha=1;}}});
+    if(el<ms+2500)requestAnimationFrame(fr);else x.clearRect(0,0,W,H);})(t0);
 }
 </script>
 </body>

@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
+var SRV_VERSION = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
+var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
 var SRV_VERSION_371 = '3.71';   // v3.71 — billets QR, scan à l'accueil, remerciement automatique avec lien découverte personnel
 var SRV_VERSION_370 = '3.70';   // v3.70 — invitations : ton, accroche, titre public, carte d'invitation, e-mail encadré aux couleurs choisies
 var SRV_VERSION_PREC = '3.69';   // v3.69 — vidéo envoyée par morceaux, invitation e-mail avec affiche intégrée, événement annulé / terminé   // v3.68 — invitations aux présentations (format, thème, vidéo, rappels J-3 / veille / jour J / lendemain)   // v3.66 — sécurité : vérification des nouveaux appareils par e-mail, appareils reconnus, départs, pièce d'identité toujours masquée, alertes au super-admin   // v3.64 — événements (op saveEvenements, config.evenements, inscription via lien d'événement)   // v3.63 — protection de la base intégrée (plus de base vide créée à la volée) + outils de diagnostic / récupération   // v3.59 — échéanciers de financement + contrat signé en ligne (contrat.html) · sessions multiples par accès
@@ -927,26 +928,101 @@ function doPost(e) {
       var SA = function (v, m) { return String(v || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, m); };
       var aPr = SA(req.prenom, 60), aNom = SA(req.nom, 60), aTel = SA(req.tel, 30), aEm = SA(req.email, 120);
       if (!aPr || (!aTel && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(aEm))) return out_({ ok: false, error: 'champs' });
+      // v3.73 — l'invitation de l'ami(e) est créée tout de suite : fiche, billet personnel, e-mail ; l'organisateur est prévenu
       ba.p.accomp = ba.p.accomp || [];
-      if (ba.p.accomp.filter(function (x) { return x.statut === 'demande'; }).length >= 3) return out_({ ok: false, error: 'trop' });
-      ba.p.accomp.push({ id: 'ac_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), prenom: aPr, nom: aNom.toUpperCase(), tel: aTel, email: aEm, le: now_(), statut: 'demande' });
-      var baNom = ((ba.c.prenom || '') + ' ' + (ba.c.nom || '')).trim(), baQui = (ba.p.env && ba.p.env.invitation && ba.p.env.invitation.par) || ba.p.par || ba.e.creePar || ADMIN_NOM;
-      ba.c.journal = ba.c.journal || []; ba.c.journal.push({ id: 'j_' + Date.now() + '_a', ts: now_(), auteur: 'système', role: 'systeme', type: 'systeme', texte: '👥 Souhaite venir accompagné(e) à « ' + ba.e.nom + ' » : ' + (aPr + ' ' + aNom).trim() + (aTel ? ' · ' + aTel : '') + ' — à valider' });
+      if (ba.p.accomp.filter(function (x) { return x.statut !== 'refuse'; }).length >= 5) return out_({ ok: false, error: 'trop' });
+      var baCache = CacheService.getScriptCache(), baCk = 'acc_' + ba.p.qr, baN = parseInt(baCache.get(baCk) || '0', 10) + 1; baCache.put(baCk, String(baN), 3600);
+      if (baN > 8) return out_({ ok: false, error: 'trop' });
+      var baNom = ((ba.c.prenom || '') + ' ' + (ba.c.nom || '')).trim(), baPr = String(ba.c.prenom || '').split(/[\s,]+/)[0] || baNom;
+      if (baPr && baPr === baPr.toUpperCase()) baPr = baPr.charAt(0) + baPr.slice(1).toLowerCase();
+      var baQui = (ba.p.env && ba.p.env.invitation && ba.p.env.invitation.par) || ba.p.par || ba.e.creePar || ADMIN_NOM;
+      var aT9 = telDigits_(aTel), aEmL = aEm.toLowerCase(), c2 = null, dejaC = false;
+      var aP1 = norm_(aPr).split(' ')[0];   // même numéro mais autre prénom (téléphone partagé, essai) : on ne confond pas les personnes
+      (db.contacts || []).some(function (x) { if (((aT9.length >= 9 && telDigits_(x.tel) === aT9) || (!aT9 && aEmL && String(x.email || '').toLowerCase() === aEmL)) && (!x.prenom || norm_(x.prenom).split(' ')[0] === aP1)) { c2 = x; return true; } return false; });
+      if (c2 && c2.id === ba.c.id) return out_({ ok: false, error: 'soi' });
+      var nowI = now_();
+      if (c2) { dejaC = true; if (aEm && !c2.email) c2.email = aEm; if (aTel && !c2.tel) c2.tel = aTel; }
+      else {
+        c2 = { id: 'c_acc_' + Date.now() + '_' + Math.floor(Math.random() * 1e5), nom: aNom.toUpperCase() || '?', prenom: aPr, tel: aTel, email: aEm, pays: ba.c.pays || '', ville: '', etape: 'Prospect', qualification: 'Tiède', statut: 'encours', canal: 'Salon / événement', registre: ba.c.registre || 'pro',
+          refere: ba.c.refere || '', ctags: (ba.c.ctags || []).slice(0, 3), referentId: ba.c.referentId || '', referentNom: ba.c.referentNom || '', suiviPar: ba.c.suiviPar || '', suivis: (ba.c.suivis || []).slice(0, 3),
+          createdAt: nowI.slice(0, 10), createdBy: 'billet de ' + baNom, actions: {}, produits: [], interets: [], notes: 'Invité(e) par ' + baNom + ' (depuis son billet) à « ' + ba.e.nom + ' ».', journal: [] };
+        c2.journal.push({ id: 'j_' + Date.now() + '_c', ts: nowI, auteur: 'système', role: 'systeme', type: 'systeme', texte: '📥 Fiche créée : invité(e) par ' + baNom + ' depuis son billet (« ' + ba.e.nom + ' »)' });
+        db.contacts.unshift(c2);
+      }
+      c2.evenements = c2.evenements || [];
+      var p2 = c2.evenements.filter(function (x) { return x && x.id === ba.e.id; })[0];
+      if (!p2) { p2 = { id: ba.e.id, statut: 'invite', par: baQui, le: nowI, profil: ba.p.profil || '', canal: aEm ? 'mail' : 'wa', ton: ba.p.ton || '', accompDe: ba.c.id, env: {} }; c2.evenements.push(p2); }
+      if (!p2.qr) p2.qr = evtQrNew_();
+      if (!p2.accompDe) p2.accompDe = ba.c.id;
+      var acc = { id: 'ac_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), prenom: aPr, nom: aNom.toUpperCase(), tel: aTel, email: aEm, le: nowI, statut: 'ajoute', cid: c2.id, par: 'billet' };
+      ba.p.accomp.push(acc);
+      var billetUrl = APP_PUBLIC_URL + 'billet.html?t=' + p2.qr;
+      ba.c.journal = ba.c.journal || []; ba.c.journal.push({ id: 'j_' + Date.now() + '_a', ts: nowI, auteur: 'système', role: 'systeme', type: 'systeme', texte: '👥 A invité ' + (aPr + ' ' + aNom).trim() + ' à « ' + ba.e.nom + ' » depuis son billet' });
+      c2.journal = c2.journal || []; c2.journal.push({ id: 'j_' + Date.now() + '_b', ts: nowI, auteur: 'système', role: 'systeme', type: 'systeme', texte: '🎟 Billet personnel créé (« ' + ba.e.nom + ' ») — vient avec ' + baNom });
+      // E-mail d'invitation à l'ami(e)
+      var mailOk = false, tu2 = ba.p.ton === 'tu' || (ba.p.ton !== 'vous' && ba.e.ton === 'tu');
+      var V2 = function (a, b) { return tu2 ? b : a; };
+      var TH2 = { vert: ['#0F3B22', '#E8F3EC'], dore: ['#7A5A1E', '#FBF3E2'], nuit: ['#141B2D', '#EEF1F8'], aube: ['#B5651D', '#FBEFE6'] }[ba.e.theme2 || 'vert'] || ['#0F3B22', '#E8F3EC'];
+      var quand2 = ''; try { if (/^\d{4}-\d{2}-\d{2}$/.test(ba.e.date || '')) quand2 = Utilities.formatDate(new Date(ba.e.date + 'T12:00:00'), FUSEAU, 'dd/MM/yyyy') + (ba.e.heure ? ' à ' + String(ba.e.heure).replace(':', ' h ') : ''); } catch (qe) {}
+      var titre2 = ba.e.titrePublic || ba.e.nom;
+      if (aEm && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(aEm)) {
+        try {
+          var inl2 = {}, img2 = '';
+          var im2 = (ba.e.carte && ba.e.carte.id) ? ba.e.carte : (ba.e.affiche && ba.e.affiche.id) ? ba.e.affiche : null;
+          if (im2) { try { inl2.affiche = DriveApp.getFileById(im2.id).getBlob().setName('invitation.jpg'); img2 = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; } catch (ie3) {} }
+          var corps2 = img2 + '<p>Bonjour ' + h_(aPr) + ' 🙂</p><p><b>' + h_(baPr) + '</b> ' + V2('souhaite venir avec vous et vous invite', 'souhaite venir avec toi et t\'invite') + ' :</p>'
+            + '<p style="font-size:17px;margin:14px 0"><b>' + h_(titre2) + '</b>' + (quand2 ? '<br>📅 ' + h_(quand2) : '') + (ba.e.format !== 'zoom' && ba.e.lieu ? '<br>📍 ' + h_(ba.e.lieu) : '') + '</p>'
+            + '<p>' + V2('Voici votre billet personnel : montrez son QR code à l\'accueil, votre arrivée est enregistrée en un instant.', 'Voici ton billet personnel : montre son QR code à l\'accueil, ton arrivée est enregistrée en un instant.') + '</p>'
+            + '<p style="text-align:center;margin:22px 0"><a href="' + billetUrl + '" style="background:' + TH2[0] + ';color:#fff;text-decoration:none;padding:14px 24px;border-radius:12px;font-weight:bold;display:inline-block">🎟 ' + V2('Voir mon billet', 'Voir mon billet') + '</a></p>'
+            + '<p style="font-size:13px;color:#555">Entrée libre, sans engagement. ' + V2('Une question ? Répondez simplement à cet e-mail.', 'Une question ? Réponds simplement à cet e-mail.') + '</p>';
+          var html2 = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + TH2[1] + '"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;border-top:6px solid ' + TH2[0] + '"><tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222">' + corps2 + '</td></tr></table></td></tr></table>';
+          var orgU = usersByNoms_(db, [baQui])[0], orgM = orgU ? (orgU.id === 'root' ? MON_EMAIL : userMail_(orgU)) : MON_EMAIL;
+          MailApp.sendEmail({ to: aEm, replyTo: orgM || MON_EMAIL, name: baPr + ' via Water Life High Tech', subject: '🎟 ' + baPr + ' ' + V2('vous invite', 't\'invite') + ' — ' + titre2, htmlBody: html2, inlineImages: inl2,
+            body: 'Bonjour ' + aPr + ',\n\n' + baPr + ' ' + V2('vous invite', 't\'invite') + ' : ' + titre2 + (quand2 ? ' — ' + quand2 : '') + '\n' + V2('Votre billet : ', 'Ton billet : ') + billetUrl });
+          mailOk = true; p2.env = p2.env || {}; if (!p2.env.invitation) p2.env.invitation = { le: nowI, par: 'billet de ' + baNom, canal: 'mail' };
+          c2.journal.push({ id: 'j_' + Date.now() + '_e', ts: nowI, auteur: 'système', role: 'systeme', type: 'systeme', texte: '✉️ Invitation et billet envoyés par e-mail automatiquement' });
+        } catch (me2) { Logger.log('invitation ami : ' + me2); }
+      }
       saveDB_(db);
+      // L'organisateur (et la personne qui a invité) : notification + e-mail avec un message WhatsApp prêt à envoyer
       try {
-        var baU = usersByNoms_(db, [baQui]), baDest = baU.length ? baU : [{ id: 'root' }];
-        pushSend_(db, baDest, '👥 Demande d\'accompagnant', baNom + ' souhaite venir avec ' + aPr + ' à « ' + (ba.e.titrePublic || ba.e.nom) + ' »', APP_PUBLIC_URL + '?inv=' + encodeURIComponent(ba.e.id));
+        var noms2 = {}; noms2[baQui] = 1; if (ba.e.creePar) noms2[ba.e.creePar] = 1;
+        var baDest = usersByNoms_(db, Object.keys(noms2)); if (!baDest.length) baDest = [{ id: 'root' }];
+        var invUrl = APP_PUBLIC_URL + '?inv=' + encodeURIComponent(ba.e.id);
+        pushSend_(db, baDest, '🎉 ' + baPr + ' invite ' + aPr, aPr + ' ' + (aNom ? aNom + ' ' : '') + 'vient avec ' + baNom + ' à « ' + titre2 + ' »' + (mailOk ? ' — billet envoyé par e-mail' : ' — billet à lui envoyer'), invUrl);
+        var waNum = String(aTel || '').replace(/\D/g, ''); if (waNum.length === 10 && waNum.charAt(0) === '0') waNum = '33' + waNum.slice(1);
+        var waTxt = 'Bonjour ' + aPr + ' 🙂 Ravi(e) que ' + V2('vous veniez', 'tu viennes') + ' avec ' + baPr + ' à « ' + titre2 + ' »' + (quand2 ? ' le ' + quand2 : '') + ' ! ' + V2('Votre billet personnel : ', 'Ton billet personnel : ') + billetUrl;
         var baM = baDest.map(function (u) { return u.id === 'root' ? MON_EMAIL : userMail_((db.users || []).filter(function (x) { return x.id === u.id; })[0] || u); }).filter(Boolean);
-        if (baM.length) MailApp.sendEmail({ to: baM.join(','), subject: '👥 ' + baNom + ' souhaite venir accompagné(e) — ' + ba.e.nom, name: 'CRM OlyLife — WLHT',
-          htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p><b>' + h_(baNom) + '</b> a demandé, depuis son billet, à venir avec :</p><p>👤 <b>' + h_((aPr + ' ' + aNom).trim()) + '</b>' + (aTel ? '<br>📱 ' + h_(aTel) : '') + (aEm ? '<br>✉️ ' + h_(aEm) : '') + '</p><p>Événement : <b>' + h_(ba.e.nom) + '</b></p><p>Pour l\'ajouter et lui envoyer son propre accès : <a href="' + APP_PUBLIC_URL + '?inv=' + encodeURIComponent(ba.e.id) + '">ouvrir les invitations</a> → ligne de ' + h_(baNom) + ' → « Ajouter ».</p></div>' });
+        if (baM.length) MailApp.sendEmail({ to: baM.join(','), subject: '🎉 ' + baNom + ' invite ' + (aPr + ' ' + aNom).trim() + ' — ' + ba.e.nom, name: 'CRM OlyLife — WLHT',
+          htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p>🎉 <b>' + h_(baNom) + '</b> vient d\'inviter, depuis son billet :</p><p>👤 <b>' + h_((aPr + ' ' + aNom).trim()) + '</b>' + (aTel ? '<br>📱 ' + h_(aTel) : '') + (aEm ? '<br>✉️ ' + h_(aEm) : '') + '</p><p>Événement : <b>' + h_(ba.e.nom) + '</b>' + (dejaC ? '<br>(cette personne était déjà dans le CRM : sa fiche a été reprise)' : '<br>Sa fiche a été créée dans le CRM, suivie comme celle de ' + h_(baNom) + '.') + '</p>'
+            + '<p>' + (mailOk ? '✅ Son invitation et son billet personnel lui ont été envoyés par e-mail. Vous serez prévenu(e) dès qu\'elle/il ouvrira son billet.' : '⚠️ Pas d\'e-mail : envoyez-lui son billet par WhatsApp ci-dessous.') + '</p>'
+            + (waNum.length >= 9 ? '<p style="margin:18px 0"><a href="https://wa.me/' + waNum + '?text=' + encodeURIComponent(waTxt) + '" style="background:#25D366;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:bold">💬 Lui écrire sur WhatsApp (message prêt)</a></p>' : '')
+            + '<p>Les rappels (J-3, veille, jour J) la/le concernant apparaîtront dans <a href="' + invUrl + '">Invitations &amp; événements</a>.</p></div>' });
       } catch (bae) { Logger.log('accompagnant : ' + bae); }
-      return out_({ ok: true, qui: baQui });
+      return out_({ ok: true, qui: baQui, ami: { prenom: aPr, nom: aNom.toUpperCase(), tel: aTel, code: p2.qr, url: billetUrl, mail: mailOk, deja: dejaC }, invitant: baPr, titre: titre2, quand: quand2, lieu: ba.e.format === 'zoom' ? '' : (ba.e.lieu || ''), tu: tu2 });
     }
     // ── v3.71 — billet d'entrée public : billet.html?t=<code> (rien de confidentiel : prénom, événement) ──
     if (op === 'billet') {
       var bt = evtTok_(db, req.t); if (!bt || !bt.e) return out_({ ok: false, error: 'billet' });
       var be = bt.e;
-      return out_({ ok: true, code: bt.p.qr, nom: String(bt.c.nom || ''), accomp: (bt.p.accomp || []).filter(function (x) { return x.statut !== 'refuse'; }).map(function (x) { return { prenom: x.prenom, statut: x.statut }; }), prenom: String(bt.c.prenom || '').split(/[\s,]+/)[0], titre: be.titrePublic || '', type: be.type || '', date: be.date || '', heure: be.heure || '', lieu: be.format === 'zoom' ? '' : (be.lieu || ''), format: be.format || 'presentiel', annule: !!be.annule, present: bt.p.statut === 'present', image: (be.carte && be.carte.id) ? 'https://drive.google.com/thumbnail?id=' + be.carte.id + '&sz=w800' : '', orga: be.creePar || '' });
+      // v3.73 — première ouverture du billet par l'invité : noté sur sa fiche, la personne qui l'a invité(e) est prévenue
+      if (req.vu && !bt.p.ouvertLe && !req.apercu) {
+        bt.p.ouvertLe = now_(); var btNom = ((bt.c.prenom || '') + ' ' + (bt.c.nom || '')).trim();
+        bt.c.journal = bt.c.journal || []; bt.c.journal.push({ id: 'j_' + Date.now() + '_o', ts: bt.p.ouvertLe, auteur: 'système', role: 'systeme', type: 'systeme', texte: '👁 A ouvert son billet (« ' + be.nom + ' »)' });
+        saveDB_(db);
+        try {
+          var btQui = (bt.p.env && bt.p.env.invitation && bt.p.env.invitation.par) || bt.p.par || be.creePar || ADMIN_NOM;
+          if (/^billet de /.test(btQui)) btQui = bt.p.par || be.creePar || ADMIN_NOM;
+          var btN = {}; btN[btQui] = 1; if (bt.p.accompDe && be.creePar) btN[be.creePar] = 1;
+          var btD = usersByNoms_(db, Object.keys(btN)); if (!btD.length) btD = [{ id: 'root' }];
+          var btPush = pushSend_(db, btD, '👁 ' + btNom + ' a ouvert son billet', '« ' + (be.titrePublic || be.nom) + ' » — l\'invitation est bien arrivée.', APP_PUBLIC_URL + '?inv=' + encodeURIComponent(be.id));
+          if (bt.p.accompDe && !btPush) {   // invité(e) par un(e) autre invité(e) : e-mail si la notification n'a pas pu partir
+            var btM = btD.map(function (u) { return u.id === 'root' ? MON_EMAIL : userMail_((db.users || []).filter(function (x) { return x.id === u.id; })[0] || u); }).filter(Boolean);
+            if (btM.length) MailApp.sendEmail({ to: btM.join(','), subject: '👁 ' + btNom + ' a ouvert son billet — ' + be.nom, name: 'CRM OlyLife — WLHT', htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p>👁 <b>' + h_(btNom) + '</b> vient d\'ouvrir son billet pour « ' + h_(be.nom) + ' » : son invitation est bien arrivée.</p></div>' });
+          }
+        } catch (bo) { Logger.log('billet ouvert : ' + bo); }
+      }
+      return out_({ ok: true, code: bt.p.qr, ouvert: bt.p.ouvertLe || '', nom: String(bt.c.nom || ''), accomp: (bt.p.accomp || []).filter(function (x) { return x.statut !== 'refuse'; }).map(function (x) { return { prenom: x.prenom, statut: x.statut }; }), prenom: String(bt.c.prenom || '').split(/[\s,]+/)[0], titre: be.titrePublic || '', type: be.type || '', date: be.date || '', heure: be.heure || '', lieu: be.format === 'zoom' ? '' : (be.lieu || ''), format: be.format || 'presentiel', annule: !!be.annule, present: bt.p.statut === 'present', image: (be.carte && be.carte.id) ? 'https://drive.google.com/thumbnail?id=' + be.carte.id + '&sz=w800' : (be.affiche && be.affiche.id) ? 'https://drive.google.com/thumbnail?id=' + be.affiche.id + '&sz=w800' : '', video: (be.video && be.video.id) ? { id: be.video.id, src: 'https://drive.google.com/uc?export=download&id=' + be.video.id, poster: (be.vidPoster && be.vidPoster.id) ? 'https://drive.google.com/thumbnail?id=' + be.vidPoster.id + '&sz=w600' : '', rond: be.vidRond !== false } : null, videoLien: be.videoLien || '', orga: be.creePar || '' });
     }
     if (op === 'consentInfo' || op === 'consent') return handleConsent_(db, req, op);   // v3.20
     if (op === 'offreInfo' || op === 'offreAct') return handleOffre_(db, req, op);   // v3.29
@@ -1510,13 +1586,47 @@ function doPost(e) {
         return out_({ ok: true, id: fin.getId(), url: 'https://drive.google.com/file/d/' + fin.getId() + '/preview', dossierUrl: req.sousDossier ? 'https://drive.google.com/drive/folders/' + dF.getId() : '' });
       } catch (upe) { return out_({ ok: false, error: String(upe && upe.message ? upe.message : upe) }); }
     }
+    // ── v3.73 — fond de carte dessiné par Claude (API Anthropic) d'après l'événement : un SVG abstrait, sans texte ──
+    //    Clé à ranger dans Propriétés du script → ANTHROPIC_API_KEY (et, si besoin, ANTHROPIC_MODEL). Jamais dans l'application.
+    else if (op === 'evtFondIA') {
+      lock.releaseLock();
+      var akey = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') || '';
+      if (!akey) return out_({ ok: false, error: 'cle' });
+      var fe = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0]; if (!fe) return out_({ ok: false, error: 'introuvable' });
+      var fCache = CacheService.getScriptCache(), fKey = 'ia_' + user.id + '_' + Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd'), fNb = parseInt(fCache.get(fKey) || '0', 10) || 0;
+      if (fNb >= 30) return out_({ ok: false, error: 'quota du jour atteint' });
+      var HX = function (v, d) { v = String(v || ''); return /^#[0-9a-fA-F]{6}$/.test(v) ? v : d; }, fp = req.pal || {};
+      var pal = { a: HX(fp.a, '#0F3B22'), b: HX(fp.b, '#2E7D4F'), acc: HX(fp.acc, '#E8C77A'), tx: HX(fp.tx, '#FFFFFF') };
+      var themeTxt = { sante: 'bien-être, eau hydrogénée, vitalité, nature', affaires: 'opportunité d\'affaires, réussite, élan, réseau humain', mixte: 'bien-être et opportunité, eau, énergie, réseau' }[fe.theme || 'sante'] || 'bien-être';
+      var prompt = 'Tu es directeur artistique. Dessine un FOND DÉCORATIF original pour une carte d\'invitation portrait de 1080 × 1350 px.\n'
+        + 'Événement : « ' + String(fe.titrePublic || fe.nom).slice(0, 120) + ' » — type : ' + String(fe.type || 'Présentation') + ' — univers : ' + themeTxt + ' — format : ' + (fe.format === 'zoom' ? 'en ligne' : 'en présentiel') + '.\n'
+        + 'Palette imposée : fond ' + pal.a + ' vers ' + pal.b + ', accent ' + pal.acc + '. Le texte sera posé par-dessus en ' + pal.tx + ' : garde un contraste suffisant, surtout au centre.\n'
+        + 'Contraintes strictes : réponds UNIQUEMENT par un élément <svg> complet (xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"), abstrait et élégant (dégradés, formes organiques, vagues, bulles, lumière…), AUCUN texte, aucune lettre, aucun logo, aucune image externe, aucun script, pas de <foreignObject>, moins de 18 000 caractères. '
+        + 'Juste avant la balise <svg>, écris une seule ligne de commentaire XML <!-- idée : … --> qui résume ton idée en moins de 12 mots, en français.' + (req.idee > 1 ? ' Propose une idée nettement différente de la précédente (variation n° ' + Math.min(9, parseInt(req.idee, 10) || 2) + ').' : '');
+      try {
+        var ar = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+          headers: { 'x-api-key': akey, 'anthropic-version': '2023-06-01' },
+          payload: JSON.stringify({ model: PropertiesService.getScriptProperties().getProperty('ANTHROPIC_MODEL') || 'claude-sonnet-5-5', max_tokens: 8000, messages: [{ role: 'user', content: prompt }] }) });
+        if (ar.getResponseCode() !== 200) { Logger.log('Claude : ' + ar.getContentText().slice(0, 400)); return out_({ ok: false, error: ar.getResponseCode() === 401 ? 'clé refusée' : 'Claude indisponible (' + ar.getResponseCode() + ')' }); }
+        var aj = JSON.parse(ar.getContentText()), atxt = ((aj.content || []).filter(function (x) { return x.type === 'text'; })[0] || {}).text || '';
+        var idee = (atxt.match(/<!--\s*id[ée]e\s*:\s*([\s\S]{0,120}?)-->/i) || [])[1] || '';
+        var sv = (atxt.match(/<svg[\s\S]*<\/svg>/i) || [])[0] || '';
+        if (!sv) return out_({ ok: false, error: 'dessin vide' });
+        sv = sv.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '').replace(/<image[^>]*>/gi, '').replace(/<text[\s\S]*?<\/text>/gi, '')
+          .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/(xlink:)?href\s*=\s*("(?!#)[^"]*"|'(?!#)[^']*')/gi, '');
+        if (!/xmlns=/.test(sv.slice(0, 300))) sv = sv.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+        if (sv.length > 60000) return out_({ ok: false, error: 'dessin trop lourd' });
+        fCache.put(fKey, String(fNb + 1), 86400);
+        return out_({ ok: true, svg: sv, idee: String(idee).trim().slice(0, 120) });
+      } catch (fe2) { return out_({ ok: false, error: 'réseau' }); }
+    }
     // ── v3.69 — affiche d'un événement renvoyée à l'application (pour la joindre à un partage WhatsApp) ──
     else if (op === 'evtAffiche') {
       lock.releaseLock();
       var ea = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0];
-      var eaImg = ea ? (req.quoi === 'carte' ? ea.carte : req.quoi === 'logo' ? ea.logo : req.quoi === 'fond' ? ea.fond : ea.affiche) : null;   // v3.70 — carte, affiche · v3.72 — logo et fond de la carte
+      var eaImg = ea ? (req.quoi === 'carte' ? ea.carte : req.quoi === 'logo' ? ea.logo : req.quoi === 'fond' ? ea.fond : req.quoi === 'photo' ? ea.photo : req.quoi === 'vignette' ? ea.vidPoster : req.quoi === 'video' ? ea.video : ea.affiche) : null;   // v3.73 — photo de profil, vignette vidéo   // v3.70 — carte, affiche · v3.72 — logo et fond de la carte
       if (!eaImg || !eaImg.id) return out_({ ok: false, error: 'affiche' });
-      try { var ab = DriveApp.getFileById(eaImg.id).getBlob(); return out_({ ok: true, data: Utilities.base64Encode(ab.getBytes()), mime: ab.getContentType() || 'image/jpeg' }); }
+      try { if (req.quoi === 'video' && DriveApp.getFileById(eaImg.id).getSize() > 12 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd' }); var ab = DriveApp.getFileById(eaImg.id).getBlob(); return out_({ ok: true, data: Utilities.base64Encode(ab.getBytes()), mime: ab.getContentType() || 'image/jpeg' }); }
       catch (ae) { return out_({ ok: false, error: 'affiche' }); }
     }
     // ── v3.69 — invitation par e-mail envoyée par le serveur : l'affiche est intégrée dans le message, la réponse revient au membre ──
@@ -1536,6 +1646,16 @@ function doPost(e) {
         try { mInline.affiche = Utilities.newBlob(Utilities.base64Decode(String(req.imgData)), 'image/jpeg', 'invitation.jpg'); mImg = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="Invitation" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; emImg = null; } catch (ie2) {}
       }
       if (req.affiche !== false && emImg && emImg.id) { try { mInline.affiche = DriveApp.getFileById(emImg.id).getBlob().setName('invitation.jpg'); mImg = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="' + h_(em.nom) + '" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; } catch (ie) {} }
+      // v3.73 — message vidéo : vignette ronde ▶ intégrée au corps du mail (un clic → la vidéo démarre sur la page ronde)
+      var mVid = '';
+      if (req.video !== false && em.video && em.video.id) {
+        var vUrl = APP_PUBLIC_URL + 'video.html?v=' + encodeURIComponent(em.video.id) + (req.t ? '&t=' + encodeURIComponent(String(req.t).slice(0, 12)) : '');
+        if (em.vidPoster && em.vidPoster.id) { try { mInline.video = DriveApp.getFileById(em.vidPoster.id).getBlob().setName('video.jpg'); } catch (ve) {} }
+        mVid = '<p style="text-align:center;margin:4px 0 18px"><a href="' + vUrl + '" style="text-decoration:none;color:' + TH[2] + '">'
+          + (mInline.video ? '<img src="cid:video" alt="▶ Message vidéo" width="210" height="210" style="width:210px;height:210px;border-radius:50%;display:block;margin:0 auto 8px">' : '<span style="display:inline-block;width:120px;height:120px;line-height:120px;border-radius:50%;background:' + TH[0] + ';color:#fff;font-size:44px;margin-bottom:8px">▶</span><br>')
+          + '<b>▶ Un petit message vidéo (à regarder en 1 clic)</b></a></p>';
+      }
+      mImg = mImg + mVid;
       var mHtml = h_(mTxt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + TH[2] + '">$1</a>').replace(/\n/g, '<br>');
       // v3.70 — « trame de fond » : cadre coloré aux couleurs choisies (tableaux + couleurs pleines : rendu fiable dans Gmail, Outlook, Apple Mail)
       var mBody = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + TH[1] + ';padding:24px 0"><tr><td align="center" style="padding:24px 12px">'
@@ -1740,6 +1860,10 @@ function doPost(e) {
           ton: S9(e.ton, 5), style: S9(e.style, 10), titrePublic: S9(e.titrePublic, 120), imgInv: S9(e.imgInv, 10), theme2: S9(e.theme2, 12),   // v3.70 — ton, accroche, titre public, image jointe, couleur
           logo: e.logo === 'wlht' ? 'wlht' : ((e.logo && e.logo.id) ? { id: S9(e.logo.id, 80), url: S9(e.logo.url, 200), name: 'logo' } : null),   // v3.72 — identité de la structure sur la carte
           fond: (e.fond && e.fond.id) ? { id: S9(e.fond.id, 80), url: S9(e.fond.url, 200), name: 'fond' } : null,
+          photo: (e.photo && e.photo.id) ? { id: S9(e.photo.id, 80), url: S9(e.photo.url, 200), name: 'photo' } : null,   // v3.73 — photo de profil sur la carte
+          vidPoster: (e.vidPoster && e.vidPoster.id) ? { id: S9(e.vidPoster.id, 80), url: S9(e.vidPoster.url, 200), name: 'vignette' } : null, vidRond: e.vidRond !== false,   // v3.73 — vignette ronde de la vidéo
+          cd: (function (d) { if (!d || typeof d !== 'object') return null; var C = function (v) { v = String(v || ''); return /^#[0-9a-fA-F]{6}$/.test(v) ? v : ''; }, N = function (v, a, b, df) { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : df; };
+            var im = d.img || {}, lg = d.lg || {}; return { c1: C(d.c1), c2: C(d.c2), tx: C(d.tx), ac: C(d.ac), gen: S9(d.gen, 12), seed: N(d.seed, 0, 99999, 1), soft: !!d.soft, img: { x: N(im.x, 0, 1, .84), y: N(im.y, 0, 1, .1), w: N(im.w, .06, .9, .2), forme: S9(im.forme, 8) }, lg: { x: N(lg.x, 0, 1, .5), y: N(lg.y, 0, 1, .1), w: N(lg.w, .06, .9, .36), forme: S9(lg.forme, 8) } }; })(e.cd),   // v3.73 — carte : palette, fond généré, image déplaçable
           carte: (e.carte && e.carte.id) ? { id: S9(e.carte.id, 80), url: S9(e.carte.url, 200), name: S9(e.carte.name, 120) } : null,
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
           photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
@@ -2241,7 +2365,9 @@ function evtMergeServeur_(old, nw) {
     if (o.scanLe && !p.scanLe && (p.statut === 'invite' || p.statut === 'inscrit')) { p.statut = 'present'; p.scanLe = o.scanLe; p.scanPar = o.scanPar; }
     if (o.qr && !p.qr) p.qr = o.qr;
     if (o.env) { p.env = p.env || {}; for (var k in o.env) if (!p.env[k]) p.env[k] = o.env[k]; }
-    if (o.accomp && o.accomp.length) { p.accomp = p.accomp || []; o.accomp.forEach(function (a) { if (!p.accomp.some(function (x) { return x.id === a.id; })) p.accomp.push(a); }); }   // v3.72 — demandes d'accompagnant reçues par le serveur
+    if (o.accomp && o.accomp.length) { p.accomp = p.accomp || []; o.accomp.forEach(function (a) { var pa = p.accomp.filter(function (x) { return x.id === a.id; })[0]; if (!pa) p.accomp.push(a); else if (a.statut === 'ajoute' && pa.statut === 'demande') { pa.statut = 'ajoute'; pa.cid = a.cid; } }); }
+    if (o.ouvertLe && !p.ouvertLe) p.ouvertLe = o.ouvertLe;   // v3.73 — billet ouvert par l'invité
+    if (o.accompDe && !p.accompDe) p.accompDe = o.accompDe;   // v3.72 — demandes d'accompagnant reçues par le serveur
   });
 }
 function evtFin_(e) {

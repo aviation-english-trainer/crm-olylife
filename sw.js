@@ -1,7 +1,7 @@
 /* Service worker — CRM OlyLife WLHT
    À chaque nouvelle version de index.html : incrémenter VERSION ci-dessous
    (sinon les téléphones gardent l'ancienne version en cache). */
-var VERSION = 'crm-olylife-v3.72';
+var VERSION = 'crm-olylife-v3.73';
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './qr.js'];
 
 self.addEventListener('install', function (e) {
@@ -29,7 +29,8 @@ self.addEventListener('fetch', function (e) {
   if (req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
     e.respondWith(
       fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' })).then(function (res) {
-        if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put('./index.html', copy); }); }
+        var estApp = url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');   // v3.73 — billet.html, video.html… ne remplacent jamais l'application en cache
+        if (res && res.ok && estApp) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put('./index.html', copy); }); }
         return res;
       }).catch(function () { return caches.match('./index.html'); })
     );
