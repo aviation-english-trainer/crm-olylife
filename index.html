@@ -2793,7 +2793,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73.4 · 05/12';
+var APP_VERSION='v3.73.5 · 09/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -6055,6 +6055,16 @@ function tel9(t){return String(t||'').replace(/\D/g,'').slice(-9);}
 function normStr(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase();}
 function prem(p){return normStr(p).toLowerCase().split(/\s+/)[0]||'';}
 // Noms compatibles ? (nom+prénom dans un sens ou dans l'autre, accents/majuscules ignorés) — true si l'un des deux n'a pas de nom complet
+// v3.73.5 — « Valerie BELLON DEVEAUX » : le texte d'origine dit qui est le nom (en MAJUSCULES) et qui est le prénom
+function impNomOrdre(it,raw){
+  if(!it.nom||!it.prenom||!raw)return;var nw=String(it.nom).trim().split(/\s+/),pw=String(it.prenom).trim().split(/\s+/);
+  var rx=new RegExp('('+nw.map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('\\s+')+')\\s+('+pw.map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('\\s+')+')','i');
+  var m=String(raw).match(rx);if(!m)return;var a=m[1],b=m[2],up=function(x){return/[A-Za-zÀ-ÿ]/.test(x)&&x===x.toUpperCase();};
+  if(!up(a)&&up(b)){it.prenom=a.trim();it.nom=b.trim().toUpperCase();}
+}
+var IMP_FORCE_NEW={};
+function impKey(it){return normStr(it.nom||'')+'|'+normStr(it.prenom||'')+'|'+tel9(it.tel||'');}
+function impForceNew(i,annuler){var it=IMP_PARSED[i];if(!it)return;var k=impKey(it);if(annuler)delete IMP_FORCE_NEW[k];else IMP_FORCE_NEW[k]=1;oImpAnalyse();}
 function impNamesOk(it,c){
   if(!(it.nom&&it.prenom&&c.nom&&c.prenom))return true;
   var iN=normStr(it.nom),iP=prem(it.prenom),cN=normStr(c.nom),cP=prem(c.prenom);
@@ -6065,8 +6075,8 @@ function impTelEq(it,c){var t=tel9(it.tel);return!!(t&&t.length>=9&&tel9(c.tel)=
 function impEmailEq(it,c){return!!(it.email&&c.email&&c.email.toLowerCase().trim()===it.email.toLowerCase().trim());}
 // Même personne ? Un e-mail identique suffit ; un téléphone partagé (même foyer) ou un même ID/commande ne suffisent PAS si les noms complets diffèrent
 function impSamePerson(it,c){
-  if(impEmailEq(it,c))return true;
   if(!impNamesOk(it,c))return false;
+  if(impEmailEq(it,c))return true;
   if(impTelEq(it,c)||impSameKeyBo(it,c)||impNamesMatch(it,c))return true;
   return false;
 }
@@ -6076,7 +6086,8 @@ function impSameKeyBo(it,c){
 }
 function impFindExisting(it){
   // priorité : e-mail > nom complet > téléphone / ID / commande (ces derniers seulement si les noms sont compatibles)
-  return OC.find(function(c){return impEmailEq(it,c);})
+  // v3.73.5 — un e-mail partagé (couple, salon, entreprise) ne suffit plus : les noms doivent aussi être compatibles
+  return OC.find(function(c){return impEmailEq(it,c)&&impNamesOk(it,c);})
     ||OC.find(function(c){return impNamesMatch(it,c);})
     ||OC.find(function(c){return(impTelEq(it,c)||impSameKeyBo(it,c))&&impNamesOk(it,c);})
     ||null;
@@ -6198,6 +6209,8 @@ function oImpAnalyse(){
     if(defSuivi&&!it.suiviPar)it.suiviPar=defSuivi;
     if(defEvt)it._evt=defEvt;
     if(it.tel)it.tel=normPhone(it.tel);
+    impNomOrdre(it,raw);
+    if(IMP_FORCE_NEW[impKey(it)])it._forceNew=true;
     // v3.22.2 — le même ID membre / n° de commande figure déjà sur la fiche d'une AUTRE personne :
     // on crée bien la fiche de la personne importée (avec son ID), et on signale le conflit pour nettoyer l'autre fiche
     var own=impBoOwner(it);
@@ -6228,6 +6241,8 @@ function oImpAnalyse(){
       if(IMP_IDMODE[eaI]==='replace')detail+='<div class="oimp-diff"><span class="kn">↔ L\'ID principal '+(it._idFix?esc(it._idFix)+' (c\'est le parrain / le compte BO, pas le client) ':'')+'sera remplacé par '+esc(eaI)+'</span> <button type="button" class="ob bgh bsm" onclick="impIdMode(\''+eaI+'\',\'\')">Annuler</button></div>';
       }
     }
+    if(!warn&&ex&&!it._forceNew)detail+='<div class="oimp-diff"><button type="button" class="ob bgh bsm" onclick="impForceNew('+IMP_PARSED.indexOf(it)+')">➕ Ce n\'est pas la même personne : créer sa propre fiche</button></div>';
+    if(it._forceNew){badge='<span class="obdg bgr">🆕 fiche séparée</span>';it._state='new';detail='<div class="oimp-diff"><span class="nw">Nouvelle fiche, distincte de '+esc(ex?ex.nom+' '+(ex.prenom||''):'la fiche existante')+'</span> <button type="button" class="ob bgh bsm" onclick="impForceNew('+IMP_PARSED.indexOf(it)+',true)">Annuler</button></div>';}
     return'<div class="oimp-row'+(warn?' warn':'')+'">'
       +'<span class="nm">'+esc((it.nom||'?')+' '+(it.prenom||''))+'</span>'
       +'<span class="dt">'+esc(it.tel||'—')+' · '+esc(it.email||'—')+(it.refere?' · 🏷 '+esc(it.refere):'')+detail+'</span>'
@@ -6251,7 +6266,8 @@ function oImpGo(){
     if(!keepInc&&!item.tel&&!item.email){skipped++;return;}
     delete item._src;delete item._state;delete item._bo;delete item._boId;
     var impEvt=item._evt;delete item._evt;
-    var existing=impFindExisting(item);
+    var forceNew=!!item._forceNew;delete item._forceNew;
+    var existing=forceNew?null:impFindExisting(item);
     if(existing){
       var adds=[],prevNum=existing.numCommande;
       if(impEvt&&evtAttach(existing,impEvt,'inscrit',true,'import'))adds.push('événement');
