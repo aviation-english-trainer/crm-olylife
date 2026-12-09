@@ -2793,7 +2793,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73.5 · 09/12';
+var APP_VERSION='v3.73.6 · 09/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -9186,7 +9186,9 @@ function oGenea(){
 
 // ── Demande d'infos d'inscription ──────────────────────────────────
 function reqMsg(pr,nm){
-  var v=tplVars({id:RQ_CID||'',prenom:pr||'',nom:nm||''},'fr');v.nomComplet=((pr||'')+' '+(nm||'')).trim();return renderTpl(tplText('inscription_infos'),v);
+  // v3.73.6 — la civilité de la fiche (Maître, Dr…) et son registre sont repris : « Bonjour Maître Blanche SAKO »
+  var f=RQ_CID?OC.find(function(x){return x.id===RQ_CID;}):null,civ=f&&(f.registre||'pro')==='pro'?(f.civilite||''):'';
+  var v=tplVars({id:RQ_CID||'',prenom:pr||'',nom:nm||'',civilite:civ,registre:f?f.registre:''},'fr');v.nomComplet=[civ,(pr||'').trim(),(nm||'').trim()].filter(Boolean).join(' ');return renderTpl(tplText('inscription_infos'),v);
 }
 function oReqPrev(){var e=document.getElementById('rq-prev');if(e)e.textContent=reqMsg(val('rq-pr').trim()||'…',val('rq-nm').trim());}
 var RQ_CID='';
@@ -9227,7 +9229,7 @@ function oReqClose(){oSheetClose('oreq');}
 // ── Proposer la découverte (temps 1) ─────────────────────────────────
 function oDecSetInts(list){document.querySelectorAll('#dc-int input').forEach(function(x){x.checked=list.indexOf(x.value)>=0;x.parentNode.classList.toggle('on',x.checked);});}
 function oDecInts(){var l=[];document.querySelectorAll('#dc-int input:checked').forEach(function(x){l.push(x.value);});return l;}
-function oDecContact(){return{prenom:val('dc-pr').trim(),nom:val('dc-nm').trim(),tel:val('dc-tel').trim(),email:val('dc-em').trim()};}
+function oDecContact(){var f=RQ_CID?OC.find(function(x){return x.id===RQ_CID;}):null;var o={prenom:val('dc-pr').trim(),nom:val('dc-nm').trim(),tel:val('dc-tel').trim(),email:val('dc-em').trim()};if(f){o.civilite=f.civilite||'';if(f.registre)o.registre=f.registre;}return o;}   // v3.73.6 — civilité et registre de la fiche
 function oDecPrev(){var e=document.getElementById('dc-prev');if(!e)return;var c=oDecContact();if(!c.prenom)c.prenom='…';e.textContent=msgDecouverte(c,oDecInts());var lk=document.getElementById('dc-link'),u=decouverteUrl(oDecContact());if(lk)lk.innerHTML=u?'<a href="'+esc(u)+'" target="_blank" style="color:var(--gold)">'+esc(u)+'</a>':'⚠️ Lien indisponible (script Google à mettre à jour, v3.9+)';}
 function oDecOpen(cid){
   ['dc-pr','dc-nm','dc-tel','dc-em','dc-via'].forEach(function(id){document.getElementById(id).value='';});DC_VIA=null;dcViaInfo();
