@@ -2793,7 +2793,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73.6 · 09/12';
+var APP_VERSION='v3.73.7 · 11/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -10654,7 +10654,7 @@ function offresHtml(c){
       +'<div style="font-size:12.5px;color:var(--t2);margin:4px 0 6px">'+esc(noms)+(o.cot?' · + adhésion WLHT':'')+(o.vueLe?' · vue le '+fWhen(o.vueLe):'')+(o.paiement&&o.paiement.mode?' · 💳 '+esc(o.paiement.mode==='mensuel'?o.paiement.mois+' × '+o.paiement.mensualite+' USD (Klarna)':o.paiement.mode==='x4'?'4 × sans frais':o.paiement.mode==='paypal'?('PayPal'+((+o.paiement.mois||1)>1?' · '+o.paiement.mois+' fois':' · une fois')):'une fois'):'')+(o.acceptLe?' · '+(o.signature&&o.signature.png?'✍️ signée':'acceptée')+' le '+fWhen(o.acceptLe)+(o.signature&&o.signature.nom?' par '+esc(o.signature.nom):'')+(o.acceptMsg?' : « '+esc(o.acceptMsg)+' »':''):'')+'</div>'+(o.signature&&o.signature.png?'<img src="'+o.signature.png+'" alt="Signature" style="max-height:48px;border:1px solid var(--bd);border-radius:8px;background:#fff;margin:0 0 6px">':'')
       +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ob bwa bsm" onclick="oOffreSend(\''+c.id+'\',\''+o.id+'\')">📨 Envoyer ('+(CANAL_LBL[canalCode(c)]||'WhatsApp')+')</button><a class="ob bgh bsm" href="'+offreUrl(o)+'" target="_blank" rel="noopener">👁 Voir</a><a class="ob bgh bsm" href="'+offreUrl(o)+'&v=doc" target="_blank" rel="noopener">📄 Devis / PDF</a><button type="button" class="ob bgh bsm" onclick="sendCopy(\''+offreUrl(o)+'\',\'🔗 Lien de l\\\'offre copié\')">🔗 Copier le lien</button>'
       +(st!=='commandee'&&st!=='refusee'?'<button type="button" class="ob bgh bsm" onclick="oOffreSet(\''+c.id+'\',\''+o.id+'\',\'commandee\')">🛒 Commandée</button><button type="button" class="ob bgh bsm" onclick="oOffreSet(\''+c.id+'\',\''+o.id+'\',\'refusee\')">❌ Refusée</button>':'')
-      +'<button type="button" class="ob bgh bsm" onclick="oOffreOpen(\''+c.id+'\',\''+o.id+'\')">📋 Dupliquer</button></div></div>';
+      +'<button type="button" class="ob bgh bsm" onclick="oOffreNote(\''+c.id+'\',\''+o.id+'\')">✏️ Modifier le mot</button><button type="button" class="ob bgh bsm" onclick="oOffreOpen(\''+c.id+'\',\''+o.id+'\')">📋 Dupliquer</button></div></div>';
   }).join('');
   return odSec('💶 Offres de commande OlyLife',(rows||'<div style="font-size:12.5px;color:var(--t3);padding:6px 0">Aucune offre pour l\'instant.</div>')
     +(can('offres')?'<button type="button" class="ob bgold bsm" style="margin-top:10px" onclick="oOffreOpen(\''+c.id+'\')">➕ Proposer une offre</button>':''),!!L.length);
@@ -10699,7 +10699,7 @@ function oOffreOpen(cid,dupId){
     +'<div id="of-part-box" style="display:'+(dup&&dup.participation&&dup.participation.usd?'':'none')+';margin-top:8px"><div class="ofg2" style="gap:8px"><div><label class="ofl">Montant pris en charge (USD)</label><input type="number" class="ofc" id="of-part-usd" min="1" step="0.01" inputmode="decimal" value="'+(dup&&dup.participation?dup.participation.usd||'':'')+'"></div><div><label class="ofl">Nature</label><select class="ofc" id="of-part-type"><option value="avance"'+(dup&&dup.participation&&dup.participation.type==='avance'?' selected':'')+'>Avance à me rembourser</option><option value="don"'+(dup&&dup.participation&&dup.participation.type==='don'?' selected':'')+'>Cadeau (rien à rembourser)</option></select></div></div><div style="font-size:11.5px;color:var(--t3);margin-top:4px">Une fois la commande passée, enregistrez l\'avance ou le don sur la fiche (section Avances / dons) pour le suivi et les rappels.</div></div>'
     +'<label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px"><input type="checkbox" id="of-rib" '+(dup&&dup.rib&&dup.rib.on?'checked':'')+' style="width:20px;height:20px;margin-top:1px" onchange="oOffrePartUI()"><span><b>🏦 Proposer le règlement par virement</b> sur le compte de l\'association Water Life High Tech (RIB Qonto affiché sur la proposition) — total ou partiel ; la commande est ensuite passée sur le BO OlyLife.</span></label>'
     +'<div id="of-rib-box" style="display:'+(dup&&dup.rib&&dup.rib.on?'':'none')+';margin-top:8px"><label class="ofl">Montant à virer à l\'association (USD) — vide = le reste à payer</label><input type="number" class="ofc" id="of-rib-usd" min="1" step="0.01" inputmode="decimal" value="'+(dup&&dup.rib?dup.rib.usd||'':'')+'" placeholder="le total, moins votre prise en charge"><div style="font-size:11.5px;color:var(--t3);margin-top:4px">IBAN '+esc(ribParams().iban)+' · BIC '+esc(ribParams().bic)+' · '+esc(ribParams().titulaire)+'</div></div></div>'
-    +'<label class="ofl" style="margin-top:8px">Mot personnel (facultatif)</label><textarea class="ofc" id="of-note" style="min-height:70px" placeholder="Ce que je vous propose et pourquoi…">'+esc(dup?dup.note||'':'')+'</textarea>'
+    +'<label class="ofl" style="margin-top:8px">Mot personnel (facultatif)</label><textarea class="ofc" id="of-note" style="min-height:140px" placeholder="Ce que je vous propose et pourquoi…">'+esc(dup?dup.note||'':'')+'</textarea>'
     +'<div id="of-fin" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#F3F8F4;border:1px solid var(--bd);font-size:12.5px;line-height:1.6"></div>'
     +'<div class="ofg2" style="gap:8px;margin-top:8px"><div><label class="ofl">Validité (jours)</label><input type="number" class="ofc" id="of-val" min="1" value="'+(dup?dup.validite:P.validite)+'"></div><div><label class="ofl">Total estimé</label><div class="ofc" id="of-tot" style="font-weight:700">—</div></div></div>'
     +'<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="ob bgold" style="flex:1;min-height:46px" onclick="oOffreCreate(\''+c.id+'\',true)">📨 Créer et envoyer</button><button type="button" class="ob bgh" style="min-height:46px" onclick="oOffreCreate(\''+c.id+'\',false)">💾 Créer seulement</button></div></div>';
@@ -10713,7 +10713,7 @@ function oOffreCollect(c){
   m.querySelectorAll('.of-ck:checked').forEach(function(ck){var x=catById(ck.getAttribute('data-id'));if(!x)return;var q=m.querySelector('.of-q[data-id="'+x.id+'"]');lignes.push({id:x.id,ref:x.ref||'',nom:x.nom,usd:+x.usd||0,qte:Math.max(1,parseInt(q&&q.value,10)||1),ic:x.ic||'',pitch:x.pitch||'',img:x.img?(/^https?:/.test(x.img)?x.img:SITE_URL+x.img):'',tunnel:(c&&x.decouv&&DECOUV[x.decouv])?tunnelUrl(DECOUV[x.decouv].slug,c):''});});
   var part=(document.getElementById('of-part')||{}).checked&&+val('of-part-usd')>0?{usd:r2(val('of-part-usd')),type:val('of-part-type')||'avance',par:PARTNER_NOM()}:null;
   var rib=(document.getElementById('of-rib')||{}).checked?Object.assign({on:true,usd:+val('of-rib-usd')>0?r2(val('of-rib-usd')):0},ribParams()):null;
-  return{lignes:lignes,frais:+P.fraisPct||0,eur:+P.eur||0,cot:!!(document.getElementById('of-cot')||{}).checked,note:(val('of-note')||'').trim().slice(0,600),validite:Math.max(1,parseInt(val('of-val'),10)||P.validite),participation:part,rib:rib};
+  return{lignes:lignes,frais:+P.fraisPct||0,eur:+P.eur||0,cot:!!(document.getElementById('of-cot')||{}).checked,note:(val('of-note')||'').trim().slice(0,4000),validite:Math.max(1,parseInt(val('of-val'),10)||P.validite),participation:part,rib:rib};
 }
 function oOffreCreate(cid,send){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=oOffreCollect(c);if(!o)return;
@@ -10752,6 +10752,17 @@ function oOffreMail(cid,oid,dejaMail){
     oT(d.client?'✉️ Offre envoyée par e-mail à '+(c.email||'')+' · copie dans votre boîte':'✉️ Copie de l\'offre dans votre boîte'+(c.email?'':' (pas d\'e-mail sur la fiche)'),'s');
     var o=(c.offres||[]).find(function(x){return x.id===oid;});if(o){o.envois=o.envois||[];o.envois.push({ts:new Date().toISOString(),canal:'mail',par:PARTNER_NOM(),auto:true});}
   }).catch(function(){oT('✉️ E-mail de l\'offre non envoyé (hors ligne ?)','w');});
+}
+// v3.73.7 — modifier le mot personnel d'une proposition déjà envoyée : même lien, la page affiche aussitôt le nouveau texte
+function oOffreNote(cid,oid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=(c.offres||[]).find(function(x){return x.id===oid;});if(!o)return;
+  var m=secuModal('ooff-note','<div style="font-weight:700;font-size:16px;margin-bottom:4px">✏️ Mot personnel de la proposition</div><div style="font-size:12.5px;color:var(--t2);margin-bottom:8px">Le lien déjà envoyé reste le même : la page affichera ce texte dès l\'enregistrement.</div><textarea class="ofc" id="ooff-note-t" style="min-height:260px;width:100%" oninput="document.getElementById(\'ooff-note-n\').textContent=this.value.length+\' / 4000\'">'+esc(o.note||'')+'</textarea><div id="ooff-note-n" style="font-size:11px;color:var(--t3);text-align:right">'+String(o.note||'').length+' / 4000</div><div style="display:flex;gap:8px;margin-top:10px"><button class="ob bgh" style="flex:1" onclick="document.getElementById(\'ooff-note\').remove()">Annuler</button><button class="ob bgold" style="flex:2" onclick="oOffreNoteOk(\''+cid+'\',\''+oid+'\')">💾 Enregistrer</button></div>',620);
+  setTimeout(function(){var t=document.getElementById('ooff-note-t');if(t)t.focus();},50);
+}
+function oOffreNoteOk(cid,oid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=(c.offres||[]).find(function(x){return x.id===oid;});if(!o)return;
+  o.note=(val('ooff-note-t')||'').trim().slice(0,4000);jrnAdd(c,'note','✏️ Mot personnel de l\'offre '+(o.num||'')+' modifié');oPush([c]);
+  var m=document.getElementById('ooff-note');if(m)m.remove();oOpenF(cid);oT('✏️ Mot enregistré — le lien affiche le nouveau texte','s');
 }
 function oOffreSet(cid,oid,st){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=(c.offres||[]).find(function(x){return x.id===oid;});if(!o)return;
