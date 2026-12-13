@@ -91,7 +91,7 @@ function diffHtml(){return DIFF.map(function(o){return'<label class="dif'+(S.dif
 function difSet(v){S.diff=v;document.querySelectorAll('.dif').forEach(function(l){l.classList.toggle('on',l.getAttribute('data-d')===v);});}
 // ── Lien « relais » : la personne envoie elle-même un lien de témoignage à quelqu'un qu'elle accompagne ──
 var RI={},RK=null;
-function relais(){post({op:'temRelaisInfo',k:RL}).then(function(d){if(!d.ok){bad('Ce lien relais n\'est plus actif. Demandez-en un nouveau à la personne qui vous l\'a envoyé.');return;}RI=d;I={tu:d.tu};relaisForm();}).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});}
+function relais(){document.title='Recueillir un témoignage — Water Life High Tech';post({op:'temRelaisInfo',k:RL}).then(function(d){if(!d.ok){bad('Ce lien relais n\'est plus actif. Demandez-en un nouveau à la personne qui vous l\'a envoyé.');return;}RI=d;I={tu:d.tu};relaisForm();}).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});}
 function relaisForm(){
   var d=RI;RK=null;
   document.getElementById('w').innerHTML='<div class="hero"><div style="font-size:42px">🤝</div><h1>Merci '+esc(d.prenom||'')+' !</h1><p>'+V('Vous accompagnez','Tu accompagnes')+' quelqu\'un qui utilise un appareil OlyLife ? '+V('Indiquez','Indique')+' son prénom et son téléphone : '+V('vous lui envoyez','tu lui envoies')+' son lien personnel pour témoigner (écrit, vocal ou vidéo), en 2 minutes.</p></div>'

@@ -2811,7 +2811,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.77.1 · 13/12';
+var APP_VERSION='v3.77.2 · 13/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -9920,7 +9920,7 @@ function oTemRelais(cid){
   if(srvNum()<3077){oT('⚠️ Le script serveur 3.77 est nécessaire pour le lien relais','w');return;}
   c.temRelais=c.temRelais||[];var r=c.temRelais.filter(function(x){return x&&!x.off;})[0],tu=!!c.registre&&c.registre!=='pro';
   if(!r){r={k:temCle(),le:new Date().toISOString(),par:PARTNER_NOM(),tu:tu,nb:0};c.temRelais.push(r);}else r.tu=tu;
-  var v=tplVars(c,'fr');v.lienRelais=SITE_URL+'recueil.html?r='+encodeURIComponent(r.k);
+  var v=tplVars(c,'fr');v.lienRelais=SITE_URL+'relais.html?r='+encodeURIComponent(r.k);   // v3.77.2 — page dédiée : aperçu WhatsApp « Recueillez un témoignage »
   var text=renderTpl(evtV(tplText('temoignage_relais'),tu),v),num=String(c.tel||'').replace(/\D/g,'');
   jrnAdd(c,'fait','🤝 Lien relais de témoignage envoyé (elle peut le transmettre aux personnes qu\'elle accompagne)');oPush([c]);
   if(num)oSendSheet('https://wa.me/'+num+'?text='+encodeURIComponent(text));
