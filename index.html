@@ -1844,6 +1844,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div class="ocard" style="padding:14px 16px;margin-bottom:12px">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <div style="flex:1;min-width:200px;font-size:13px;color:var(--t2);line-height:1.6">🎙 <b>Témoignages de nos membres</b> — écrits, audio ou vidéo, recueillis avec leur consentement. Un témoignage est une <b>expérience personnelle</b> : il ne remplace jamais un avis médical.</div>
+          <button class="ob bgold bsm" onclick="oTemAskPick()">🔗 Demander un témoignage</button>
           <button class="ob bgh bsm" onclick="oTemConsent()">📝 Formulaire de consentement</button>
         </div>
       </div>
@@ -2709,7 +2710,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(i%2===0)c.evenements=[{id:'ev_demo1',statut:i%4===0?'inscrit':'invite',profil:i%3===0?'sante':'part',canal:i%5===0?'mail':'wa',par:c.suiviPar,le:d(4),env:{invitation:{le:d(4),par:c.suiviPar,canal:'wa'}}}];
     else if(i%3===0)c.evenements=[{id:'ev_demo2',statut:'invite',profil:'affaires',canal:'wa',par:c.suiviPar,le:d(1)}];
   });
-  var CFGD={evenements:[EV1,EV2],srv:'3.73',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var CFGD={evenements:[EV1,EV2],srv:'3.76',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
   var USERS_D=EQUIPE.slice();
   function payload(){
     var cp=function(x){return JSON.parse(JSON.stringify(x));},cfg=cp(CFGD);
@@ -2809,7 +2810,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.75 · 13/12';
+var APP_VERSION='v3.76 · 13/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3823,6 +3824,9 @@ var MSG_DEFAULTS={};
     t:'Bonjour {prenom},\n\nJe reviens vers vous au sujet de la proposition que je vous ai envoyée il y a {jours} jours : {lienOffre}\n\nAvez-vous eu le temps d\'y jeter un œil ? Je suis disponible pour en parler.{?lienRdv: Un créneau ici : {lienRdv}}\n\nBelle journée,\n{moi}'};
   MSG_DEFAULTS.temoignage_envoi={g:'Prospect',l:'Envoi d\'un témoignage (lien personnel)',vars:['prenom','temTitre','temOrigine','lienTemoignage','lienRdv','moi'],
     t:'Bonjour {prenom},\n\nComme promis, voici un témoignage qui rejoint ce dont nous avons parlé : {temTitre}.\nIl vient {temOrigine}.\n\n👉 {lienTemoignage}\n\nC\'est une expérience personnelle, elle ne remplace pas un avis médical — mais je trouvais utile de vous la partager. Je reste à votre disposition pour en parler.{?lienRdv: Un créneau ici : {lienRdv}}\n\nBelle journée,\n{moi}'};
+  // v3.76 — demande de témoignage par lien personnel ({v:vous|tu} selon le registre de la fiche)
+  MSG_DEFAULTS.temoignage_demande={g:'Client',l:'Demande de témoignage (lien personnel : écrit, vocal ou vidéo)',vars:['prenom','lienRecueil','moi'],
+    t:'Bonjour {prenom} 🙂\n\n{v:Votre|Ton} expérience compte beaucoup pour nous ! {v:Accepteriez-vous|Accepterais-tu} de la partager en quelques mots ? Un petit texte, un message vocal ou une courte vidéo : comme {v:vous le préférez|tu préfères}, en 2 minutes, depuis {v:votre|ton} téléphone.\n\n👉 {lienRecueil}\n\n{v:Vous choisissez|Tu choisis} comment {v:votre|ton} prénom apparaît (ou en anonyme), et rien n\'est publié sans {v:votre|ton} accord.\n\nMerci du fond du cœur 💚\n{moi}'};
   // v3.30 — invitation Zoom (salle personnelle du gestionnaire, tous canaux)
   MSG_DEFAULTS.zoom_aide_install={g:'Rendez-vous',l:'Zoom — mode d\'emploi pour une première visio (ajouté à l\'invitation si coché)',vars:['telMoi'],
     t:'📲 Première visio Zoom ? Voici comment faire, c\'est gratuit et sans compte à créer :\n• Sur téléphone / tablette : installez l\'application « Zoom Workplace » depuis l\'App Store (iPhone) ou le Play Store (Android), puis touchez simplement le lien ci-dessus au moment du rendez-vous.\n• Sur ordinateur : cliquez sur le lien, puis « Ouvrir Zoom » (ou « Rejoindre depuis votre navigateur » si rien ne s\'installe).\n• Entrez votre prénom, autorisez le micro et la caméra, et vous y êtes 🙂\n💡 Testez 10 minutes avant si vous le souhaitez : le lien fonctionne déjà, vous attendrez dans la salle.{?telMoi: En cas de souci, appelez-moi au {telMoi}.}'};
@@ -9694,7 +9698,7 @@ function oTemSave(){
   jrnAdd(c,'note',temIcon(type)+' Témoignage '+(isNew?'recueilli':'mis à jour')+(t.appareil?' — '+t.appareil.split('(')[0].trim():'')+' · '+(statut==='publie'?'publié':statut==='avalider'?'à valider':'brouillon')+(consent?' · consentement OK':' · sans consentement'));
   oPush([c]);oTemClose();oOpenF(cid);emojiBurst(['🎙','💚','✨','🌿']);oT('🎙 Témoignage enregistré','s');
 }
-function oTemDel(){var cid=val('tem-cid'),tid=val('tem-id'),c=OC.find(function(x){return x.id===cid;});if(!c||!tid||!confirm('Supprimer ce témoignage ?'))return;c.temoignages=(c.temoignages||[]).filter(function(x){return x.id!==tid;});oPush([c]);oTemClose();oOpenF(cid);}
+function oTemDel(){var cid=val('tem-cid'),tid=val('tem-id'),c=OC.find(function(x){return x.id===cid;});if(!c||!tid||!confirm('Supprimer ce témoignage ?'))return;c.temoignages=(c.temoignages||[]).filter(function(x){return x.id!==tid;});c.temSuppr=(c.temSuppr||[]).concat([tid]).slice(-50);oPush([c]);oTemClose();oOpenF(cid);}
 function oTemRec(){
   var btn=document.getElementById('tem-rec');
   if(TEM_REC&&TEM_REC.state==='recording'){TEM_REC.stop();return;}
@@ -9802,6 +9806,35 @@ function temCandidats(){
 }
 function temUrl(key){return SITE_URL+'temoignage.html?t='+encodeURIComponent(key)+(USER&&USER.pubToken?'&r='+encodeURIComponent(USER.pubToken):'');}
 var TEM_SEND_F={besoin:'',app:''};
+// ── v3.76 — demander un témoignage : un lien personnel, envoyé par WhatsApp, Telegram, Signal, SMS, e-mail… ──
+//    la personne dépose un texte, un message vocal ou une vidéo ; il arrive « à valider » sur sa fiche
+function temRecueilUrl(k){return SITE_URL+'recueil.html?k='+encodeURIComponent(k);}
+function oTemAsk(cid,relance){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;
+  if(srvNum()<3076){oT('⚠️ Le script serveur 3.76 est nécessaire pour recevoir les témoignages par lien','w');return;}
+  c.temDemandes=c.temDemandes||[];var d=c.temDemandes.filter(function(x){return!x.recuLe;}).slice(-1)[0];
+  var tu=!!c.registre&&c.registre!=='pro';
+  if(!d){var a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',k='';for(var i=0;i<16;i++)k+=a.charAt(Math.floor(Math.random()*a.length));d={k:k,le:new Date().toISOString(),par:PARTNER_NOM(),tu:tu};c.temDemandes.push(d);}
+  else{d.tu=tu;if(relance)d.relanceLe=new Date().toISOString();}
+  var v=tplVars(c,'fr');v.lienRecueil=temRecueilUrl(d.k);
+  var text=renderTpl(evtV(tplText('temoignage_demande'),tu),v),num=String(c.tel||'').replace(/\D/g,'');
+  jrnAdd(c,'fait','🔗 '+(relance?'Relance de la demande':'Demande')+' de témoignage (lien personnel : écrit, vocal ou vidéo)');oPush([c]);
+  if(num)oSendSheet('https://wa.me/'+num+'?text='+encodeURIComponent(text));
+  else if(c.email)sendVia('mail','',text,c.email);
+  else sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message et lien copiés');
+  oOpenF(cid);
+}
+// Depuis l'écran Témoignages : choisir la personne
+function oTemAskPick(){
+  secuModal('otem-ask','<div style="font-weight:700;font-size:16px;margin-bottom:4px">🔗 Demander un témoignage</div><div style="font-size:12.5px;color:var(--t2);margin-bottom:8px">Choisissez la personne : elle reçoit un lien personnel pour déposer un texte, un message vocal ou une vidéo. Le témoignage arrive « à valider » sur sa fiche.</div><input class="ofc" id="otem-ask-q" placeholder="Nom, prénom ou téléphone…" autocomplete="off" oninput="oTemAskList()"><div id="otem-ask-l" style="margin-top:8px;max-height:52vh;overflow:auto"></div>',560);
+  oTemAskList();setTimeout(function(){var i=document.getElementById('otem-ask-q');if(i)i.focus();},60);
+}
+function oTemAskList(){
+  var q=normStr(val('otem-ask-q')||''),l=OC.filter(function(c){return!q||normStr((c.prenom||'')+' '+(c.nom||'')+' '+(c.tel||'')).indexOf(q)>=0;});
+  l.sort(function(a,b){var ea=(a.produits||[]).length?0:1,eb=(b.produits||[]).length?0:1;return ea-eb||String(a.nom||'').localeCompare(String(b.nom||''));});
+  var box=document.getElementById('otem-ask-l');if(!box)return;
+  box.innerHTML=l.slice(0,60).map(function(c){var d=(c.temDemandes||[]).slice(-1)[0],tm=(c.temoignages||[]).length;return'<div style="display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--bd)"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc((c.prenom||'')+' '+(c.nom||''))+'</b><div style="font-size:11.5px;color:var(--t3)">'+esc(((c.produits||[])[0]||'').split('(')[0])+(tm?' · 🎙 '+tm+' témoignage'+(tm>1?'s':''):'')+(d?' · '+(d.recuLe?'✅ reçu':'🔗 demandé le '+fD(d.le.slice(0,10))):'')+'</div></div><button class="ob bgold bsm" onclick="document.getElementById(\'otem-ask\').remove();oTemAsk(\''+c.id+'\')">🔗 Envoyer</button></div>';}).join('')||'<div style="font-size:12.5px;color:var(--t3);padding:8px">Aucune personne trouvée.</div>';
+}
 function oTemSendOpen(cid){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;
   var old=document.getElementById('otemsend');if(old)old.remove();
@@ -10520,7 +10553,9 @@ function accHtml(c){
   var tems=c.temoignages||[];
   rows+=tems.map(function(t){return'<div class="acc-row"><span class="em">'+temIcon(t.type)+'</span><div class="b">'+(t.texte?'« '+esc(t.texte.length>120?t.texte.slice(0,120)+'…':t.texte)+' »':(t.type==='video'?'Vidéo':'Audio')+(t.url?'':' — média manquant'))+'<small>'+fD(t.date)+' · '+esc((t.appareil||'').split('(')[0].trim())+' · '+(t.statut==='publie'?(temPublishable(t)?'✅ publié':'⚠️ consentement incomplet'):t.statut==='avalider'?'⏳ à valider':'brouillon')+'</small></div><div class="acts"><button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\',\''+t.id+'\')">✏️</button>'+(temPublishable(t)?'<button class="ob bwa bsm" onclick="oTemShare(\''+c.id+'\',\''+t.id+'\')">💬 Partager</button>':'')+'</div></div>';}).join('');
   var sim=temSimilaires(c);
-  rows+='<div class="acc-row"><span class="em">🎙</span><div class="b" style="color:var(--t3)">'+(tems.length?'':'Aucun témoignage recueilli pour l\'instant. ')+(sim.length?'<b style="color:var(--tx)">'+sim.length+' témoignage'+(sim.length>1?'s':'')+' publié'+(sim.length>1?'s':'')+'</b> d\'autres membres sur le même appareil — utile pour un prospect.':'')+'</div><div class="acts"><button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\')">➕ Témoignage</button>'+(temCandidats().length?'<button class="ob bwa bsm" onclick="oTemSendOpen(\''+c.id+'\')">📨 Envoyer un témoignage'+((c.temRecus||[]).length?' ('+c.temRecus.length+')':'')+'</button>':'')+(sim.length?'<button class="ob bgh bsm" onclick="TEM_F={type:\'\',app:\''+esc((c.produits||[])[0]||'')+'\',theme:\'\',statut:\'publie\'};oClose();oSw(\'temoignages\')">👀 Voir</button>':'')+'</div></div>';
+  var dmd=(c.temDemandes||[]).slice(-1)[0];   // v3.76 — suivi de la dernière demande de témoignage
+  if(dmd)rows+='<div class="acc-row"><span class="em">🔗</span><div class="b">Demande de témoignage envoyée le '+fD(dmd.le.slice(0,10))+(dmd.par?' par '+esc(dmd.par):'')+'<small>'+(dmd.recuLe?'✅ témoignage reçu le '+fD(dmd.recuLe.slice(0,10))+' — à valider ci-dessus':dmd.ouvertLe?'👁 lien ouvert le '+fD(dmd.ouvertLe.slice(0,10))+' — pas encore déposé':'⏳ lien pas encore ouvert')+'</small></div><div class="acts">'+(dmd.recuLe?'':'<button class="ob bgh bsm" onclick="oTemAsk(\''+c.id+'\',1)">🔁 Relancer</button>')+'</div></div>';
+  rows+='<div class="acc-row"><span class="em">🎙</span><div class="b" style="color:var(--t3)">'+(tems.length?'':'Aucun témoignage recueilli pour l\'instant. ')+(sim.length?'<b style="color:var(--tx)">'+sim.length+' témoignage'+(sim.length>1?'s':'')+' publié'+(sim.length>1?'s':'')+'</b> d\'autres membres sur le même appareil — utile pour un prospect.':'')+'</div><div class="acts"><button class="ob bgold bsm" onclick="oTemAsk(\''+c.id+'\')">🔗 Demander son témoignage</button><button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\')">➕ Témoignage</button>'+(temCandidats().length?'<button class="ob bwa bsm" onclick="oTemSendOpen(\''+c.id+'\')">📨 Envoyer un témoignage'+((c.temRecus||[]).length?' ('+c.temRecus.length+')':'')+'</button>':'')+(sim.length?'<button class="ob bgh bsm" onclick="TEM_F={type:\'\',app:\''+esc((c.produits||[])[0]||'')+'\',theme:\'\',statut:\'publie\'};oClose();oSw(\'temoignages\')">👀 Voir</button>':'')+'</div></div>';
   return'<div class="od-section"><div class="od-sec-ttl tog" onclick="this.parentElement.classList.toggle(\'clps\')">🌿 Accompagnement — précautions · fiche conseils · témoignage</div><div class="od-bd">'+rows+'</div></div>';
 }
 

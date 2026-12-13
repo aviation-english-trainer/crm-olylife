@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
+var SRV_VERSION = '3.76';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
+var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
 var SRV_VERSION_371 = '3.71';   // v3.71 — billets QR, scan à l'accueil, remerciement automatique avec lien découverte personnel
@@ -1017,6 +1018,79 @@ function doPost(e) {
         var vpBl = vpF.getBlob(); return out_({ ok: true, mime: vpBl.getContentType() || 'video/mp4', data: Utilities.base64Encode(vpBl.getBytes()) });
       } catch (vpe) { return out_({ ok: false, error: 'lecture' }); }
     }
+    // ── v3.76 — recueil de témoignage : page publique recueil.html?k=<lien personnel> (écrit, vocal ou vidéo) ──
+    if (op === 'temRecueilInfo') {
+      var ri = temDemande_(db, req.k); if (!ri) return out_({ ok: false, error: 'lien' });
+      if (!ri.d.ouvertLe) { ri.d.ouvertLe = now_(); saveDB_(db); }
+      var riPr = String(ri.c.prenom || '').split(/[\s,]+/)[0]; if (riPr && riPr === riPr.toUpperCase()) riPr = riPr.charAt(0) + riPr.slice(1).toLowerCase();
+      var riApp = (ri.c.produits || []).map(function (p) { return String(p).split('(')[0].replace(/^OlyLife\s+/i, '').trim(); }).filter(Boolean);
+      (ri.c.comptes || []).forEach(function (k) { (k.produits || []).forEach(function (p) { var n = String(p).split('(')[0].replace(/^OlyLife\s+/i, '').trim(); if (n && riApp.indexOf(n) < 0) riApp.push(n); }); });
+      var riU = usersByNoms_(db, [ri.d.par])[0];
+      return out_({ ok: true, prenom: riPr, tu: !!ri.d.tu, appareils: riApp.slice(0, 8), par: String(ri.d.par || ADMIN_NOM).split(' ')[0], parPhoto: (riU && riU.photo && String(riU.photo).length < 200000) ? riU.photo : '', deja: !!ri.d.recuLe });
+    }
+    if (op === 'temRecueilPart') {
+      var rp = temDemande_(db, req.k); if (!rp) return out_({ ok: false, error: 'lien' });
+      lock.releaseLock();
+      try {
+        var rpN = parseInt(req.n, 10) || 0, rpI = parseInt(req.i, 10) || 0, rpU = String(req.uid || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 30);
+        // Envoi « reprenable » directement dans Google Drive (morceaux de 512 Ko, dans l'ordre) : rien n'est recollé en mémoire côté serveur
+        var RP_PART = 524288, rpSize = parseInt(req.size, 10) || 0;
+        if (!rpU || rpN < 1 || rpN > 60 || rpI < 0 || rpI >= rpN || rpSize < 1) return out_({ ok: false, error: 'morceau' });
+        if (rpSize > 25 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd' });
+        var rpB = Utilities.base64Decode(req.data || ''), rpDeb = rpI * RP_PART, rpFin = rpDeb + rpB.length - 1;
+        if (!rpB.length || (rpI < rpN - 1 && rpB.length !== RP_PART) || rpFin >= rpSize || (rpI === rpN - 1 && rpFin !== rpSize - 1)) return out_({ ok: false, error: 'morceau' });
+        var rpC = CacheService.getScriptCache(), rpCk = 'trp_' + rp.d.k + '_' + rpU, rpSess = rpC.get(rpCk), rpTok = ScriptApp.getOAuthToken();
+        var rpMime = String(req.mime || 'video/webm').replace(/[^\w\/.+-]/g, '').slice(0, 60) || 'video/webm';
+        if (rpI === 0 || !rpSess) {
+          if (rpI !== 0) return out_({ ok: false, error: 'session' });
+          var tIt = DriveApp.getFoldersByName('CRM OlyLife — Témoignages'), tF = tIt.hasNext() ? tIt.next() : DriveApp.createFolder('CRM OlyLife — Témoignages');
+          var rpNom = ((rp.c.prenom || '') + '_' + (rp.c.nom || '')).replace(/[^\w-]+/g, '_').slice(0, 40);
+          var rpExt = /video\/mp4/.test(rpMime) ? '.mp4' : /quicktime/.test(rpMime) ? '.mov' : /mpeg/.test(rpMime) ? '.mp3' : /mp4|m4a|aac/.test(rpMime) ? '.m4a' : /wav/.test(rpMime) ? '.wav' : /ogg/.test(rpMime) ? '.ogg' : '.webm';
+          var rpInit = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', { method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+            headers: { Authorization: 'Bearer ' + rpTok, 'X-Upload-Content-Type': rpMime, 'X-Upload-Content-Length': String(rpSize) },
+            payload: JSON.stringify({ name: 'temoignage_' + rpNom + '_' + Date.now() + rpExt, parents: [tF.getId()], mimeType: rpMime }) });
+          var rpH = rpInit.getAllHeaders(); rpSess = rpH.Location || rpH.location;
+          if (!rpSess) { Logger.log('recueil init ' + rpInit.getResponseCode() + ' ' + rpInit.getContentText().slice(0, 300)); return out_({ ok: false, error: 'envoi' }); }
+          rpC.put(rpCk, rpSess, 21600);
+        }
+        var rpR = UrlFetchApp.fetch(rpSess, { method: 'put', contentType: rpMime, payload: rpB, muteHttpExceptions: true, followRedirects: false,
+          headers: { Authorization: 'Bearer ' + rpTok, 'Content-Range': 'bytes ' + rpDeb + '-' + rpFin + '/' + rpSize } });
+        var rpCode = rpR.getResponseCode();
+        if (rpCode === 308) return out_({ ok: true, recu: rpI + 1 });
+        if (rpCode !== 200 && rpCode !== 201) { Logger.log('recueil morceau ' + rpI + ' : ' + rpCode + ' ' + rpR.getContentText().slice(0, 300)); return out_({ ok: false, error: 'envoi' }); }
+        var rpId = (JSON.parse(rpR.getContentText() || '{}').id) || ''; rpC.remove(rpCk);
+        if (!rpId) return out_({ ok: false, error: 'envoi' });
+        try { DriveApp.getFileById(rpId).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (se9) {}
+        return out_({ ok: true, id: rpId, url: 'https://drive.google.com/file/d/' + rpId + '/preview' });
+      } catch (rpe) { return out_({ ok: false, error: 'envoi' }); }
+    }
+    if (op === 'temRecueilSend') {
+      var rs = temDemande_(db, req.k); if (!rs) return out_({ ok: false, error: 'lien' });
+      var rsC = CacheService.getScriptCache(), rsK = 'trs_' + rs.d.k, rsN = parseInt(rsC.get(rsK) || '0', 10) + 1; rsC.put(rsK, String(rsN), 3600); if (rsN > 6) return out_({ ok: false, error: 'trop' });
+      var rsType = ['ecrit', 'audio', 'video'].indexOf(req.type) >= 0 ? req.type : 'ecrit', rsTxt = String(req.texte || '').trim().slice(0, 5000);
+      var rsMedia = String(req.mediaId || '').replace(/[^\w-]/g, '');
+      if (rsType === 'ecrit' && rsTxt.length < 10) return out_({ ok: false, error: 'texte' });
+      if (rsType !== 'ecrit' && !rsMedia) return out_({ ok: false, error: 'media' });
+      if (!req.consent) return out_({ ok: false, error: 'consent' });
+      var rsApp = (Array.isArray(req.appareils) ? req.appareils : []).map(function (x) { return String(x).slice(0, 60); }).slice(0, 8);
+      var rsNow = now_(), t = { id: 'tm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), source: 'lien', creePar: 'lien personnel (' + (rs.d.par || '') + ')', type: rsType, appareil: rsApp[0] || '', appareils: rsApp, theme: '', date: rsNow.slice(0, 10), texte: rsTxt,
+        url: rsMedia ? 'https://drive.google.com/file/d/' + rsMedia + '/preview' : '', media: rsMedia ? 'drive' : '', consent: true, consentDate: rsNow.slice(0, 10), consentMode: 'lien', affich: ['prenom', 'initiales', 'anonyme'].indexOf(req.affich) >= 0 ? req.affich : 'prenom', visage: !!req.visage, statut: 'avalider', photos: [], besoins: [], depuis: String(req.depuis || '').slice(0, 60), recueilLe: rsNow, majLe: rsNow.slice(0, 10), majPar: 'la personne (lien)' };
+      rs.c.temoignages = rs.c.temoignages || []; rs.c.temoignages.push(t); rs.d.recuLe = rsNow;
+      var rsNom = ((rs.c.prenom || '') + ' ' + (rs.c.nom || '')).trim(), rsIc = rsType === 'audio' ? '🎙' : rsType === 'video' ? '🎬' : '✍️';
+      rs.c.journal = rs.c.journal || []; rs.c.journal.push({ id: 'j_' + Date.now() + '_t', ts: rsNow, auteur: 'système', role: 'systeme', type: 'systeme', texte: rsIc + ' Témoignage ' + (rsType === 'ecrit' ? 'écrit' : rsType === 'audio' ? 'vocal' : 'vidéo') + ' déposé par ' + rsNom + ' via son lien — à valider avant publication' });
+      rs.c.lastActivity = rsNow; saveDB_(db);
+      try {
+        var rsDest = usersByNoms_(db, [rs.d.par]); if (!rsDest.length) rsDest = [{ id: 'root' }];
+        var rsUrl = APP_PUBLIC_URL + '?go=c:' + encodeURIComponent(rs.c.id);
+        pushSend_(db, rsDest, rsIc + ' Nouveau témoignage de ' + rsNom, 'Déposé via son lien — à relire et valider avant publication.', rsUrl);
+        var rsM = rsDest.map(function (u) { return u.id === 'root' ? MON_EMAIL : userMail_((db.users || []).filter(function (x) { return x.id === u.id; })[0] || u); }).filter(Boolean);
+        if (rsM.length) MailApp.sendEmail({ to: rsM.join(','), subject: rsIc + ' Nouveau témoignage de ' + rsNom + ' — à valider', name: 'CRM OlyLife — WLHT',
+          htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p>' + rsIc + ' <b>' + h_(rsNom) + '</b> vient de déposer son témoignage ' + (rsType === 'ecrit' ? 'écrit' : rsType === 'audio' ? '<b>vocal</b>' : '<b>vidéo</b>') + ' via son lien personnel' + (rsApp.length ? ' (' + h_(rsApp.join(', ')) + ')' : '') + '.</p>'
+            + (rsTxt ? '<blockquote style="border-left:3px solid #C9A84C;margin:10px 0;padding:6px 12px;background:#FFFBEF">' + h_(rsTxt).replace(/\n/g, '<br>') + '</blockquote>' : '') + (t.url ? '<p><a href="' + t.url.replace('/preview', '/view') + '">▶ Écouter / regarder</a></p>' : '')
+            + '<p>Affichage souhaité : ' + (t.affich === 'anonyme' ? 'anonyme' : t.affich === 'initiales' ? 'initiales' : 'prénom') + ' · accord de diffusion donné' + (rsType !== 'ecrit' ? ' · ' + (t.visage ? 'accepte que son visage / sa voix soient diffusés' : 'visage / voix : NON — usage interne ou à flouter') : '') + '.</p><p>Il est enregistré « à valider » : relisez-le avant de le publier (pas d\'allégation de santé). <a href="' + rsUrl + '">Ouvrir sa fiche</a></p></div>' });
+      } catch (rse) { Logger.log('témoignage reçu : ' + rse); }
+      return out_({ ok: true });
+    }
     // ── v3.71 — billet d'entrée public : billet.html?t=<code> (rien de confidentiel : prénom, événement) ──
     if (op === 'billet') {
       var bt = evtTok_(db, req.t); if (!bt || !bt.e) return out_({ ok: false, error: 'billet' });
@@ -1343,6 +1417,7 @@ function doPost(e) {
               if (user.id !== 'root') secuAlert_(db, 'wallet_' + merged.id, 'adresse de wallet modifiée sur la fiche de ' + qui66, '<p><b>' + h_(user.nom) + '</b> a ' + (wa1 ? 'remplacé' : 'effacé') + ' l\'adresse de wallet USDT de <b>' + h_(qui66) + '</b>.</p><p>Ancienne : <code>' + h_(wa0) + '</code><br>Nouvelle : <code>' + h_(wa1 || '—') + '</code></p><p>Une adresse de wallet ne change presque jamais. Vérifiez auprès de la personne elle-même (par téléphone) avant toute demande de retrait.</p>', 600); }
           } catch (we) {}
           try { var oldAv = db.contacts[idx].avances || []; (merged.avances || []).forEach(function (a) { if (!a) return; for (var oi = 0; oi < oldAv.length; oi++) if (oldAv[oi].id === a.id) { if (oldAv[oi].notifLe) { a.notifLe = oldAv[oi].notifLe; a.notifA = oldAv[oi].notifA || []; a.notifier = false; } if (oldAv[oi].sent && !(a.sent && Object.keys(a.sent).length)) a.sent = oldAv[oi].sent; break; } }); } catch (pe) {}   // v3.18 — les marques d'envoi du serveur (annonce, rappels) ne sont jamais écrasées par une copie périmée de l'app
+          try { temMergeServeur_(db.contacts[idx], merged); } catch (me76) {}   // v3.76 — témoignages reçus par le lien : jamais effacés par une copie périmée
           try { evtMergeServeur_(db.contacts[idx], merged); } catch (me71) {}   // v3.71 — présence scannée et remerciement automatique : jamais écrasés par une copie périmée
           db.contacts[idx] = merged;
           // v3.15 — bascule automatique de campagne quand le statut change (filet de sécurité, l'app le fait déjà)
@@ -2374,6 +2449,17 @@ function evtTok_(db, t) {
 }
 function evtQrNew_() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '', u = Utilities.getUuid().replace(/-/g, ''); for (var i = 0; i < 8; i++) s += a.charAt(parseInt(u.substr(i * 2, 2), 16) % a.length); return s; }
 // Une copie de fiche envoyée par l'app ne doit pas effacer ce que le serveur a noté (scan, envoi automatique)
+// v3.76 — témoignages déposés par la personne elle-même (lien personnel) : gardés si l'app envoie une copie qui ne les a pas encore
+function temMergeServeur_(old, nw) {
+  var ot = (old.temoignages || []).filter(function (t) { return t && t.source === 'lien'; }), sup = nw.temSuppr || [];
+  if (ot.length) { nw.temoignages = Array.isArray(nw.temoignages) ? nw.temoignages : []; ot.forEach(function (t) { if (sup.indexOf(t.id) < 0 && !nw.temoignages.some(function (x) { return x && x.id === t.id; })) nw.temoignages.push(t); }); }
+  var od = old.temDemandes || []; if (od.length) { nw.temDemandes = Array.isArray(nw.temDemandes) ? nw.temDemandes : []; od.forEach(function (d) { var n = nw.temDemandes.filter(function (x) { return x && x.k === d.k; })[0]; if (!n) nw.temDemandes.push(d); else { if (d.recuLe && !n.recuLe) n.recuLe = d.recuLe; if (d.ouvertLe && !n.ouvertLe) n.ouvertLe = d.ouvertLe; } }); }
+}
+function temDemande_(db, k) {
+  k = String(k || '').replace(/[^A-Za-z0-9]/g, ''); if (k.length < 10) return null;
+  for (var i = 0; i < (db.contacts || []).length; i++) { var c = db.contacts[i], d = (c.temDemandes || []).filter(function (x) { return x && x.k === k; })[0]; if (d) return { c: c, d: d }; }
+  return null;
+}
 function evtMergeServeur_(old, nw) {
   var ol = old.evenements || []; if (!ol.length || !Array.isArray(nw.evenements)) return;
   nw.evenements.forEach(function (p) {
