@@ -1958,7 +1958,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
               <div class="adm-f"><label>Taux indicatif : 1 USD = … €</label><input type="number" id="adm-of-eur" min="0" step="0.001"></div>
               <div class="adm-f"><label>Validité d'une offre (jours)</label><input type="number" id="adm-of-val" min="1"></div>
             </div>
-            <div class="adm-f" style="margin-top:8px"><label>Mention de responsabilité (pied de l'offre) — {moi} = la personne qui propose</label><textarea id="adm-of-pied" style="min-height:90px"></textarea></div></div>
+            <div class="adm-f" style="margin-top:8px"><label>Mention de responsabilité (pied de l'offre) — {moi} = la personne qui propose</label><textarea id="adm-of-pied" style="min-height:90px"></textarea></div><div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#FFF7E8;border:1px solid #F0D9A8"><b style="font-size:13px">🇨🇮 Devis Côte d'Ivoire (transitaire, espèces)</b><div class="ofg2" style="gap:8px;margin-top:6px"><div class="adm-f"><label>Tarif transitaire (FCFA par kilo entamé)</label><input type="number" id="adm-ci-kg" min="0" step="500"></div><div class="adm-f"><label>Acompte à la commande (%)</label><input type="number" id="adm-ci-ac" min="0" max="100" step="5"></div></div><div style="font-size:11.5px;color:var(--t3);margin-top:4px">Tout compris : dépôt chez le transitaire, envoi, dédouanement, récupération, livraison. Poids des colis : colonne « Kg colis » du catalogue ci-dessus. Total arrondi à 10 000 FCFA ; 1 € = 655,957 FCFA.</div></div></div>
         </div>
         <div class="adm-save"><button class="ob bgold" style="min-height:46px" onclick="admSaveParams()">💾 Enregistrer le catalogue</button></div>
       </div>
@@ -2809,7 +2809,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.74 · 13/12';
+var APP_VERSION='v3.75 · 13/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -10685,6 +10685,20 @@ function finLignes(T){var l=['4 × '+(Math.round(T/4*100)/100).toLocaleString('f
 function offreUrl(o){return SITE_URL+'offre.html?t='+encodeURIComponent(o.tok);}
 // v3.62 — compte de l'association pour un règlement (total ou partiel) par virement
 var RIB_WLHT={titulaire:'WaterLifeHighTech',iban:'FR76 1695 8000 0134 5533 3421 438',bic:'QNTOFRP1XXX',banque:'Qonto (Olinda SAS)',adresse:'60 rue François 1er, 75008 Paris'};
+// ── v3.75 — Devis Côte d'Ivoire : transport par transitaire au kilo entamé, total en FCFA arrondi à 10 000, espèces 60 % / 40 % ──
+var XOF_EUR=655.957;   // parité fixe euro / franc CFA (UEMOA)
+function ciParams(){var P=CFG&&CFG.params||{};return Object.assign({tarifKg:20000,acomptePct:60,arrondi:10000},P.ci||{});}
+function ciContact(c){return!!c&&(/c[oô]te.?d.?ivoire|ivoir/i.test((c.pays||'')+' '+(c.livPays||''))||/^\+?225/.test(String(c.tel||'').replace(/[\s.]/g,'')));}
+function xofArr(n){var a=ciParams().arrondi||10000;return Math.round(n/a)*a;}
+function fXOF(n){return Math.round(n).toLocaleString('fr-FR')+' FCFA';}
+// o.lignes (+ poids par ligne) → détail FCFA
+function ciCalc(o,kgs){
+  var C=ciParams(),t=offreTot(o),taux=(+o.eur||0.9)*XOF_EUR,colis=[],kgBrut=0,manque=[];
+  (o.lignes||[]).forEach(function(l){var k=+((kgs&&kgs[l.id])||(catById(l.id)||{}).kg||0);if(!(k>0))manque.push(l.nom.replace(/^OlyLife\s+/i,''));colis.push({id:l.id,nom:l.nom,kg:k,qte:+l.qte||1});kgBrut+=k*(+l.qte||1);});
+  var kg=Math.ceil(kgBrut-1e-9),transport=kg*(+C.tarifKg||0),produits=t.total*taux,total=xofArr(produits+transport),acompte=xofArr(total*(+C.acomptePct||0)/100);
+  return{on:true,taux:Math.round(taux*100)/100,colis:colis,kgBrut:Math.round(kgBrut*100)/100,kg:kg,tarifKg:+C.tarifKg||0,transportXof:transport,produitsXof:Math.round(produits),totalXof:total,acomptePct:+C.acomptePct||0,acompteXof:acompte,soldeXof:total-acompte,manque:manque};
+}
+var OFFRE_PIED_CI='Proposition établie par {moi}, distributeur indépendant OlyLife, sous sa seule responsabilité. Les appareils sont vendus et facturés par OlyLife ; la commande est passée sur le back-office OlyLife par votre conseiller, qui assure l\'acheminement jusqu\'à vous par son transitaire (envoi, dédouanement, livraison). Montants en francs CFA, convertis au taux indiqué et arrondis à 10 000 FCFA. Règlement en espèces contre reçu : acompte à la commande, solde à la livraison.';
 function ribParams(){var P=CFG&&CFG.params||{};return Object.assign({},RIB_WLHT,P.rib||{});}
 function offreTot(o){var p=0;(o.lignes||[]).forEach(function(l){p+=(+l.usd||0)*(+l.qte||1);});var f=Math.round(p*(+o.frais||0))/100;return{produits:p,frais:f,total:p+f,eur:Math.round((p+f)*(+o.eur||0)*100)/100};}
 function fUSD(n){return(Math.round(n*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:2})+' USD';}
@@ -10703,8 +10717,9 @@ function offresHtml(c){
   var rows=L.slice().sort(function(a,b){return(b.le||'').localeCompare(a.le||'');}).map(function(o){
     var st=offreStatut(c,o),sb=OFFRE_ST[st]||OFFRE_ST.brouillon,t=offreTot(o);
     var noms=(o.lignes||[]).map(function(l){return(l.qte>1?l.qte+' × ':'')+l.nom.replace(/^OlyLife\s+/i,'');}).join(', ');
-    return'<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="obdg '+sb[1]+'">'+sb[0]+'</span>'+(o.num?'<span style="font-size:11.5px;color:var(--t3)">'+esc(o.num)+'</span>':'')+'<b style="font-size:13px">'+fUSD(t.total)+'</b><span style="font-size:11.5px;color:var(--t3)">≈ '+fEUR(t.eur)+' · '+fD(o.le.slice(0,10))+' · par '+esc(o.par||'')+(o.creePar?' <span title="Proposition préparée par un membre du comité scientifique">· préparée par '+esc(o.creePar)+'</span>':'')+'</span></div>'
+    return'<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="obdg '+sb[1]+'">'+sb[0]+'</span>'+(o.num?'<span style="font-size:11.5px;color:var(--t3)">'+esc(o.num)+'</span>':'')+(o.ci&&o.ci.on?'<b style="font-size:13px">🇨🇮 '+fXOF(o.ci.totalXof)+'</b><span style="font-size:11.5px;color:var(--t3)">'+fUSD(t.total)+' + transport '+o.ci.kg+' kg · ':'<b style="font-size:13px">'+fUSD(t.total)+'</b><span style="font-size:11.5px;color:var(--t3)">≈ '+fEUR(t.eur)+' · ')+fD(o.le.slice(0,10))+' · par '+esc(o.par||'')+(o.creePar?' <span title="Proposition préparée par un membre du comité scientifique">· préparée par '+esc(o.creePar)+'</span>':'')+'</span></div>'
       +'<div style="font-size:12.5px;color:var(--t2);margin:4px 0 6px">'+esc(noms)+(o.cot?' · + adhésion WLHT':'')+(o.vueLe?' · vue le '+fWhen(o.vueLe):'')+(o.paiement&&o.paiement.mode?' · 💳 '+esc(o.paiement.mode==='mensuel'?o.paiement.mois+' × '+o.paiement.mensualite+' USD (Klarna)':o.paiement.mode==='x4'?'4 × sans frais':o.paiement.mode==='paypal'?('PayPal'+((+o.paiement.mois||1)>1?' · '+o.paiement.mois+' fois':' · une fois')):'une fois'):'')+(o.acceptLe?' · '+(o.signature&&o.signature.png?'✍️ signée':'acceptée')+' le '+fWhen(o.acceptLe)+(o.signature&&o.signature.nom?' par '+esc(o.signature.nom):'')+(o.acceptMsg?' : « '+esc(o.acceptMsg)+' »':''):'')+'</div>'+(o.signature&&o.signature.png?'<img src="'+o.signature.png+'" alt="Signature" style="max-height:48px;border:1px solid var(--bd);border-radius:8px;background:#fff;margin:0 0 6px">':'')
+      +(o.ci&&o.ci.on?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px;font-size:12px">'+(o.ci.acompteLe?'<span class="obdg bgr">💵 acompte reçu · '+fXOF(o.ci.acompteXof)+' · '+fD(o.ci.acompteLe.slice(0,10))+'</span>':'<button type="button" class="ob bgold bsm" onclick="oOffreCash(\''+c.id+'\',\''+o.id+'\',\'acompte\')">💵 Acompte reçu ('+fXOF(o.ci.acompteXof)+')</button>')+(o.ci.soldeLe?'<span class="obdg bgr">💵 solde reçu · '+fXOF(o.ci.soldeXof)+' · '+fD(o.ci.soldeLe.slice(0,10))+'</span>':(o.ci.acompteLe?'<button type="button" class="ob bgold bsm" onclick="oOffreCash(\''+c.id+'\',\''+o.id+'\',\'solde\')">💵 Solde reçu à la livraison ('+fXOF(o.ci.soldeXof)+')</button>':''))+'</div>':'')
       +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ob bwa bsm" onclick="oOffreSend(\''+c.id+'\',\''+o.id+'\')">📨 Envoyer ('+(CANAL_LBL[canalCode(c)]||'WhatsApp')+')</button><a class="ob bgh bsm" href="'+offreUrl(o)+'" target="_blank" rel="noopener">👁 Voir</a><a class="ob bgh bsm" href="'+offreUrl(o)+'&v=doc" target="_blank" rel="noopener">📄 Devis / PDF</a><button type="button" class="ob bgh bsm" onclick="sendCopy(\''+offreUrl(o)+'\',\'🔗 Lien de l\\\'offre copié\')">🔗 Copier le lien</button>'
       +(st!=='commandee'&&st!=='refusee'?'<button type="button" class="ob bgh bsm" onclick="oOffreSet(\''+c.id+'\',\''+o.id+'\',\'commandee\')">🛒 Commandée</button><button type="button" class="ob bgh bsm" onclick="oOffreSet(\''+c.id+'\',\''+o.id+'\',\'refusee\')">❌ Refusée</button>':'')
       +'<button type="button" class="ob bgh bsm" onclick="oOffreNote(\''+c.id+'\',\''+o.id+'\')">✏️ Modifier le mot</button><button type="button" class="ob bgh bsm" onclick="oOffreOpen(\''+c.id+'\',\''+o.id+'\')">📋 Dupliquer</button></div></div>';
@@ -10736,6 +10751,7 @@ function oOffreOpen(cid,dupId){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;
   if(!can('offres')){oT('Votre rôle ne permet pas de créer une offre','e');return;}
   var P=offreParams(),dup=dupId?(c.offres||[]).find(function(o){return o.id===dupId;}):null;
+  OF_KG={};OF_KG_SIG='';if(dup&&dup.ci&&dup.ci.colis)dup.ci.colis.forEach(function(x){if(x.kg>0)OF_KG[x.id]=x.kg;});
   var old=document.getElementById('ooffre');if(old)old.remove();
   var m=document.createElement('div');m.id='ooffre';m.style.cssText='position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:0';m.onclick=function(e){if(e.target===m)m.remove();};
   var cat=catList().filter(function(x){return x.actif!==false||(dup&&dup.lignes.some(function(l){return l.id===x.id;}));});
@@ -10744,8 +10760,10 @@ function oOffreOpen(cid,dupId){
     return'<label class="of-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd)"><input type="checkbox" class="of-ck" data-id="'+x.id+'" '+(dl?'checked':'')+' style="width:20px;height:20px"><span style="flex:1;font-size:13.5px"><b>'+esc(x.nom.replace(/^OlyLife\s+/i,''))+'</b>'+(x.ref?' <span style="color:var(--t3);font-size:11px">'+esc(x.ref)+'</span>':'')+(has?' <span class="obdg bgr" style="font-size:10px">déjà équipé</span>':'')+'<br><span style="color:var(--t2);font-size:12px">'+fUSD(x.usd)+(x.decouv&&DECOUV[x.decouv]?' · tunnel ✔':'')+'</span></span><input type="number" class="ofc of-q" data-id="'+x.id+'" min="1" max="9" value="'+(dl?dl.qte:1)+'" style="width:58px;text-align:center;padding:8px 4px"></label>';}).join('');
   m.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;width:100%;max-width:560px;max-height:92vh;overflow:auto">'
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">💶 Offre de commande pour '+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'ooffre\').remove()">✕</button></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px"><button type="button" class="ofilter-chip" data-dest="eu" onclick="oOffreDest(\'eu\')">🇫🇷 Europe — livraison OlyLife</button><button type="button" class="ofilter-chip" data-dest="ci" onclick="oOffreDest(\'ci\')">🇨🇮 Côte d\'Ivoire — transitaire, espèces</button></div><input type="hidden" id="of-dest" value="'+(dup?(dup.ci&&dup.ci.on?'ci':'eu'):(ciContact(c)?'ci':'eu'))+'">'
     +'<div style="font-size:12px;color:var(--t2);margin:6px 0 10px;line-height:1.5">Proposée en votre nom ('+esc(PARTNER_NOM())+(USER&&USER.memberId?' · '+esc(USER.memberId):'')+(USER&&USER.rang?' · '+esc(USER.rang):'')+'), prix de la grille OlyNation en USD, frais OlyLife estimés à '+P.fraisPct+' %, euros indicatifs (1 USD = '+P.eur+' €).'+((USER&&USER.memberId)?'':' <b>Ajoutez votre Member ID et votre rang dans Mon profil</b> pour qu\'ils figurent sur l\'offre.')+'</div>'
     +rows
+    +'<div id="of-ci" style="display:none;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FFF7E8;border:1px solid #F0D9A8;font-size:13px;line-height:1.5"><b>🚚 Transport par transitaire jusqu\'en Côte d\'Ivoire</b><div style="font-size:11.5px;color:var(--t2);margin:2px 0 6px">'+fXOF(ciParams().tarifKg)+' le kilo entamé, tout compris : dépôt chez le transitaire, envoi, dédouanement, récupération, livraison. Poids du <b>colis complet</b> (appareil, accessoires, mallette, carton).</div><div id="of-ci-kg"></div><div id="of-ci-tot" style="margin-top:6px"></div></div>'
     +'<label style="display:flex;align-items:flex-start;gap:10px;margin:14px 0 6px;padding:10px 12px;border-radius:12px;background:#FFF8E6;border:1px solid #E8C25A;font-size:13px;line-height:1.5"><input type="checkbox" id="of-cot" '+(dup?(dup.cot?'checked':''):'checked')+' style="width:20px;height:20px;margin-top:1px"><span><b>Mentionner l\'adhésion à l\'association WLHT</b> (180 € la première année) — section séparée, facultative, chaudement recommandée à celles et ceux qui veulent développer.</span></label>'
     +'<div style="margin:10px 0 6px;padding:10px 12px;border-radius:12px;background:#F3F8F4;border:1px solid var(--bd);font-size:13px;line-height:1.5">'
     +'<label style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" id="of-part" '+(dup&&dup.participation&&dup.participation.usd?'checked':'')+' style="width:20px;height:20px;margin-top:1px" onchange="oOffrePartUI()"><span><b>🤝 Je prends en charge une partie (ou la totalité)</b> du montant — avance à rembourser ou cadeau, précisé sur la proposition.</span></label>'
@@ -10757,8 +10775,29 @@ function oOffreOpen(cid,dupId){
     +'<div class="ofg2" style="gap:8px;margin-top:8px"><div><label class="ofl">Validité (jours)</label><input type="number" class="ofc" id="of-val" min="1" value="'+(dup?dup.validite:P.validite)+'"></div><div><label class="ofl">Total estimé</label><div class="ofc" id="of-tot" style="font-weight:700">—</div></div></div>'
     +'<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="ob bgold" style="flex:1;min-height:46px" onclick="oOffreCreate(\''+c.id+'\',true)">📨 Créer et envoyer</button><button type="button" class="ob bgh" style="min-height:46px" onclick="oOffreCreate(\''+c.id+'\',false)">💾 Créer seulement</button></div></div>';
   document.body.appendChild(m);
-  var upd=function(){var o=oOffreCollect();if(!o)return;var t=offreTot(o);document.getElementById('of-tot').textContent=o.lignes.length?fUSD(t.total)+' ≈ '+fEUR(t.eur):'—';document.getElementById('of-fin').innerHTML=o.lignes.length?'<b>💳 Paiement en plusieurs fois (estimation, affiché sur l\'offre)</b><br>'+finLignes(t.total).join('<br>')+'<br><span style="color:var(--t3)">+ PayPal et carte en une fois · proposé par Klarna au paiement sur le BO, à 13,99 % APR estimé (0–35,99 %)</span>':'';};
-  m.querySelectorAll('.of-ck,.of-q').forEach(function(el){el.addEventListener('change',upd);});upd();
+  m.querySelectorAll('.of-ck,.of-q').forEach(function(el){el.addEventListener('change',oOffreUpd);});oOffreDest(val('of-dest'));
+}
+var OF_KG={},OF_KG_SIG='';
+function oOffreDest(d){
+  var i=document.getElementById('of-dest');if(!i)return;i.value=d;
+  document.querySelectorAll('#ooffre [data-dest]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-dest')===d);});
+  var rb=document.getElementById('of-rib');if(rb){var lb=rb.closest('label');if(lb)lb.style.display=d==='ci'?'none':'';if(d==='ci'){rb.checked=false;oOffrePartUI();}}
+  document.getElementById('of-ci').style.display=d==='ci'?'':'none';OF_KG_SIG='';oOffreUpd();
+}
+function oOffreUpd(){
+  var o=oOffreCollect();if(!o)return;var t=offreTot(o),ci=val('of-dest')==='ci';
+  if(ci){
+    var sig=o.lignes.map(function(l){return l.id+'x'+l.qte;}).join(',');
+    if(sig!==OF_KG_SIG){OF_KG_SIG=sig;document.getElementById('of-ci-kg').innerHTML=o.lignes.length?o.lignes.map(function(l){var k=OF_KG[l.id]||(catById(l.id)||{}).kg||'';return'<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="flex:1">'+esc(l.ic||'')+' '+esc(l.nom.replace(/^OlyLife\s+/i,''))+(l.qte>1?' × '+l.qte:'')+'</span><input type="number" class="ofc of-kg" data-id="'+esc(l.id)+'" min="0" step="0.1" inputmode="decimal" value="'+(k||'')+'" placeholder="kg ?" style="width:90px" oninput="OF_KG[this.getAttribute(\'data-id\')]=+this.value||0;oOffreUpd()"><span style="font-size:12px;color:var(--t3)">kg / colis</span></div>';}).join(''):'<span style="font-size:12px;color:var(--t3)">Cochez un appareil.</span>';}
+    var x=o.ci;
+    document.getElementById('of-ci-tot').innerHTML=!o.lignes.length?'':x.manque.length?'<span style="color:#B03A2E;font-weight:600">⚖️ Indiquez le poids du colis : '+esc(x.manque.join(', '))+'</span>'+(ROLE()==='admin'?'<div style="font-size:11.5px;color:var(--t3)">Il sera retenu pour les prochains devis.</div>':''):
+      'Poids : '+String(x.kgBrut).replace('.',',')+' kg → <b>'+x.kg+' kg</b> (kilo entamé) × '+fXOF(x.tarifKg)+' = <b>'+fXOF(x.transportXof)+'</b>';
+    document.getElementById('of-tot').innerHTML=o.lignes.length&&!x.manque.length?fXOF(x.totalXof)+'<div style="font-size:11px;font-weight:400;color:var(--t3)">'+fUSD(t.total)+' + transport</div>':'—';
+    document.getElementById('of-fin').innerHTML=o.lignes.length&&!x.manque.length?'<b>💵 Règlement en espèces (affiché sur l\'offre)</b><br>Appareils, frais OlyLife compris : '+fUSD(t.total)+' ≈ '+fXOF(x.produitsXof)+' <span style="color:var(--t3)">(1 USD = '+String(x.taux).replace('.',',')+' FCFA)</span><br>Transport transitaire : '+fXOF(x.transportXof)+'<br><b>Total arrondi : '+fXOF(x.totalXof)+'</b><br>• <b>'+x.acomptePct+' % à la commande : '+fXOF(x.acompteXof)+'</b><br>• '+(100-x.acomptePct)+' % à la livraison : '+fXOF(x.soldeXof):'';
+  }else{
+    document.getElementById('of-tot').textContent=o.lignes.length?fUSD(t.total)+' ≈ '+fEUR(t.eur):'—';
+    document.getElementById('of-fin').innerHTML=o.lignes.length?'<b>💳 Paiement en plusieurs fois (estimation, affiché sur l\'offre)</b><br>'+finLignes(t.total).join('<br>')+'<br><span style="color:var(--t3)">+ PayPal et carte en une fois · proposé par Klarna au paiement sur le BO, à 13,99 % APR estimé (0–35,99 %)</span>':'';
+  }
 }
 function oOffrePartUI(){var p=document.getElementById('of-part-box'),r=document.getElementById('of-rib-box');if(p)p.style.display=document.getElementById('of-part').checked?'':'none';if(r)r.style.display=document.getElementById('of-rib').checked?'':'none';}
 function oOffreCollect(c){
@@ -10766,12 +10805,16 @@ function oOffreCollect(c){
   m.querySelectorAll('.of-ck:checked').forEach(function(ck){var x=catById(ck.getAttribute('data-id'));if(!x)return;var q=m.querySelector('.of-q[data-id="'+x.id+'"]');lignes.push({id:x.id,ref:x.ref||'',nom:x.nom,usd:+x.usd||0,qte:Math.max(1,parseInt(q&&q.value,10)||1),ic:x.ic||'',pitch:x.pitch||'',img:x.img?(/^https?:/.test(x.img)?x.img:SITE_URL+x.img):'',tunnel:(c&&x.decouv&&DECOUV[x.decouv])?tunnelUrl(DECOUV[x.decouv].slug,c):''});});
   var part=(document.getElementById('of-part')||{}).checked&&+val('of-part-usd')>0?{usd:r2(val('of-part-usd')),type:val('of-part-type')||'avance',par:PARTNER_NOM()}:null;
   var rib=(document.getElementById('of-rib')||{}).checked?Object.assign({on:true,usd:+val('of-rib-usd')>0?r2(val('of-rib-usd')):0},ribParams()):null;
-  return{lignes:lignes,frais:+P.fraisPct||0,eur:+P.eur||0,cot:!!(document.getElementById('of-cot')||{}).checked,note:(val('of-note')||'').trim().slice(0,4000),validite:Math.max(1,parseInt(val('of-val'),10)||P.validite),participation:part,rib:rib};
+  var o={lignes:lignes,frais:+P.fraisPct||0,eur:+P.eur||0,cot:!!(document.getElementById('of-cot')||{}).checked,note:(val('of-note')||'').trim().slice(0,4000),validite:Math.max(1,parseInt(val('of-val'),10)||P.validite),participation:part,rib:rib};
+  if(val('of-dest')==='ci'){o.rib=null;o.ci=ciCalc(o,OF_KG);}
+  return o;
 }
 function oOffreCreate(cid,send){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=oOffreCollect(c);if(!o)return;
   if(!o.lignes.length){oT('Cochez au moins un appareil','w');return;}
-  o.pied=String(offreParams().pied||OFFRE_PIED_DEF).replace(/\{moi\}/g,PARTNER_NOM());o.lienAdhesion=adhesionUrl(c);
+  if(o.ci&&o.ci.manque.length){oT('⚖️ Indiquez le poids du colis : '+o.ci.manque.join(', '),'w');return;}
+  if(o.ci){delete o.ci.manque;ciKgRetenir(o.ci.colis);}
+  o.pied=String(o.ci?OFFRE_PIED_CI:(offreParams().pied||OFFRE_PIED_DEF)).replace(/\{moi\}/g,PARTNER_NOM());o.lienAdhesion=adhesionUrl(c);
   o.id='of_'+Date.now().toString(36);o.tok=(function(){var a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',t='';for(var i=0;i<20;i++)t+=a.charAt(Math.floor(Math.random()*a.length));return t;})();
   o.le=new Date().toISOString();var dn=new Date(),seq=OC.reduce(function(a,x){return a+((x.offres||[]).length);},0)+1;o.num='OF'+String(dn.getFullYear()).slice(2)+('0'+(dn.getMonth()+1)).slice(-2)+'-'+('000'+seq).slice(-4);o.par=PARTNER_NOM();o.parId=USER?USER.id:'';o.memberId=(USER&&USER.memberId)||'';o.rang=(USER&&USER.rang)||'';o.statut='brouillon';o.envois=[];offreMasquer(o);   // v3.46 — comité scientifique : jamais affiché comme émetteur (le serveur met son référent)
   c.offres=c.offres||[];c.offres.push(o);
@@ -10779,12 +10822,28 @@ function oOffreCreate(cid,send){
   oPush([c]);var m=document.getElementById('ooffre');if(m)m.remove();emojiBurst(['💶','✨','🌿']);
   if(send)oOffreSend(cid,o.id);else{oOpenF(cid);oT('Offre créée — envoyez-la quand vous voulez','s');}
 }
+// Admin : les poids saisis sur un devis complètent le catalogue (prochains devis préremplis)
+function ciKgRetenir(colis){
+  if(ROLE()!=='admin'||!colis)return;var L=catList(),ch=false;
+  colis.forEach(function(x){var it=L.find(function(y){return y.id===x.id;});if(it&&x.kg>0&&+it.kg!==x.kg){it.kg=x.kg;ch=true;}});
+  if(!ch)return;var P=CFG.params||{};P.offreCat=L;CFG.params=P;oSaveCache();oPost_({op:'saveConfig',config:{params:P}});oT('⚖️ Poids retenu pour les prochains devis','s');
+}
+// Espèces : acompte puis solde encaissés (trace sur la fiche)
+function oOffreCash(cid,oid,quoi){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=(c.offres||[]).find(function(x){return x.id===oid;});if(!o||!o.ci)return;
+  var m=quoi==='acompte'?o.ci.acompteXof:o.ci.soldeXof;if(!confirm((quoi==='acompte'?'Acompte':'Solde')+' de '+fXOF(m)+' reçu en espèces ?'))return;
+  o.ci[quoi+'Le']=new Date().toISOString();o.ci[quoi+'Par']=PARTNER_NOM();
+  jrnAdd(c,'fait','💵 '+(quoi==='acompte'?'Acompte':'Solde')+' reçu en espèces : '+fXOF(m)+' (offre '+(o.num||'')+') — encaissé par '+PARTNER_NOM());
+  oPush([c]);oOpenF(cid);oT('💵 Encaissement noté','s');
+}
 function oOffreSend(cid,oid){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var o=(c.offres||[]).find(function(x){return x.id===oid;});if(!o)return;
   var affO=offreMasquer(o);
   if(affO)oT('🧪 Proposition envoyée au nom de '+affO.nom+' : votre nom n\'y apparaît pas.','i');
   var v=tplVars(c,'fr');v.lienOffre=offreUrl(o);var t=offreTot(o);v.montantOffre=fUSD(t.total);v.financementOffre=finLignes(t.total).join(' · ');v.appareilsOffre=o.lignes.map(function(l){return(l.qte>1?l.qte+' × ':'')+l.nom.replace(/^OlyLife\s+/i,'');}).join(', ');v.validiteOffre=String(o.validite||15);
+  if(o.ci&&o.ci.on){v.montantOffre=fXOF(o.ci.totalXof)+' transport et dédouanement compris';v.financementOffre='';}
   var text=renderTpl(tplText('offre'),v),canal=canalCode(c),num=String(c.tel||'').replace(/\D/g,'');
+  if(o.ci&&o.ci.on){var cash='💵 Règlement en espèces : '+o.ci.acomptePct+' % à la commande ('+fXOF(o.ci.acompteXof)+'), '+(100-o.ci.acomptePct)+' % à la livraison ('+fXOF(o.ci.soldeXof)+').';text=/💳[^\n]*/.test(text)?text.replace(/💳[^\n]*/,cash):text.replace(v.lienOffre,v.lienOffre+'\n\n'+cash);}   // v3.75 — Côte d'Ivoire
   // v3.62 — prise en charge et virement à l'association : ajoutés après le lien de la proposition
   var sup=[];if(o.participation&&o.participation.usd)sup.push('🤝 Je prends en charge '+fUSD(o.participation.usd)+' sur ce montant'+(o.participation.type==='don'?' — c\'est un cadeau, rien à me rembourser.':' — sous forme d\'avance, que vous me rembourserez selon ce que nous convenons ensemble.'));
   if(o.rib&&o.rib.on)sup.push('🏦 Si vous préférez, vous pouvez régler '+(o.rib.usd?fUSD(o.rib.usd):'tout ou partie')+' par virement sur le compte de l\'association Water Life High Tech (RIB sur la proposition : IBAN '+o.rib.iban+'). La commande est ensuite passée ensemble sur le BO OlyLife.');
@@ -10793,7 +10852,7 @@ function oOffreSend(cid,oid){
   if(canal==='mail'&&!c.email){if(num)canal='wa';else{sendCopy(text,'📋 Message copié');return;}}
   sendVia(canal,num,text,c.email);
   o.envois=o.envois||[];o.envois.push({ts:new Date().toISOString(),canal:canal,par:PARTNER_NOM()});if(o.statut==='brouillon')o.statut='envoyee';
-  jrnAdd(c,'fait','📨 Offre de commande envoyée par '+(CANAL_LBL[canal]||canal)+' ('+fUSD(t.total)+')');oPush([c]);oOpenF(cid);
+  jrnAdd(c,'fait','📨 Offre de commande envoyée par '+(CANAL_LBL[canal]||canal)+' ('+(o.ci&&o.ci.on?fXOF(o.ci.totalXof):fUSD(t.total))+')');oPush([c]);oOpenF(cid);
   if(affO&&srvNum()<3037)oT('✉️ E-mail automatique non envoyé : il porterait votre nom. Il partira normalement une fois le script serveur mis à jour (v3.37).','w');
   else oOffreMail(cid,o.id,canal==='mail');
 }
@@ -10825,12 +10884,12 @@ function oOffreSet(cid,oid,st){
 // Administration → Catalogue : grille OlyNation
 function admCatRender(){
   var g=document.getElementById('adm-cat-grid');if(!g)return;var P=offreParams();
-  var rows=catList().map(function(x,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="ac-on" '+(x.actif!==false?'checked':'')+'></td><td><input class="ofc ac-ref" value="'+esc(x.ref||'')+'" style="width:120px"></td><td><input class="ofc ac-nom" value="'+esc(x.nom)+'" style="min-width:200px"></td><td><input type="number" class="ofc ac-usd" value="'+(+x.usd||0)+'" style="width:84px"></td><td><input type="number" class="ofc ac-pv" value="'+(+x.pv||0)+'" style="width:74px"></td><td><select class="ofc ac-dec" style="min-width:150px"><option value="">— aucun tunnel —</option>'+Object.keys(DECOUV).map(function(k){return'<option value="'+esc(k)+'"'+(x.decouv===k?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select></td><td><input class="ofc ac-ic" value="'+esc(x.ic||'')+'" style="width:44px;text-align:center"></td><td><textarea class="ofc ac-pitch" style="min-width:260px;min-height:54px">'+esc(x.pitch||'')+'</textarea><input class="ofc ac-img" value="'+esc(x.img||'')+'" placeholder="Image (URL ou img/…)" style="margin-top:4px;font-size:11px"><input type="hidden" class="ac-id" value="'+esc(x.id)+'"></td><td><button type="button" class="ob bgh bsm" onclick="this.closest(\'tr\').remove()">🗑</button></td></tr>';}).join('');
-  g.innerHTML='<table style="font-size:12.5px;border-collapse:collapse;width:100%"><thead><tr><th>Actif</th><th>Réf. BO</th><th>Article</th><th>USD</th><th>PV</th><th>Tunnel « En savoir plus »</th><th>Icône</th><th>Accroche (registre envie, sans allégation)</th><th></th></tr></thead><tbody id="adm-cat-body">'+rows+'</tbody></table>';
-  var s=function(id,v){var el=document.getElementById(id);if(el)el.value=v;};s('adm-of-frais',P.fraisPct);s('adm-of-eur',P.eur);s('adm-of-val',P.validite);s('adm-of-pied',P.pied);
+  var rows=catList().map(function(x,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="ac-on" '+(x.actif!==false?'checked':'')+'></td><td><input class="ofc ac-ref" value="'+esc(x.ref||'')+'" style="width:120px"></td><td><input class="ofc ac-nom" value="'+esc(x.nom)+'" style="min-width:200px"></td><td><input type="number" class="ofc ac-usd" value="'+(+x.usd||0)+'" style="width:84px"></td><td><input type="number" class="ofc ac-pv" value="'+(+x.pv||0)+'" style="width:74px"></td><td><input type="number" class="ofc ac-kg" value="'+(+x.kg||'')+'" min="0" step="0.1" placeholder="?" title="Poids du colis complet (appareil, accessoires, mallette, carton)" style="width:64px"></td><td><select class="ofc ac-dec" style="min-width:150px"><option value="">— aucun tunnel —</option>'+Object.keys(DECOUV).map(function(k){return'<option value="'+esc(k)+'"'+(x.decouv===k?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select></td><td><input class="ofc ac-ic" value="'+esc(x.ic||'')+'" style="width:44px;text-align:center"></td><td><textarea class="ofc ac-pitch" style="min-width:260px;min-height:54px">'+esc(x.pitch||'')+'</textarea><input class="ofc ac-img" value="'+esc(x.img||'')+'" placeholder="Image (URL ou img/…)" style="margin-top:4px;font-size:11px"><input type="hidden" class="ac-id" value="'+esc(x.id)+'"></td><td><button type="button" class="ob bgh bsm" onclick="this.closest(\'tr\').remove()">🗑</button></td></tr>';}).join('');
+  g.innerHTML='<table style="font-size:12.5px;border-collapse:collapse;width:100%"><thead><tr><th>Actif</th><th>Réf. BO</th><th>Article</th><th>USD</th><th>PV</th><th title="Poids du colis complet, pour les devis Côte d’Ivoire">Kg colis</th><th>Tunnel « En savoir plus »</th><th>Icône</th><th>Accroche (registre envie, sans allégation)</th><th></th></tr></thead><tbody id="adm-cat-body">'+rows+'</tbody></table>';
+  var s=function(id,v){var el=document.getElementById(id);if(el)el.value=v;};s('adm-of-frais',P.fraisPct);s('adm-of-eur',P.eur);s('adm-of-val',P.validite);s('adm-of-pied',P.pied);var C=ciParams();s('adm-ci-kg',C.tarifKg);s('adm-ci-ac',C.acomptePct);
 }
-function admCatAdd(){var b=document.getElementById('adm-cat-body');if(!b)return;var tr=document.createElement('tr');tr.innerHTML='<td><input type="checkbox" class="ac-on" checked></td><td><input class="ofc ac-ref" style="width:120px"></td><td><input class="ofc ac-nom" placeholder="OlyLife …" style="min-width:200px"></td><td><input type="number" class="ofc ac-usd" value="0" style="width:84px"></td><td><input type="number" class="ofc ac-pv" value="0" style="width:74px"></td><td><select class="ofc ac-dec" style="min-width:150px"><option value="">— aucun tunnel —</option>'+Object.keys(DECOUV).map(function(k){return'<option value="'+esc(k)+'">'+esc(k)+'</option>';}).join('')+'</select></td><td><input class="ofc ac-ic" value="🧩" style="width:44px;text-align:center"></td><td><textarea class="ofc ac-pitch" style="min-width:260px;min-height:54px"></textarea><input class="ofc ac-img" placeholder="Image (URL ou img/…)" style="margin-top:4px;font-size:11px"><input type="hidden" class="ac-id" value="c_'+Date.now().toString(36)+'"></td><td><button type="button" class="ob bgh bsm" onclick="this.closest(\'tr\').remove()">🗑</button></td>';b.appendChild(tr);}
-function admCatCollect(){var out=[];document.querySelectorAll('#adm-cat-body tr').forEach(function(tr){var q=function(s){return tr.querySelector(s);};var nom=(q('.ac-nom').value||'').trim();if(!nom)return;out.push({id:q('.ac-id').value,ref:(q('.ac-ref').value||'').trim().toUpperCase(),nom:nom,usd:+q('.ac-usd').value||0,pv:+q('.ac-pv').value||0,decouv:q('.ac-dec').value||'',ic:(q('.ac-ic').value||'').trim()||'🧩',pitch:(q('.ac-pitch').value||'').trim(),img:(q('.ac-img').value||'').trim(),actif:q('.ac-on').checked});});return out;}
+function admCatAdd(){var b=document.getElementById('adm-cat-body');if(!b)return;var tr=document.createElement('tr');tr.innerHTML='<td><input type="checkbox" class="ac-on" checked></td><td><input class="ofc ac-ref" style="width:120px"></td><td><input class="ofc ac-nom" placeholder="OlyLife …" style="min-width:200px"></td><td><input type="number" class="ofc ac-usd" value="0" style="width:84px"></td><td><input type="number" class="ofc ac-pv" value="0" style="width:74px"></td><td><input type="number" class="ofc ac-kg" min="0" step="0.1" placeholder="?" style="width:64px"></td><td><select class="ofc ac-dec" style="min-width:150px"><option value="">— aucun tunnel —</option>'+Object.keys(DECOUV).map(function(k){return'<option value="'+esc(k)+'">'+esc(k)+'</option>';}).join('')+'</select></td><td><input class="ofc ac-ic" value="🧩" style="width:44px;text-align:center"></td><td><textarea class="ofc ac-pitch" style="min-width:260px;min-height:54px"></textarea><input class="ofc ac-img" placeholder="Image (URL ou img/…)" style="margin-top:4px;font-size:11px"><input type="hidden" class="ac-id" value="c_'+Date.now().toString(36)+'"></td><td><button type="button" class="ob bgh bsm" onclick="this.closest(\'tr\').remove()">🗑</button></td>';b.appendChild(tr);}
+function admCatCollect(){var out=[];document.querySelectorAll('#adm-cat-body tr').forEach(function(tr){var q=function(s){return tr.querySelector(s);};var nom=(q('.ac-nom').value||'').trim();if(!nom)return;out.push({id:q('.ac-id').value,ref:(q('.ac-ref').value||'').trim().toUpperCase(),nom:nom,usd:+q('.ac-usd').value||0,pv:+q('.ac-pv').value||0,kg:+((q('.ac-kg')||{}).value)||0,decouv:q('.ac-dec').value||'',ic:(q('.ac-ic').value||'').trim()||'🧩',pitch:(q('.ac-pitch').value||'').trim(),img:(q('.ac-img').value||'').trim(),actif:q('.ac-on').checked});});return out;}
 
 // ── v3.54 — Fuseaux horaires : chaque personne reçoit l'heure du rendez-vous dans SON heure locale ──
 // Fuseau déduit du pays de la fiche, sinon de l'indicatif du téléphone ; corrigeable personne par personne.
@@ -11946,7 +12005,7 @@ function admSaveParams(){
   var P=CFG.params||{};
   var n=function(id){var v=+document.getElementById(id).value;return v>0?v:0;};
   var lines=function(id){return document.getElementById(id).value.split('\n').map(function(x){return x.trim();}).filter(Boolean);};
-  if(ADM_TAB==='catalogue'){var pr=lines('adm-produits'),th=lines('adm-themes');if(!pr.length){oT('Il faut au moins un produit','w');return;}P.produits=pr;P.themes=th.length?th:THEMES;P.offreCat=admCatCollect();P.offre={fraisPct:+val('adm-of-frais')||0,eur:+val('adm-of-eur')||0,validite:parseInt(val('adm-of-val'),10)||15,pied:(val('adm-of-pied')||'').trim()||OFFRE_PIED_DEF};P.rangs={p2:n('adm-r-p2'),p3:n('adm-r-p3'),p4:n('adm-r-p4'),p5:n('adm-r-p5')};if(!(P.rangs.p2<P.rangs.p3&&P.rangs.p3<P.rangs.p4&&P.rangs.p4<P.rangs.p5)){oT('Les seuils de rang doivent être croissants','w');return;}}
+  if(ADM_TAB==='catalogue'){var pr=lines('adm-produits'),th=lines('adm-themes');if(!pr.length){oT('Il faut au moins un produit','w');return;}P.produits=pr;P.themes=th.length?th:THEMES;P.offreCat=admCatCollect();P.ci=Object.assign({},P.ci||{},{tarifKg:+val('adm-ci-kg')||0,acomptePct:Math.min(100,Math.max(0,+val('adm-ci-ac')||0))});P.offre={fraisPct:+val('adm-of-frais')||0,eur:+val('adm-of-eur')||0,validite:parseInt(val('adm-of-val'),10)||15,pied:(val('adm-of-pied')||'').trim()||OFFRE_PIED_DEF};P.rangs={p2:n('adm-r-p2'),p3:n('adm-r-p3'),p4:n('adm-r-p4'),p5:n('adm-r-p5')};if(!(P.rangs.p2<P.rangs.p3&&P.rangs.p3<P.rangs.p4&&P.rangs.p4<P.rangs.p5)){oT('Les seuils de rang doivent être croissants','w');return;}}
   if(ADM_TAB==='relances'){P.relances={j1:n('adm-j1'),j2:n('adm-j2'),j3:n('adm-j3')};if(!(P.relances.j1<P.relances.j2&&P.relances.j2<P.relances.j3)){oT('Les rappels doivent être croissants (ex. 2, 5, 12)','w');return;}P.logistique=n('adm-logi');P.install=n('adm-inst');P.temoignage=n('adm-tem');P.protoPoints=[n('adm-pp1'),n('adm-pp2')];P.signature=document.getElementById('adm-sign').value.trim()||'OlyLife / WLHT';}
   if(ADM_TAB==='liens'){P.liens={boffice:document.getElementById('adm-l-boffice').value.trim(),boly:document.getElementById('adm-l-boly').value.trim(),olynation:document.getElementById('adm-l-olynation').value.trim(),tunnels:document.getElementById('adm-l-tunnels').value.trim(),youtube:document.getElementById('adm-l-youtube').value.trim(),zoom:(document.getElementById('adm-l-zoom').value||'').trim(),adhesion:(document.getElementById('adm-l-adhesion').value||'').trim(),planRemu:(document.getElementById('adm-l-plan').value||'').trim(),waSupportTel:document.getElementById('adm-l-watel').value.replace(/\D/g,''),waSupportNom:document.getElementById('adm-l-wanom').value.trim(),onesignalAppId:(document.getElementById('adm-l-onesignal').value||'').trim()};
     var lp=admLpCollect().filter(function(l){return l.label||l.url;});for(var i=0;i<lp.length;i++){if(!lp[i].label||!/^https?:\/\//.test(lp[i].url)){oT('Lien '+(i+1)+' : libellé et adresse https:// obligatoires','w');return;}}P.liensPerso=lp;}

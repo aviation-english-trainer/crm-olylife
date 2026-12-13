@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
+var SRV_VERSION = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
+var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
 var SRV_VERSION_371 = '3.71';   // v3.71 — billets QR, scan à l'accueil, remerciement automatique avec lien découverte personnel
 var SRV_VERSION_370 = '3.70';   // v3.70 — invitations : ton, accroche, titre public, carte d'invitation, e-mail encadré aux couleurs choisies
@@ -694,7 +695,8 @@ function handleOffre_(db, req, op) {
       lienAdhesion: o.lienAdhesion || '',
       offre: { num: o.num || ('OF-' + String(o.id || '').slice(-6).toUpperCase()), le: o.le, fin: fin.toISOString(), lignes: (o.lignes || []).map(function (l) { return { nom: l.nom, usd: +l.usd || 0, qte: +l.qte || 1, ic: l.ic || '', pitch: l.pitch || '', tunnel: l.tunnel || '', img: l.img || '' }; }), signature: o.signature ? { png: o.signature.png || '', nom: o.signature.nom || '', le: o.signature.le || '' } : null, produits: prod, frais: frais, fraisPct: +o.frais || 0, total: total, eur: +o.eur || 0, eurTotal: Math.round(total * (+o.eur || 0) * 100) / 100, note: o.note || '', pied: o.pied || '', cot: !!o.cot, acceptLe: o.acceptLe || '', paiement: o.paiement || null,
         participation: o.participation ? { usd: +o.participation.usd || 0, type: o.participation.type === 'don' ? 'don' : 'avance' } : null,   // v3.62 — prise en charge par le proposant
-        rib: (o.rib && o.rib.on) ? { usd: +o.rib.usd || 0, titulaire: o.rib.titulaire || '', iban: o.rib.iban || '', bic: o.rib.bic || '', banque: o.rib.banque || '', adresse: o.rib.adresse || '' } : null } });   // v3.62 — virement à l'association
+        rib: (o.rib && o.rib.on) ? { usd: +o.rib.usd || 0, titulaire: o.rib.titulaire || '', iban: o.rib.iban || '', bic: o.rib.bic || '', banque: o.rib.banque || '', adresse: o.rib.adresse || '' } : null,   // v3.62 — virement à l'association
+        ci: (o.ci && o.ci.on) ? { taux: +o.ci.taux || 0, kg: +o.ci.kg || 0, kgBrut: +o.ci.kgBrut || 0, tarifKg: +o.ci.tarifKg || 0, transportXof: +o.ci.transportXof || 0, produitsXof: +o.ci.produitsXof || 0, totalXof: +o.ci.totalXof || 0, acomptePct: +o.ci.acomptePct || 0, acompteXof: +o.ci.acompteXof || 0, soldeXof: +o.ci.soldeXof || 0, acompteLe: o.ci.acompteLe || '', soldeLe: o.ci.soldeLe || '' } : null } });   // v3.75 — Côte d'Ivoire : transitaire, FCFA, espèces
   }
   // offreAct : accepter
   var cache = CacheService.getScriptCache(), ck = 'off_' + String(req.t).slice(0, 20), n = parseInt(cache.get(ck) || '0', 10) + 1; cache.put(ck, String(n), 3600);
