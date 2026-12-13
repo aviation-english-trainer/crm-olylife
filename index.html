@@ -1150,6 +1150,22 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
 .ev-carte-grid{display:grid;grid-template-columns:1fr;gap:12px}.ev-carte-prev{max-width:300px;margin:0 auto;width:100%}
 @media(min-width:760px){.ev-carte-grid{grid-template-columns:320px 1fr}.ev-carte-prev{position:sticky;top:0;align-self:start}}
 .ev-slot{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border:1.5px solid var(--bd);border-radius:10px;cursor:pointer;font-size:11px;color:var(--t2)}.ev-slot.on{border-color:var(--gold,#C9A84C);box-shadow:0 0 0 2px rgba(201,168,76,.25)}.ev-slot input{width:100%;height:28px;border:none;padding:0;background:none;cursor:pointer}
+
+/* v3.74 — sélecteur de comptes OlyLife sur la fiche */
+.cpt-sw-wrap{position:sticky;top:var(--omhd,64px);z-index:5;background:var(--bg,#F4F8F5);padding:8px 0 10px;margin-bottom:6px}
+.cpt-sw-h{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--t3);margin:0 2px 6px}
+.cpt-sw{display:flex;gap:10px;overflow-x:auto;padding:8px 8px 4px 2px;scrollbar-width:thin}
+.cpt-card{position:relative;flex:0 0 auto;min-width:168px;max-width:230px;display:flex;gap:9px;align-items:flex-start;text-align:left;padding:9px 11px;border:1.5px solid var(--bd);border-radius:14px;background:#fff;cursor:pointer;font:inherit;color:var(--tx)}
+.cpt-card:hover{border-color:#9DC7AE}
+.cpt-card.on{border-color:var(--gold,#C9A84C);background:#FFFBEF;box-shadow:0 0 0 3px rgba(201,168,76,.18)}
+.cpt-card .n{flex:0 0 26px;height:26px;border-radius:50%;background:#126A3C;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.cpt-card.on .n{background:var(--gold,#C9A84C)}
+.cpt-card .t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cpt-card .t b{font-size:13px;white-space:nowrap}
+.cpt-card .t small{font-size:11.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpt-card .al{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#D23C3C;color:#fff;font-size:11.5px;font-weight:700;display:none;align-items:center;justify-content:center;line-height:20px;text-align:center}
+.cpt-card.tous{min-width:130px;background:#F6F8F7}
+.cpt-pane-t{font-weight:700;font-size:13px;color:#126A3C;margin:14px 2px 6px;padding-top:8px;border-top:2px dashed var(--bd)}
 </style>
 </head>
 <body>
@@ -2793,7 +2809,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.73.7 · 11/12';
+var APP_VERSION='v3.74 · 13/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5338,12 +5354,8 @@ function oOpenF(id){
     +'</div></div>'
     +decHtml(c)
     +campHtml(c)
-    +merciHtml(c)
-    +kitHtml(c)
-    +logiHtml(c)
+    +cptSwitchHtml(c)
     +offresHtml(c)
-    +comptesHtml(c)
-    +ordViews(c).map(function(v){return merciHtml(v)+kitHtml(v)+logiHtml(v);}).join('')
     +factHtml(c)
     +accHtml(c)
     +walHtml(c)
@@ -9996,7 +10008,12 @@ function suiviTxt(c){
 function comptesHtml(c){
   var K=c.comptes||[];if(!K.length)return'';
   var can=canEditContact(c),vide=cptPrincipalVide(c);
-  var rows=K.map(function(k,i){
+  var rows=K.map(function(k,i){return compteRowHtml(c,k,i);}).join('');
+  var al=cptAlerteVide(c);
+  return odSec('🧬 '+(vide?'Compte OlyLife à regrouper':'Autres comptes OlyLife')+' ('+K.length+') — même personne',al+rows,vide||false);
+}
+function compteRowHtml(c,k,i){
+    var can=canEditContact(c);
     var u=trackingUrl(k.transporteur,k.tracking);
     var li=function(l,v){return v?'<div class="od-row"><span class="od-lbl">'+l+'</span><span class="od-val">'+v+'</span></div>':'';};
     return'<div style="padding:8px 16px 4px;font-weight:700;color:var(--tx)">🆔 '+esc(k.memberIdOlyLife||'ID non renseigné')+' <span style="font-weight:400;color:var(--t3)">· '+(i+2)+'ᵉ compte</span>'+(can?' <button type="button" class="ob bgh bsm" style="margin-left:6px" onclick="oCptFusion(\''+c.id+'\','+i+')" title="Ce n\'est pas un 2e compte : verser ses informations dans le compte principal et le retirer">⬆️ Un seul compte</button>':'')+'</div>'
@@ -10008,10 +10025,46 @@ function comptesHtml(c){
       +li('Rang',esc(k.rangOly||''))
       +li('Suivi',k.installConfirm?'✅ installé':k.dateReception?'📦 reçu le '+fD(k.dateReception):k.tracking?'🚚 expédié':k.numCommande?'⏳ en préparation':'')
       +li('Notes',esc(k.notes||''));
-  }).join('');
-  var al=(can&&vide)?'<div style="margin:8px 16px 6px;padding:10px 12px;border-radius:12px;background:#FFF6E5;border:1px solid #F0D9A8;font-size:12.5px;line-height:1.6;color:#6B5320">⚠️ Le compte principal de cette fiche est <b>vide</b> : aucun n° de distributeur, aucune commande. C\'est donc très probablement un <b>seul et même compte</b>, mal rangé à l\'import.<br>Touchez <b>⬆️ Un seul compte</b> ci-dessous pour tout ramener sur le compte principal.</div>':'';
-  return odSec('🧬 '+(vide?'Compte OlyLife à regrouper':'Autres comptes OlyLife')+' ('+K.length+') — même personne',al+rows,vide||false);
 }
+function cptAlerteVide(c){
+  var can=canEditContact(c),vide=cptPrincipalVide(c),K=c.comptes||[];
+  var al=(can&&vide)?'<div style="margin:8px 16px 6px;padding:10px 12px;border-radius:12px;background:#FFF6E5;border:1px solid #F0D9A8;font-size:12.5px;line-height:1.6;color:#6B5320">⚠️ Le compte principal de cette fiche est <b>vide</b> : aucun n° de distributeur, aucune commande. C\'est donc très probablement un <b>seul et même compte</b>, mal rangé à l\'import.<br>Touchez <b>⬆️ Un seul compte</b> ci-dessous pour tout ramener sur le compte principal.</div>':'';
+  return al;
+}
+
+// ── v3.74 — fiche à plusieurs comptes OlyLife : un sélecteur en haut montre tous les comptes d'un coup d'œil,
+//    on clique sur celui qu'on veut et seules SA commande, SA logistique et SON suivi s'affichent (fini de descendre la fiche)
+var CPT_SEL={};
+function cptResume(o){
+  var app=((o.produits||[])[0]||'').split('(')[0].replace(/^OlyLife\s+/i,'').trim();
+  var st=o.installConfirm?'✅ installé':o.dateReception?'📦 reçu':o.tracking?'🚚 expédié':o.numCommande?'⏳ en préparation':'— sans commande';
+  return{app:app,st:st};
+}
+function cptSwitchHtml(c){
+  var K=comptesDe(c);if(K.length<2)return merciHtml(c)+kitHtml(c)+logiHtml(c);
+  var V={};ordViews(c).forEach(function(v){V[v._ck]=v;});
+  var sel=CPT_SEL[c.id];if(!sel||(sel!=='tous'&&!K.some(function(k){return k.key===sel;}))){sel='main';if(!c.numCommande){var f=K.find(function(k){return V[k.key];});if(f)sel=f.key;}CPT_SEL[c.id]=sel;}
+  var cards=K.map(function(k,i){var r=cptResume(k.o);
+    return'<button type="button" class="cpt-card'+(sel===k.key?' on':'')+'" data-k="'+esc(k.key)+'" onclick="oCptSel(\''+c.id+'\',\''+esc(k.key)+'\')"><span class="n">'+(i+1)+'</span><span class="t"><b>'+esc(k.ea||'ID à renseigner')+'</b><small>'+esc(r.app||(i?k.lbl:'compte principal'))+'</small><small>'+esc(r.st)+(k.o.dateCommande?' · '+esc(fD(k.o.dateCommande)):'')+'</small></span><span class="al" data-al="'+esc(k.key)+'"></span></button>';}).join('')
+    +'<button type="button" class="cpt-card tous'+(sel==='tous'?' on':'')+'" data-k="tous" onclick="oCptSel(\''+c.id+'\',\'tous\')"><span class="t"><b>Tout afficher</b><small>les '+K.length+' comptes à la suite</small></span></button>';
+  var panes=K.map(function(k,i){
+    var h;
+    if(k.key==='main')h=merciHtml(c)+kitHtml(c)+logiHtml(c);
+    else{var v=V[k.key];h=odSec('🆔 '+esc(k.ea||'ID non renseigné')+' · '+(i+1)+'ᵉ compte — informations',compteRowHtml(c,k.o,i-1),!v)+(v?merciHtml(v)+kitHtml(v)+logiHtml(v):'');}
+    if(!h)h='<div style="font-size:12.5px;color:var(--t3);padding:10px 4px">Pas encore de commande sur ce compte.</div>';
+    return'<div class="cpt-pane" data-k="'+esc(k.key)+'"'+(sel==='tous'||sel===k.key?'':' style="display:none"')+'>'+(sel==='tous'?'<div class="cpt-pane-t">'+(i+1)+' · '+esc(k.ea||k.lbl)+'</div>':'')+h+'</div>';
+  }).join('');
+  setTimeout(function(){cptAlertes(c.id);},60);
+  return'<div class="cpt-sw-wrap"><div class="cpt-sw-h">🧬 Comptes OlyLife ('+K.length+') — choisissez celui à afficher</div><div class="cpt-sw">'+cards+'</div></div>'+cptAlerteVide(c)+'<div id="cpt-panes">'+panes+'</div>';
+}
+function oCptSel(cid,key){
+  CPT_SEL[cid]=key;
+  document.querySelectorAll('#om-b .cpt-card').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-k')===key);});
+  document.querySelectorAll('#om-b .cpt-pane').forEach(function(p){p.style.display=(key==='tous'||p.getAttribute('data-k')===key)?'':'none';var t=p.querySelector('.cpt-pane-t');if(key==='tous'&&!t){var n=[].indexOf.call(p.parentNode.children,p)+1,cd=document.querySelector('#om-b .cpt-card[data-k="'+p.getAttribute('data-k')+'"] b');p.insertAdjacentHTML('afterbegin','<div class="cpt-pane-t">'+n+' · '+esc(cd?cd.textContent:'')+'</div>');}else if(key!=='tous'&&t)t.remove();});
+  var w=document.querySelector('#om-b .cpt-sw-wrap');var hd2=document.querySelector('#omo .omo-hd'),lim=hd2?hd2.getBoundingClientRect().bottom+2:0,pn=document.querySelector('#om-b .cpt-pane:not([style*="none"])');if(pn&&pn.getBoundingClientRect().top<lim+(w?w.offsetHeight:0)){var sc=document.getElementById('omo');if(sc)sc.scrollTop+=pn.getBoundingClientRect().top-lim-(w?w.offsetHeight:0)-6;}
+}
+// Pastille rouge sur chaque compte : le nombre de points à traiter (badges rouges) dans sa partie
+function cptAlertes(cid){var hd=document.querySelector('#omo .omo-hd');if(hd)document.documentElement.style.setProperty('--omhd',hd.offsetHeight+'px');document.querySelectorAll('#om-b .cpt-pane').forEach(function(p){var n=0;p.querySelectorAll('.fc-bdg.todo').forEach(function(x){n+=parseInt(x.textContent,10)||0;});if(!n)n=p.querySelectorAll('.obdg.brd').length;var b=document.querySelector('#om-b [data-al="'+p.getAttribute('data-k')+'"]');if(b){b.textContent=n?String(n):'';b.style.display=n?'flex':'none';b.title=n?n+' point(s) à traiter':'';}});}
 // v3.53 — le compte principal de la fiche n'a rien : ni n° de distributeur, ni commande, ni suivi, ni appareil
 function cptPrincipalVide(c){
   return !String(c.memberIdOlyLife||'').trim()&&!String(c.numCommande||'').trim()&&!String(c.tracking||'').trim()&&!((c.produits||[]).length);
