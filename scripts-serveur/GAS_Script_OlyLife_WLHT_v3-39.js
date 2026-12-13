@@ -339,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.76';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
+var SRV_VERSION = '3.77';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
@@ -427,19 +427,44 @@ function essaisPublics_(db) {
 function pubTokenOf_(db, user) {
   if (user.id === 'root') {
     db.config.rootProfile = db.config.rootProfile || {};
-    if (!db.config.rootProfile.pubToken) db.config.rootProfile.pubToken = 'q' + token_().slice(0, 15);
+    if (!db.config.rootProfile.pubToken) db.config.rootProfile.pubToken = pubTokenStable_('root');   // v3.77 — stable : jamais perdu
     return db.config.rootProfile.pubToken;
   }
   var u = (db.users || []).find(function (x) { return x.id === user.id; });
   if (!u) return '';
-  if (!u.pubToken) u.pubToken = 'q' + token_().slice(0, 15);
+  if (!u.pubToken) u.pubToken = pubTokenStable_(u.id);
   return u.pubToken;
 }
 function userByPubToken_(db, r) {
   r = String(r || '').trim(); if (!r || r.length < 8) return null;
   var rp = (db.config && db.config.rootProfile) || {};
   if (rp.pubToken && rp.pubToken === r) return rootUser_(db);
-  return (db.users || []).find(function (u) { return u.pubToken === r && u.actif !== false && !u.pending; }) || null;
+  var u = (db.users || []).find(function (u) { return u.pubToken === r && u.actif !== false && !u.pending; }) || null;
+  if (u) return u;
+  // v3.77 — jeton « stable » (calculé à partir de l'identifiant) : un lien reste valable même si le jeton enregistré a été perdu
+  if (r === pubTokenStable_('root')) return rootUser_(db);
+  return (db.users || []).find(function (x) { return x.actif !== false && !x.pending && r === pubTokenStable_(x.id); }) || null;
+}
+function pubTokenStable_(id) {
+  var p = PropertiesService.getScriptProperties(), s = p.getProperty('PUB_SECRET');
+  if (!s) { s = token_(); p.setProperty('PUB_SECRET', s); }
+  return 'q' + Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(id), s)).replace(/[^A-Za-z0-9]/g, '').slice(0, 15);
+}
+// v3.77 — lien public dont le jeton n'est plus reconnu (jeton perdu, membre désactivé) : on retrouve la bonne personne
+//   grâce au code du billet (?t=) — celle qui a invité — sinon on rattache à l'administrateur, plutôt que « Lien invalide »
+function ownerFromReq_(db, req) {
+  var u = userByPubToken_(db, req.r); if (u) return u;
+  var tk = req.t ? evtTok_(db, req.t) : null;
+  if (tk) {
+    var noms = [(tk.p.env && tk.p.env.invitation && tk.p.env.invitation.par), tk.p.par, tk.e && tk.e.creePar];
+    for (var i = 0; i < noms.length; i++) {
+      var n = noms[i]; if (!n || /^billet de /.test(n)) continue;
+      if (n === ADMIN_NOM) return rootUser_(db);
+      var x = (db.users || []).filter(function (y) { return y.nom === n && y.actif !== false && !y.pending; })[0]; if (x) return x;
+    }
+  }
+  if (String(req.r || '').length >= 8) { Logger.log('lien public : jeton inconnu ' + String(req.r).slice(0, 4) + '… → administrateur'); return rootUser_(db); }
+  return null;
 }
 function leadsFor_(db, user) {
   var all = db.leads || [];
@@ -463,9 +488,9 @@ function purgeLeads_(db) {
 }
 function handleLead_(db, req) {
   if (req.website) return out_({ ok: true });                       // pot de miel : robots ignorés silencieusement
-  var owner = userByPubToken_(db, req.r);
+  var owner = ownerFromReq_(db, req);   // v3.77 — jeton perdu : rattaché via le billet ou à l'administrateur
   if (!owner) return out_({ ok: false, error: 'lien' });
-  var lienDe = owner.nom;                                             // v3.16 — qui a transmis le lien (avant rattachement éventuel)
+  var lienDe = owner.nom;                                            // v3.16 — qui a transmis le lien (avant rattachement éventuel)
   var cache = CacheService.getScriptCache(), ck = 'lead_' + req.r, n = parseInt(cache.get(ck) || '0', 10) + 1;
   cache.put(ck, String(n), 3600);
   if (n > LEAD_RATE_HEURE) return out_({ ok: false, error: 'trop' });
@@ -630,7 +655,7 @@ function handleTemInfo_(db, req) {
   for (var i = 0; i < db.contacts.length; i++) {
     var c = db.contacts[i], t = (c.temoignages || []).filter(function (q) { return q.id === id; })[0];
     if (!t) continue;
-    if (!(t.statut === 'publie' && t.consent && !(t.type === 'video' && !t.visage))) return out_({ ok: false, error: 'nonpublie' });
+    if (!(t.statut === 'publie' && t.consent && !(t.type === 'video' && !t.visage)) || t.diffusion === 'interne' || t.essai) return out_({ ok: false, error: 'nonpublie' });   // v3.77 — interne Team / essai : jamais en page publique
     var m = t.affich || 'prenom', nom = m === 'anonyme' ? 'Membre OlyLife' : m === 'initiales' ? ((c.prenom || '').charAt(0) + '. ' + (c.nom || '').charAt(0) + '.').toUpperCase() : ((c.prenom || c.nom || '') + (c.ville ? ' (' + c.ville + ')' : ''));
     var o = { ok: true, orig: 'reseau', nom: nom, titre: (t.appareil ? t.appareil.split('(')[0].trim() + ' — ' : '') + nom, appareil: t.appareil || '', theme: t.theme || '', besoins: t.besoins || [], type: t.type || 'ecrit', texte: t.texte || '', url: t.url || '', photos: t.visage || !(t.photos || []).length ? photos_(t.photos) : photos_(t.photos), date: t.date || '', verif: !!t.verif, contactDirect: !!(t.verif && t.contactDirect), ref: refOut };
     if (o.contactDirect) o.contact = { prenom: c.prenom || '', tel: c.tel || '', email: c.email || '' };
@@ -915,7 +940,7 @@ function doPost(e) {
 
     // ── Formulaire public d'inscription via QR code (v3.9) — sans code d'accès ──
     if (op === 'leadInfo') {
-      var lo = userByPubToken_(db, req.r);
+      var lo = ownerFromReq_(db, req);   // v3.77
       if (!lo) return out_({ ok: false, error: 'lien' });
       var pl = (db.config.params && db.config.params.liens) || {};
       var evI = req.e ? (db.config.evenements || []).filter(function (x) { return x.id === String(req.e); })[0] : null;   // v3.64 — lien d'inscription à un événement
@@ -1025,8 +1050,43 @@ function doPost(e) {
       var riPr = String(ri.c.prenom || '').split(/[\s,]+/)[0]; if (riPr && riPr === riPr.toUpperCase()) riPr = riPr.charAt(0) + riPr.slice(1).toLowerCase();
       var riApp = (ri.c.produits || []).map(function (p) { return String(p).split('(')[0].replace(/^OlyLife\s+/i, '').trim(); }).filter(Boolean);
       (ri.c.comptes || []).forEach(function (k) { (k.produits || []).forEach(function (p) { var n = String(p).split('(')[0].replace(/^OlyLife\s+/i, '').trim(); if (n && riApp.indexOf(n) < 0) riApp.push(n); }); });
+      if (ri.d.appareil && riApp.indexOf(ri.d.appareil) < 0) riApp.unshift(ri.d.appareil);
       var riU = usersByNoms_(db, [ri.d.par])[0];
-      return out_({ ok: true, prenom: riPr, tu: !!ri.d.tu, appareils: riApp.slice(0, 8), par: String(ri.d.par || ADMIN_NOM).split(' ')[0], parPhoto: (riU && riU.photo && String(riU.photo).length < 200000) ? riU.photo : '', deja: !!ri.d.recuLe });
+      return out_({ ok: true, prenom: riPr, tu: !!ri.d.tu, appareils: riApp.slice(0, 8), catalogue: TEM_APPS_, par: ri.d.via ? String(ri.d.via).split(' ')[0].toLowerCase().replace(/(^|-)(.)/g, function (m, a, b) { return a + b.toUpperCase(); }) : String(ri.d.par || ADMIN_NOM).split(' ')[0], parPhoto: (!ri.d.via && riU && riU.photo && String(riU.photo).length < 200000) ? riU.photo : '', deja: !!ri.d.recuLe, essai: !!ri.d.essai });
+    }
+    // ── v3.77 — lien « relais » : une personne de la fiche (ex. une cliente) envoie elle-même un lien de témoignage à quelqu'un qu'elle accompagne ──
+    if (op === 'temRelaisInfo') {
+      var rl = temRelais_(db, req.k); if (!rl) return out_({ ok: false, error: 'lien' });
+      var rlPr = String(rl.c.prenom || '').split(/[\s,]+/)[0]; if (rlPr && rlPr === rlPr.toUpperCase()) rlPr = rlPr.charAt(0) + rlPr.slice(1).toLowerCase();
+      var rlT = String(rl.c.tel || '').replace(/[^\d+]/g, ''), rlInd = /^(\+|00)225/.test(rlT) ? '225' : /^(\+|00)33/.test(rlT) ? '33' : /^(\+|00)(\d{2,3})/.test(rlT) ? rlT.replace(/^(\+|00)/, '').slice(0, 3) : (/c[oô]te|ivoir/i.test(rl.c.pays || '') ? '225' : '33');
+      return out_({ ok: true, prenom: rlPr, tu: !!rl.r.tu, catalogue: TEM_APPS_, ind: rlInd, par: String(rl.r.par || ADMIN_NOM).split(' ')[0], nb: rl.r.nb || 0 });
+    }
+    if (op === 'temRelaisCreer') {
+      var rc = temRelais_(db, req.k); if (!rc) return out_({ ok: false, error: 'lien' });
+      var rcCa = CacheService.getScriptCache(), rcKy = 'trl_' + rc.r.k, rcN = parseInt(rcCa.get(rcKy) || '0', 10) + 1; rcCa.put(rcKy, String(rcN), 21600); if (rcN > 25) return out_({ ok: false, error: 'trop' });
+      var RS = function (v, m) { return String(v || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, m); };
+      var rcPr = RS(req.prenom, 60), rcNo = RS(req.nom, 60), rcTel = RS(req.tel, 30), rcApp = RS(req.appareil, 60), rcT9 = telDigits_(rcTel);
+      if (!rcPr || rcT9.length < 8) return out_({ ok: false, error: 'champs' });
+      var rcP1 = norm_(rcPr).split(' ')[0], rcNow = now_(), rcRel = ((rc.c.prenom || '') + ' ' + (rc.c.nom || '')).trim(), rcC = null, rcDeja = false;
+      (db.contacts || []).some(function (x) { if (telDigits_(x.tel) === rcT9 && (!x.prenom || norm_(x.prenom).split(' ')[0] === rcP1)) { rcC = x; return true; } return false; });
+      if (rcC && rcC.id === rc.c.id) return out_({ ok: false, error: 'soi' });
+      if (rcC) rcDeja = true;
+      else {
+        rcC = { id: 'c_tem_' + Date.now() + '_' + Math.floor(Math.random() * 1e5), nom: rcNo.toUpperCase() || '?', prenom: rcPr, tel: rcTel, email: '', pays: rc.c.pays || '', ville: '', etape: 'Prospect', qualification: 'Tiède', statut: 'encours', canal: 'Recommandation', registre: req.tu ? 'chaleureux' : 'pro',
+          refere: rc.c.refere || '', ctags: (rc.c.ctags || []).slice(0, 3), referentId: rc.c.referentId || '', referentNom: rc.c.referentNom || '', suiviPar: rc.c.suiviPar || '', suivis: (rc.c.suivis || []).slice(0, 3),
+          recommandePar: rcRel, recommandeParId: rc.c.id, recommandeLe: rcNow.slice(0, 10), createdAt: rcNow.slice(0, 10), createdBy: 'lien relais de ' + rcRel, actions: {}, produits: [], interets: rcApp ? [rcApp] : [],
+          notes: 'Fiche créée par ' + rcRel + ' (lien relais de témoignage)' + (rcApp ? ' — appareil indiqué : ' + rcApp : '') + '.', journal: [] };
+        rcC.journal.push({ id: 'j_' + Date.now() + '_rc', ts: rcNow, auteur: 'système', role: 'systeme', type: 'systeme', texte: '📥 Fiche créée par ' + rcRel + ' (lien relais) pour recueillir son témoignage' + (rcApp ? ' — ' + rcApp : '') });
+        db.contacts.unshift(rcC);
+      }
+      rcC.temDemandes = rcC.temDemandes || [];
+      var rcD = rcC.temDemandes.filter(function (x) { return x && !x.recuLe && x.viaId === rc.c.id; })[0];
+      if (!rcD) { rcD = { k: temCle_(), le: rcNow, par: rc.r.par || ADMIN_NOM, tu: !!req.tu, via: rcRel, viaId: rc.c.id, appareil: rcApp }; rcC.temDemandes.push(rcD); }
+      rc.r.nb = (rc.r.nb || 0) + 1; rc.r.dernierLe = rcNow;
+      rc.c.journal = rc.c.journal || []; rc.c.journal.push({ id: 'j_' + Date.now() + '_rl', ts: rcNow, auteur: 'système', role: 'systeme', type: 'systeme', texte: '🤝 A envoyé un lien de témoignage à ' + (rcPr + ' ' + rcNo).trim() + (rcApp ? ' (' + rcApp + ')' : '') + ' via son lien relais' });
+      rcC.lastActivity = rcNow; saveDB_(db);
+      try { var rcDest = usersByNoms_(db, [rc.r.par]); if (!rcDest.length) rcDest = [{ id: 'root' }]; pushSend_(db, rcDest, '🤝 ' + rcRel + ' recueille un témoignage', 'Lien envoyé à ' + rcPr + (rcApp ? ' (' + rcApp + ')' : '') + (rcDeja ? ' — déjà dans le CRM' : ' — fiche créée'), APP_PUBLIC_URL + '?go=c:' + encodeURIComponent(rcC.id)); } catch (rce) {}
+      return out_({ ok: true, k: rcD.k, prenom: rcPr });
     }
     if (op === 'temRecueilPart') {
       var rp = temDemande_(db, req.k); if (!rp) return out_({ ok: false, error: 'lien' });
@@ -1075,8 +1135,18 @@ function doPost(e) {
       var rsApp = (Array.isArray(req.appareils) ? req.appareils : []).map(function (x) { return String(x).slice(0, 60); }).slice(0, 8);
       var rsNow = now_(), t = { id: 'tm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), source: 'lien', creePar: 'lien personnel (' + (rs.d.par || '') + ')', type: rsType, appareil: rsApp[0] || '', appareils: rsApp, theme: '', date: rsNow.slice(0, 10), texte: rsTxt,
         url: rsMedia ? 'https://drive.google.com/file/d/' + rsMedia + '/preview' : '', media: rsMedia ? 'drive' : '', consent: true, consentDate: rsNow.slice(0, 10), consentMode: 'lien', affich: ['prenom', 'initiales', 'anonyme'].indexOf(req.affich) >= 0 ? req.affich : 'prenom', visage: !!req.visage, statut: 'avalider', photos: [], besoins: [], depuis: String(req.depuis || '').slice(0, 60), recueilLe: rsNow, majLe: rsNow.slice(0, 10), majPar: 'la personne (lien)' };
+      // v3.77 — niveau de diffusion choisi par la personne, appareils non référencés, essai, lien relais
+      t.diffusion = ['public', 'interne', 'accord'].indexOf(req.diffusion) >= 0 ? req.diffusion : 'public';
+      var rsAut = String(req.autre || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 80); if (rsAut) { t.appareilAutre = rsAut; if (!t.appareil) t.appareil = rsAut; }
+      if (rs.d.essai) { t.essai = true; t.creePar = 'essai (' + (rs.d.par || '') + ')'; }
+      if (rs.d.via) { t.via = rs.d.via; t.viaId = rs.d.viaId || ''; t.creePar = 'lien relais de ' + rs.d.via; }
       rs.c.temoignages = rs.c.temoignages || []; rs.c.temoignages.push(t); rs.d.recuLe = rsNow;
       var rsNom = ((rs.c.prenom || '') + ' ' + (rs.c.nom || '')).trim(), rsIc = rsType === 'audio' ? '🎙' : rsType === 'video' ? '🎬' : '✍️';
+      if (rs.d.viaId) { var rsV = (db.contacts || []).filter(function (x) { return x.id === rs.d.viaId; })[0]; if (rsV) { rsV.journal = rsV.journal || []; rsV.journal.push({ id: 'j_' + Date.now() + '_tv', ts: rsNow, auteur: 'système', role: 'systeme', type: 'systeme', texte: '💚 Témoignage de ' + rsNom + ' reçu grâce à son lien relais' }); } }
+      if (rs.d.essai) {
+        rs.c.journal = rs.c.journal || []; rs.c.journal.push({ id: 'j_' + Date.now() + '_te', ts: rsNow, auteur: 'système', role: 'systeme', type: 'systeme', texte: '🧪 Essai du lien de témoignage — témoignage d\'essai à supprimer depuis la fiche' });
+        rs.c.lastActivity = rsNow; saveDB_(db); return out_({ ok: true });
+      }
       rs.c.journal = rs.c.journal || []; rs.c.journal.push({ id: 'j_' + Date.now() + '_t', ts: rsNow, auteur: 'système', role: 'systeme', type: 'systeme', texte: rsIc + ' Témoignage ' + (rsType === 'ecrit' ? 'écrit' : rsType === 'audio' ? 'vocal' : 'vidéo') + ' déposé par ' + rsNom + ' via son lien — à valider avant publication' });
       rs.c.lastActivity = rsNow; saveDB_(db);
       try {
@@ -1087,6 +1157,8 @@ function doPost(e) {
         if (rsM.length) MailApp.sendEmail({ to: rsM.join(','), subject: rsIc + ' Nouveau témoignage de ' + rsNom + ' — à valider', name: 'CRM OlyLife — WLHT',
           htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6"><p>' + rsIc + ' <b>' + h_(rsNom) + '</b> vient de déposer son témoignage ' + (rsType === 'ecrit' ? 'écrit' : rsType === 'audio' ? '<b>vocal</b>' : '<b>vidéo</b>') + ' via son lien personnel' + (rsApp.length ? ' (' + h_(rsApp.join(', ')) + ')' : '') + '.</p>'
             + (rsTxt ? '<blockquote style="border-left:3px solid #C9A84C;margin:10px 0;padding:6px 12px;background:#FFFBEF">' + h_(rsTxt).replace(/\n/g, '<br>') + '</blockquote>' : '') + (t.url ? '<p><a href="' + t.url.replace('/preview', '/view') + '">▶ Écouter / regarder</a></p>' : '')
+            + (t.via ? '<p>🤝 Recueilli grâce au lien relais de <b>' + h_(t.via) + '</b>.</p>' : '')
+            + '<p>Diffusion choisie : <b>' + (t.diffusion === 'interne' ? '🔒 interne à la Team uniquement (aucun réseau social ni site)' : t.diffusion === 'accord' ? '✋ avec son accord préalable à chaque partage' : '🌍 partage ouvert') + '</b>.</p>'
             + '<p>Affichage souhaité : ' + (t.affich === 'anonyme' ? 'anonyme' : t.affich === 'initiales' ? 'initiales' : 'prénom') + ' · accord de diffusion donné' + (rsType !== 'ecrit' ? ' · ' + (t.visage ? 'accepte que son visage / sa voix soient diffusés' : 'visage / voix : NON — usage interne ou à flouter') : '') + '.</p><p>Il est enregistré « à valider » : relisez-le avant de le publier (pas d\'allégation de santé). <a href="' + rsUrl + '">Ouvrir sa fiche</a></p></div>' });
       } catch (rse) { Logger.log('témoignage reçu : ' + rse); }
       return out_({ ok: true });
@@ -2453,7 +2525,18 @@ function evtQrNew_() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '', u = U
 function temMergeServeur_(old, nw) {
   var ot = (old.temoignages || []).filter(function (t) { return t && t.source === 'lien'; }), sup = nw.temSuppr || [];
   if (ot.length) { nw.temoignages = Array.isArray(nw.temoignages) ? nw.temoignages : []; ot.forEach(function (t) { if (sup.indexOf(t.id) < 0 && !nw.temoignages.some(function (x) { return x && x.id === t.id; })) nw.temoignages.push(t); }); }
-  var od = old.temDemandes || []; if (od.length) { nw.temDemandes = Array.isArray(nw.temDemandes) ? nw.temDemandes : []; od.forEach(function (d) { var n = nw.temDemandes.filter(function (x) { return x && x.k === d.k; })[0]; if (!n) nw.temDemandes.push(d); else { if (d.recuLe && !n.recuLe) n.recuLe = d.recuLe; if (d.ouvertLe && !n.ouvertLe) n.ouvertLe = d.ouvertLe; } }); }
+  var dsup = nw.temDemSuppr || [];   // v3.77 — liens supprimés depuis la fiche : ils restent désactivés
+  var od = old.temDemandes || []; if (od.length) { nw.temDemandes = Array.isArray(nw.temDemandes) ? nw.temDemandes : []; od.forEach(function (d) { if (!d || dsup.indexOf(d.k) >= 0) return; var n = nw.temDemandes.filter(function (x) { return x && x.k === d.k; })[0]; if (!n) nw.temDemandes.push(d); else { if (d.recuLe && !n.recuLe) n.recuLe = d.recuLe; if (d.ouvertLe && !n.ouvertLe) n.ouvertLe = d.ouvertLe; } }); }
+  if (Array.isArray(nw.temDemandes) && dsup.length) nw.temDemandes = nw.temDemandes.filter(function (x) { return x && dsup.indexOf(x.k) < 0; });
+  var orl = old.temRelais || []; if (orl.length) { nw.temRelais = Array.isArray(nw.temRelais) ? nw.temRelais : []; orl.forEach(function (r) { if (!r || dsup.indexOf(r.k) >= 0) return; var n = nw.temRelais.filter(function (x) { return x && x.k === r.k; })[0]; if (!n) nw.temRelais.push(r); else { if ((r.nb || 0) > (n.nb || 0)) n.nb = r.nb; if (r.dernierLe && (!n.dernierLe || r.dernierLe > n.dernierLe)) n.dernierLe = r.dernierLe; } }); }
+  if (Array.isArray(nw.temRelais) && dsup.length) nw.temRelais = nw.temRelais.filter(function (x) { return x && dsup.indexOf(x.k) < 0; });
+}
+var TEM_APPS_ = ['Tera-P90+', 'Tera-P90', 'Vitality Wand', 'Galaxy G1-MAX', 'Galaxy G-One', 'Shaken Massager', 'Frost Age', 'Revitaluxe', 'Bama Air', 'SkyLine', 'SpringWater'];
+function temCle_() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', u = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), s = ''; for (var i = 0; i < 16; i++) s += a.charAt(parseInt(u.substr(i * 2, 2), 16) % a.length); return s; }
+function temRelais_(db, k) {
+  k = String(k || '').replace(/[^A-Za-z0-9]/g, ''); if (k.length < 10) return null;
+  for (var i = 0; i < (db.contacts || []).length; i++) { var c = db.contacts[i], r = (c.temRelais || []).filter(function (x) { return x && x.k === k && !x.off; })[0]; if (r) return { c: c, r: r }; }
+  return null;
 }
 function temDemande_(db, k) {
   k = String(k || '').replace(/[^A-Za-z0-9]/g, ''); if (k.length < 10) return null;

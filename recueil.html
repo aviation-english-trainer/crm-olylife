@@ -57,6 +57,12 @@ label.ck input{width:22px;height:22px;flex:0 0 22px;margin-top:1px;accent-color:
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2E9E5B,#C9A84C);transition:width .3s}
 .err{color:var(--rd);font-size:14px;margin-top:10px;display:none}
 .foot{text-align:center;font-size:11.5px;color:var(--t3);margin-top:18px;line-height:1.5}
+.dif{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--bd);border-radius:14px;padding:11px 12px;margin-top:8px;cursor:pointer;background:#fff}
+.dif input{width:20px;height:20px;flex:0 0 20px;margin-top:2px;accent-color:#126A3C}
+.dif b{display:block;font-size:14.5px}.dif small{display:block;font-size:12.5px;color:var(--t2);line-height:1.45;margin-top:2px}
+.dif.on{border-color:var(--g);background:#F0F8F3}
+.inp{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;background:#fff;color:var(--tx)}
+.essai{background:#FFF4D6;border:1px solid #EBCB75;color:#6B4E0A;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:10px;text-align:center}
 .load{text-align:center;padding:60px 10px;color:var(--t2)}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:60}
 </style>
@@ -66,22 +72,78 @@ label.ck input{width:22px;height:22px;flex:0 0 22px;margin-top:1px;accent-color:
 <canvas id="fx"></canvas>
 <script>
 var GAS='https://script.google.com/macros/s/AKfycbzHmK4tcWPRr1G-4_f5yTkEPg3uTNTnrloEC8Y3-sZLcOoHTCRGQ9-Gv-FaZ4B4Kxjs/exec';
-var K=(new URLSearchParams(location.search).get('k')||'').replace(/[^A-Za-z0-9]/g,''),I={},S={type:'',blob:null,mime:'',app:[],affich:'prenom'},REC=null;
+var QS=new URLSearchParams(location.search),K=(QS.get('k')||'').replace(/[^A-Za-z0-9]/g,''),RL=(QS.get('r')||'').replace(/[^A-Za-z0-9]/g,''),I={},S={type:'',blob:null,mime:'',app:[],affich:'prenom',diff:''},REC=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function post(o){return fetch(GAS,{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.text();}).then(function(t){try{return JSON.parse(t);}catch(e){return{};}});}
 function V(a,b){return I.tu?b:a;}
 function bad(m){document.getElementById('w').innerHTML='<div class="card" style="text-align:center"><div style="font-size:40px">💚</div><p class="hint" style="font-size:15px">'+m+'</p></div>';}
-if(!K)bad('Ce lien est incomplet. Demandez-le à nouveau à la personne qui vous l\'a envoyé.');
-else post({op:'temRecueilInfo',k:K}).then(function(d){if(!d.ok){bad('Ce lien n\'est plus valable. Demandez-en un nouveau à la personne qui vous l\'a envoyé.');return;}I=d;S.app=(d.appareils||[]).length===1?d.appareils.slice():[];page();}).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});
+function infoK(essai){return post({op:'temRecueilInfo',k:K}).then(function(d){
+  if(!d.ok&&d.error==='lien'&&essai<3)return new Promise(function(res){setTimeout(function(){res(infoK(essai+1));},1500);});   // lien tout juste créé : le CRM l'enregistre encore
+  if(!d.ok){bad('Ce lien n\'est plus valable. Demandez-en un nouveau à la personne qui vous l\'a envoyé.');return;}I=d;S.app=(d.appareils||[]).length===1?d.appareils.slice():[];page();});}
+if(RL)relais();
+else if(!K)bad('Ce lien est incomplet. Demandez-le à nouveau à la personne qui vous l\'a envoyé.');
+else infoK(0).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});
+var DEPUIS=['Premier jour d\'utilisation','Premières 24 heures','Après 48 heures','3 à 7 jours','1 à 2 semaines','2 à 4 semaines','1 à 3 mois','3 à 6 mois','6 mois à 1 an','Plus d\'un an','Une seule séance (démonstration, essai)'];
+var DIFF=[['public','🌍','Partage ouvert','Messages aux personnes intéressées, réseaux sociaux et site de la Team, avec l\'affichage choisi ci-dessus.'],
+  ['interne','🔒','Interne à la Team uniquement','Seulement sur les canaux de communication de la Team WaterLifeHighTech (groupes et formations des membres). Aucun réseau social, aucun site internet.'],
+  ['accord','✋','Avec mon accord à chaque fois','On me demande mon accord avant chaque partage, personne par personne. ⚠️ Très restrictif : le témoignage pourra rarement être utilisé.']];
+function diffHtml(){return DIFF.map(function(o){return'<label class="dif'+(S.diff===o[0]?' on':'')+'" data-d="'+o[0]+'"><input type="radio" name="dif" value="'+o[0]+'"'+(S.diff===o[0]?' checked':'')+' onchange="difSet(this.value)"><span><b>'+o[1]+' '+o[2]+'</b><small>'+o[3]+'</small></span></label>';}).join('');}
+function difSet(v){S.diff=v;document.querySelectorAll('.dif').forEach(function(l){l.classList.toggle('on',l.getAttribute('data-d')===v);});}
+// ── Lien « relais » : la personne envoie elle-même un lien de témoignage à quelqu'un qu'elle accompagne ──
+var RI={},RK=null;
+function relais(){post({op:'temRelaisInfo',k:RL}).then(function(d){if(!d.ok){bad('Ce lien relais n\'est plus actif. Demandez-en un nouveau à la personne qui vous l\'a envoyé.');return;}RI=d;I={tu:d.tu};relaisForm();}).catch(function(){bad('Connexion impossible. Vérifiez votre réseau et rechargez la page.');});}
+function relaisForm(){
+  var d=RI;RK=null;
+  document.getElementById('w').innerHTML='<div class="hero"><div style="font-size:42px">🤝</div><h1>Merci '+esc(d.prenom||'')+' !</h1><p>'+V('Vous accompagnez','Tu accompagnes')+' quelqu\'un qui utilise un appareil OlyLife ? '+V('Indiquez','Indique')+' son prénom et son téléphone : '+V('vous lui envoyez','tu lui envoies')+' son lien personnel pour témoigner (écrit, vocal ou vidéo), en 2 minutes.</p></div>'
+    +'<div class="card"><h2>La personne qui témoigne</h2><input id="rp" class="inp" placeholder="Prénom *" maxlength="60" autocomplete="off"><input id="rn" class="inp" style="margin-top:8px" placeholder="Nom (facultatif)" maxlength="60" autocomplete="off"><input id="rt" class="inp" style="margin-top:8px" type="tel" placeholder="Téléphone WhatsApp * (ex. '+(d.ind==='225'?'07 07 00 00 00':'06 12 34 56 78')+')" maxlength="30" autocomplete="off"><div class="hint">Avec l\'indicatif s\'il s\'agit d\'un autre pays (ex. +33…, +225…).</div>'
+    +'<h2 style="margin-top:14px">Appareil utilisé</h2><select id="ra"><option value="">— je ne sais pas —</option>'+(d.catalogue||[]).map(function(a){return'<option>'+esc(a)+'</option>';}).join('')+'</select>'
+    +'<h2 style="margin-top:14px">Dans le message, '+V('vous','tu')+'…</h2><div class="chips"><button type="button" class="chip on" data-tu="1" onclick="rTu(1)">la tutoie</button><button type="button" class="chip" data-tu="0" onclick="rTu(0)">la vouvoie</button></div>'
+    +'<button class="btn g" id="rgo" onclick="relaisCreer()">🔗 Créer son lien</button><div class="err" id="err"></div></div>'
+    +'<div class="foot">Association Water Life High Tech — Loi 1901 · Le témoignage est relu avant toute utilisation, selon le choix de diffusion de la personne.</div>';
+}
+var RTU=1;function rTu(v){RTU=v;document.querySelectorAll('[data-tu]').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-tu')===v);});}
+function waNum(t){var s=String(t||'').trim(),d=s.replace(/\D/g,'');if(/^\+/.test(s))return d;if(/^00/.test(d))return d.slice(2);if(d.charAt(0)==='0'){return RI.ind==='225'?'225'+d:(RI.ind||'33')+d.slice(1);}return d;}
+function relaisCreer(){
+  err('');var pr=document.getElementById('rp').value.trim(),tel=document.getElementById('rt').value.trim();
+  if(!pr){err('Indiquez son prénom.');return;}if(tel.replace(/\D/g,'').length<8){err('Indiquez son numéro de téléphone.');return;}
+  var b=document.getElementById('rgo');b.disabled=true;b.textContent='Création du lien…';
+  var app=document.getElementById('ra').value,nom=document.getElementById('rn').value.trim();
+  post({op:'temRelaisCreer',k:RL,prenom:pr,nom:nom,tel:tel,appareil:app,tu:!!RTU}).then(function(d){
+    if(!d.ok){b.disabled=false;b.textContent='🔗 Créer son lien';err(d.error==='trop'?'Beaucoup de liens créés en peu de temps : réessayez un peu plus tard.':d.error==='soi'?'C\'est '+V('votre','ton')+' propre numéro : pour '+V('votre','ton')+' témoignage, demandez '+V('votre','ton')+' lien personnel.':'Le lien n\'a pas pu être créé. Vérifiez les informations et réessayez.');return;}
+    RK={k:d.k,prenom:d.prenom,tel:tel,app:app};relaisPartage();});
+}
+function relaisMsg(){var tu=!!RTU,u=location.origin+location.pathname+'?k='+RK.k;return'Bonjour '+RK.prenom+' 🙂\n\n'+(tu?'Tu utilises':'Vous utilisez')+' '+(RK.app?'le '+RK.app:'un appareil OlyLife')+' : '+(tu?'ton':'votre')+' expérience compte beaucoup ! '+(tu?'Accepterais-tu':'Accepteriez-vous')+' de la partager ? Quelques mots, un message vocal ou une courte vidéo, en 2 minutes :\n\n👉 '+u+'\n\n'+(tu?'Tu choisis':'Vous choisissez')+' comment '+(tu?'ton':'votre')+' prénom apparaît et où '+(tu?'ton':'votre')+' témoignage peut être partagé. Rien n\'est utilisé sans '+(tu?'ton':'votre')+' accord.\n\nMerci 💚\n'+(RI.prenom||'');}
+function relaisPartage(){
+  var m=relaisMsg(),e=encodeURIComponent(m),n=waNum(RK.tel),u=location.origin+location.pathname+'?k='+RK.k;
+  document.getElementById('w').innerHTML='<div class="hero"><div style="font-size:42px">✅</div><h1>Le lien de '+esc(RK.prenom)+' est prêt</h1><p>'+V('Envoyez-le','Envoie-le')+' par le moyen que '+V('vous préférez','tu préfères')+'.</p></div>'
+    +'<div class="card"><a class="btn" style="background:#25D366;color:#fff;text-decoration:none" href="https://wa.me/'+n+'?text='+e+'" target="_blank" rel="noopener">WhatsApp</a>'
+    +'<a class="btn gh" style="text-decoration:none" href="sms:+'+n+'?&body='+e+'">💬 SMS</a>'
+    +'<a class="btn gh" style="text-decoration:none" href="https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent(m.replace(u,''))+'" target="_blank" rel="noopener">✈️ Telegram</a>'
+    +'<a class="btn gh" style="text-decoration:none" href="mailto:?subject='+encodeURIComponent('Ton expérience compte 💚')+'&body='+e+'">✉️ E-mail</a>'
+    +(navigator.share?'<button class="btn gh" onclick="navigator.share({text:relaisMsg()}).catch(function(){})">📤 Autre application…</button>':'')
+    +'<button class="btn gh" id="rcp" onclick="relaisCopie()">📋 Copier le message</button>'
+    +'<a class="btn g" style="text-decoration:none" href="'+esc(u)+'">✍️ '+esc(RK.prenom)+' est à côté de '+V('vous','toi')+' : témoigner maintenant</a>'
+    +'<button class="btn gh" onclick="relaisForm()">➕ Une autre personne</button></div>'
+    +'<div class="foot">Association Water Life High Tech — Loi 1901</div>';
+}
+function relaisCopie(){var m=relaisMsg(),b=document.getElementById('rcp');var ok=function(){b.textContent='✅ Message copié';};if(navigator.clipboard)navigator.clipboard.writeText(m).then(ok,function(){prompt('Copiez le message :',m);});else prompt('Copiez le message :',m);}
+function appsHtml(){
+  var d=I,mine=d.appareils||[],aut=(d.catalogue||[]).filter(function(a){return!mine.some(function(m){return m.toLowerCase().replace(/[^a-z0-9]/g,'')===a.toLowerCase().replace(/[^a-z0-9]/g,'');});});
+  var chip=function(a){return'<button type="button" class="chip'+(S.app.indexOf(a)>=0?' on':'')+'" onclick="appT(this,\''+esc(a).replace(/'/g,"\\'")+'\')">'+esc(a)+'</button>';};
+  return(mine.length?'<div class="chips">'+mine.map(chip).join('')+'</div>':'')
+    +(aut.length?'<div class="hint" style="margin:'+(mine.length?'12px':'0')+' 0 6px">'+(mine.length?'Autres appareils essayés :':'Choisissez le ou les appareils :')+'</div><div class="chips">'+aut.map(chip).join('')+'</div>':'')
+    +'<input id="autre" class="inp" style="margin-top:10px" maxlength="80" placeholder="Autre appareil (facultatif)">';
+}
 function page(){
   var d=I;
-  document.getElementById('w').innerHTML='<div class="hero">'+(d.parPhoto?'<img src="'+esc(d.parPhoto)+'" alt="">':'<div style="font-size:42px">💚</div>')+'<h1>Merci '+esc(d.prenom||'')+' !</h1><p>'+V('Votre','Ton')+' expérience compte beaucoup. Partagez-la comme '+V('vous le préférez','tu préfères')+' : quelques mots, un message vocal ou une courte vidéo.'+(d.deja?'<br><b>'+V('Votre','Ton')+' témoignage est déjà bien arrivé — '+V('vous pouvez','tu peux')+' en ajouter un autre.</b>':'')+'</p></div>'
+  document.getElementById('w').innerHTML=(d.essai?'<div class="essai">🧪 Mode essai — ce témoignage est enregistré comme un essai, à supprimer ensuite depuis la fiche.</div>':'')+'<div class="hero">'+(d.parPhoto?'<img src="'+esc(d.parPhoto)+'" alt="">':'<div style="font-size:42px">💚</div>')+'<h1>Merci '+esc(d.prenom||'')+' !</h1><p>'+V('Votre','Ton')+' expérience compte beaucoup. Partagez-la comme '+V('vous le préférez','tu préfères')+' : quelques mots, un message vocal ou une courte vidéo.'+(d.deja?'<br><b>'+V('Votre','Ton')+' témoignage est déjà bien arrivé — '+V('vous pouvez','tu peux')+' en ajouter un autre.</b>':'')+'</p></div>'
     +'<div class="card"><h2>1. Comment '+V('souhaitez-vous','souhaites-tu')+' témoigner ?</h2><div class="tabs"><button class="tab" data-t="ecrit" onclick="choix(\'ecrit\')"><b>✍️</b><span>Écrire</span></button><button class="tab" data-t="audio" onclick="choix(\'audio\')"><b>🎙️</b><span>Vocal</span></button><button class="tab" data-t="video" onclick="choix(\'video\')"><b>🎥</b><span>Vidéo</span></button></div><div id="zone"></div>'
     +'<p class="hint">💡 Le plus parlant : '+V('votre','ton')+' ressenti, '+V('vos','tes')+' moments du quotidien, ce que '+V('vous aimez','tu aimes')+'. Les appareils OlyLife sont des appareils de bien-être, pas des dispositifs médicaux : nous ne publions pas de propos sur des maladies ou des traitements.</p></div>'
-    +((d.appareils||[]).length?'<div class="card"><h2>2. Avec quel appareil ?</h2><div class="chips">'+d.appareils.map(function(a){return'<button type="button" class="chip'+(S.app.indexOf(a)>=0?' on':'')+'" onclick="appT(this,\''+esc(a).replace(/'/g,"\\'")+'\')">'+esc(a)+'</button>';}).join('')+'</div></div>':'')
-    +'<div class="card"><h2>'+((d.appareils||[]).length?'3':'2')+'. Depuis quand ?</h2><select id="depuis"><option value="">— au choix —</option><option>Moins d\'un mois</option><option>1 à 3 mois</option><option>3 à 6 mois</option><option>Plus de 6 mois</option></select></div>'
+    +'<div class="card"><h2>2. Avec quel appareil ?</h2>'+appsHtml()+'</div>'
+    +'<div class="card"><h2>3. Depuis quand ?</h2><select id="depuis"><option value="">— au choix —</option>'+DEPUIS.map(function(x){return'<option>'+esc(x)+'</option>';}).join('')+'</select></div>'
     +'<div class="card"><h2>Comment '+V('votre','ton')+' prénom apparaît-il ?</h2><div class="chips"><button type="button" class="chip on" data-a="prenom" onclick="aff(\'prenom\')">Mon prénom</button><button type="button" class="chip" data-a="initiales" onclick="aff(\'initiales\')">Mes initiales</button><button type="button" class="chip" data-a="anonyme" onclick="aff(\'anonyme\')">Anonyme</button></div>'
-    +'<label class="ck"><input type="checkbox" id="consent"><span>J\'autorise l\'association Water Life High Tech et ses membres à partager ce témoignage (messages, réseaux sociaux, site), avec l\'affichage choisi. Je peux retirer mon accord à tout moment en le demandant à '+esc(d.par||'mon conseiller')+'.</span></label>'
+    +'<h2 style="margin-top:16px">Où ce témoignage peut-il être partagé ?</h2><div id="difs">'+diffHtml()+'</div>'
+    +'<label class="ck"><input type="checkbox" id="consent"><span>J\'autorise l\'association Water Life High Tech et ses membres à utiliser ce témoignage <b>uniquement comme je l\'ai choisi ci-dessus</b>, avec l\'affichage choisi. Je peux changer d\'avis ou retirer mon accord à tout moment en le demandant à '+esc(d.par||'mon conseiller')+'.</span></label>'
     +'<label class="ck" id="visage-l" style="display:none"><input type="checkbox" id="visage"><span id="visage-t">J\'accepte que ma voix soit diffusée.</span></label>'
     +'<button class="btn g" id="go" onclick="envoyer()">💚 Envoyer mon témoignage</button><div class="bar" id="bar" style="display:none"><i id="bari"></i></div><div class="err" id="err"></div></div>'
     +'<div class="foot">Association Water Life High Tech — Loi 1901 · '+V('Votre','Ton')+' témoignage est relu avant toute publication.<br>Les produits OlyLife sont des appareils de bien-être, pas des dispositifs médicaux.</div>';
@@ -140,10 +202,11 @@ function envoyer(){
   var txt=S.type==='ecrit'?(document.getElementById('txt').value||'').trim():'';
   if(S.type==='ecrit'&&txt.length<10){err('Quelques mots de plus, s\'il '+V('vous','te')+' plaît 🙂');return;}
   if(S.type!=='ecrit'&&!S.blob){err(S.type==='audio'?'Enregistrez d\'abord '+V('votre','ton')+' message vocal (bouton rouge).':'Filmez d\'abord '+V('votre','ta')+' vidéo (bouton rouge).');return;}
+  if(!S.diff){err('Choisissez où '+V('votre','ton')+' témoignage peut être partagé (ouvert, interne à la Team, ou avec '+V('votre','ton')+' accord à chaque fois).');return;}
   if(!document.getElementById('consent').checked){err('Cochez l\'autorisation de partage pour envoyer '+V('votre','ton')+' témoignage.');return;}
   if(REC&&REC.r&&REC.r.state==='recording'){err('Arrêtez d\'abord l\'enregistrement (■).');return;}
   var b=document.getElementById('go');b.disabled=true;b.textContent='Envoi en cours…';
-  var fin=function(mediaId){prog(.97);return post({op:'temRecueilSend',k:K,type:S.type,texte:txt,mediaId:mediaId||'',appareils:S.app,affich:S.affich,consent:true,visage:!!(document.getElementById('visage')||{}).checked,depuis:document.getElementById('depuis').value}).then(function(d){
+  var fin=function(mediaId){prog(.97);return post({op:'temRecueilSend',k:K,type:S.type,texte:txt,mediaId:mediaId||'',appareils:S.app,autre:((document.getElementById('autre')||{}).value||'').trim(),diffusion:S.diff,affich:S.affich,consent:true,visage:!!(document.getElementById('visage')||{}).checked,depuis:document.getElementById('depuis').value}).then(function(d){
     if(!d.ok)throw new Error(d.error||'envoi');prog(1);merci();});};
   var p=S.type==='ecrit'?fin(''):upload(S.blob,S.mime).then(fin);
   p.catch(function(e){b.disabled=false;b.textContent='💚 Envoyer mon témoignage';err(String(e&&e.message)==='trop_lourd'?'Le fichier est trop lourd : '+V('enregistrez-le','enregistre-le')+' directement ici.':'L\'envoi n\'a pas abouti. Vérifiez la connexion et réessayez : rien n\'est perdu.');});

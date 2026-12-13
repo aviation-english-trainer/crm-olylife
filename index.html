@@ -1373,7 +1373,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div class="d-kpis" id="d-kpis"></div>
       <div id="d-grid">
         <div class="d-col">
-          <div class="ocard" id="d-day"><div class="ochd"><span class="oct">📋 Ma journée</span><span class="d-date" id="d-date"></span></div><div id="d-day-l"></div></div>
+          <div class="ocard" id="d-day"><div class="ochd"><span class="oct">📋 Ma journée</span><button class="ob bgh bsm" style="margin-left:auto;margin-right:8px" onclick="todoNudge(1)" title="Tout ce qui reste à faire, par ordre de priorité">🔔 Mes rappels</button><span class="d-date" id="d-date"></span></div><div id="d-day-l"></div></div>
           <div class="ocard" id="d-notif"><div class="ochd"><span class="oct">🔔 Activité récente <span class="onotif-cnt" id="d-notif-n">0</span></span><button class="ob bgh bsm" onclick="oNotifSeen()">Tout lu</button></div><div id="d-notif-l"></div></div>
         </div>
         <div class="d-col">
@@ -2323,6 +2323,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <div><label class="ofl">Affichage</label><select class="ofc" id="tem-affich"><option value="prenom">Prénom + ville</option><option value="initiales">Initiales</option><option value="anonyme">Anonyme</option></select></div>
         <div><label class="ofl">Date du consentement</label><input type="date" class="ofc" id="tem-consent-date"></div>
       </div>
+      <div class="ofg1" style="margin-top:6px"><label class="ofl">Diffusion autorisée</label><select class="ofc" id="tem-diff"><option value="public">🌍 Partage ouvert — prospects, réseaux sociaux, site</option><option value="interne">🔒 Interne à la Team uniquement — aucun réseau social ni site</option><option value="accord">✋ Avec son accord à chaque partage (très restrictif)</option></select></div>
       <label class="ochk-row" style="margin-top:6px"><input type="checkbox" id="tem-visage"><span>Autorise l'usage de son image (photo / visage sur la vidéo)</span></label>
       <div style="font-size:11px;color:var(--t3);margin-top:6px">Sans autorisation écrite, un témoignage avec visage identifiable reste <b>interne</b> (non publié). Le formulaire de consentement est accessible depuis l'écran Témoignages.</div>
     </div>
@@ -2710,7 +2711,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(i%2===0)c.evenements=[{id:'ev_demo1',statut:i%4===0?'inscrit':'invite',profil:i%3===0?'sante':'part',canal:i%5===0?'mail':'wa',par:c.suiviPar,le:d(4),env:{invitation:{le:d(4),par:c.suiviPar,canal:'wa'}}}];
     else if(i%3===0)c.evenements=[{id:'ev_demo2',statut:'invite',profil:'affaires',canal:'wa',par:c.suiviPar,le:d(1)}];
   });
-  var CFGD={evenements:[EV1,EV2],srv:'3.76',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var CFGD={evenements:[EV1,EV2],srv:'3.77',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
   var USERS_D=EQUIPE.slice();
   function payload(){
     var cp=function(x){return JSON.parse(JSON.stringify(x));},cfg=cp(CFGD);
@@ -2810,7 +2811,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.76 · 13/12';
+var APP_VERSION='v3.77 · 13/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3825,6 +3826,8 @@ var MSG_DEFAULTS={};
   MSG_DEFAULTS.temoignage_envoi={g:'Prospect',l:'Envoi d\'un témoignage (lien personnel)',vars:['prenom','temTitre','temOrigine','lienTemoignage','lienRdv','moi'],
     t:'Bonjour {prenom},\n\nComme promis, voici un témoignage qui rejoint ce dont nous avons parlé : {temTitre}.\nIl vient {temOrigine}.\n\n👉 {lienTemoignage}\n\nC\'est une expérience personnelle, elle ne remplace pas un avis médical — mais je trouvais utile de vous la partager. Je reste à votre disposition pour en parler.{?lienRdv: Un créneau ici : {lienRdv}}\n\nBelle journée,\n{moi}'};
   // v3.76 — demande de témoignage par lien personnel ({v:vous|tu} selon le registre de la fiche)
+  MSG_DEFAULTS.temoignage_relais={g:'Client',l:'Lien relais : la personne recueille elle-même des témoignages autour d\'elle',vars:['prenom','lienRelais','moi'],
+    t:'Bonjour {prenom} 🙂\n\nMerci pour {v:votre|ton} aide ! Voici {v:votre|ton} lien pour recueillir le témoignage des personnes que {v:vous accompagnez|tu accompagnes} avec leur appareil OlyLife :\n\n👉 {lienRelais}\n\n{v:Vous indiquez|Tu indiques} simplement son prénom et son téléphone : elle reçoit son lien personnel pour témoigner par écrit, en message vocal ou en vidéo. Elle choisit elle-même comment son prénom apparaît et où son témoignage peut être partagé.\n\nMerci du fond du cœur 💚\n{moi}'};
   MSG_DEFAULTS.temoignage_demande={g:'Client',l:'Demande de témoignage (lien personnel : écrit, vocal ou vidéo)',vars:['prenom','lienRecueil','moi'],
     t:'Bonjour {prenom} 🙂\n\n{v:Votre|Ton} expérience compte beaucoup pour nous ! {v:Accepteriez-vous|Accepterais-tu} de la partager en quelques mots ? Un petit texte, un message vocal ou une courte vidéo : comme {v:vous le préférez|tu préfères}, en 2 minutes, depuis {v:votre|ton} téléphone.\n\n👉 {lienRecueil}\n\n{v:Vous choisissez|Tu choisis} comment {v:votre|ton} prénom apparaît (ou en anonyme), et rien n\'est publié sans {v:votre|ton} accord.\n\nMerci du fond du cœur 💚\n{moi}'};
   // v3.30 — invitation Zoom (salle personnelle du gestionnaire, tous canaux)
@@ -7975,9 +7978,10 @@ function evtVidUse(){var V=EVT_VID;if(!V.blob)return;var b=V.blob,id=V.eid,mp4=(
 function evtDues(){var out=[];EVTS().forEach(function(e){if(e.clos)return;var d=evtDiff(e);if(d!==null&&d>10)return;var n=evtPendingCount(e);if(n)out.push({e:e,n:n});});return out;}
 function evtNudge(){
   try{
-    if(!USER||!can('evenements')||document.getElementById('oinv-nudge'))return;
+    if(!USER)return;
     var m=(location.search.match(/[?&]inv=([^&]+)/)||[])[1];
     if(m&&!window._invOpened){window._invOpened=1;var id=decodeURIComponent(m);if(evtById(id)){oEvtInv(id);return;}}
+    todoNudge();return;   // v3.77 — les invitations font maintenant partie des rappels prioritaires (tout ce qui reste à faire)
     var l=evtDues();
     if(!l.length&&can('evenementsGerer')){var eb=EVTS().filter(function(x){var d=evtDiff(x);return!x.clos&&!x.annule&&!x.termine&&d!==null&&d>=1&&d<=7&&x.creePar===PARTNER_NOM()&&evtInvites(x.id).length;})[0];if(eb)l=[{e:eb,n:0,bilan:1}];}
     if(!l.length)return;var tot=l.reduce(function(a,x){return a+x.n;},0);
@@ -7989,6 +7993,57 @@ function evtNudge(){
   }catch(e){}
 }
 function evtNudgeGo(id,tot){try{localStorage.setItem('owlht2_inv_nudge',todayYMD()+':'+tot);}catch(e){}var b=document.getElementById('oinv-nudge');if(b)b.remove();if(id)oEvtInv(id);}
+// ═══ v3.77 — Rappels prioritaires en bas de l'écran : tout ce qui reste à faire, du plus urgent au moins urgent ═══
+function todoItems(){
+  if(!USER)return[];var out=[],td=todayYMD(),isRef=ROLE()==='referent',gst=temGestion();
+  var add=function(k,p,ic,t,sub,go){out.push({k:k,p:p,ic:ic,t:t,s:sub||'',go:go});};
+  var nm=function(c){return((c.prenom||'')+' '+(c.nom||'')).trim();},q=function(x){return String(x).replace(/'/g,"\\'");};
+  agendaEvents(false).forEach(function(e){var c=e.c,go="oOpenF('"+q(c.id)+"')";
+    if(e.type==='rappel'&&e.date<td)add('rap:'+c.id+':'+e.date,0,'🚨','Rappel en retard — '+nm(c),fD(e.date)+' · '+e.titre,go);
+    else if(e.type==='rdv'&&e.date===td)add('rdv:'+c.id+':'+e.heure,1,'📅','Rendez-vous aujourd\'hui'+(e.heure?' à '+e.heure:'')+' — '+nm(c),e.titre,go);
+    else if(e.type==='rappel'&&e.date===td)add('rap:'+c.id+':'+e.date,2,'⏰','Rappel aujourd\'hui'+(e.heure?' à '+e.heure:'')+' — '+nm(c),e.titre,go);});
+  if(!isRef&&LEADS_NEW)add('leads',3,'📥',LEADS_NEW+' nouvelle'+(LEADS_NEW>1?'s demandes':' demande')+' à traiter','Inscriptions et demandes de découverte reçues par vos liens',"oSw('demandes')");
+  if(can('evenements')){
+    evtDues().forEach(function(x){add('inv:'+x.e.id,4,'📨',x.n+' message'+(x.n>1?'s':'')+' d\'invitation à envoyer','« '+x.e.nom+' »'+(evtDiff(x.e)!==null?' · '+(evtDiff(x.e)===0?'aujourd\'hui':evtDiff(x.e)<0?'dans '+(-evtDiff(x.e))+' j':'il y a '+evtDiff(x.e)+' j'):''),"oEvtInv('"+q(x.e.id)+"')");});
+    if(can('evenementsGerer'))EVTS().forEach(function(x){var d=evtDiff(x);if(!x.clos&&!x.annule&&!x.termine&&d!==null&&d>=1&&d<=7&&x.creePar===PARTNER_NOM()&&evtInvites(x.id).length)add('bilan:'+x.id,7,'🏁','Bilan de « '+x.nom+' »','Cochez les présents, ajoutez les photos, remerciez',"oEvtInv('"+q(x.id)+"')");});
+  }
+  var red=scopeContacts().filter(function(c){return cStatut(c)==='afaire'&&!c.rappel;}).sort(function(a,b){return(a.createdAt||'').localeCompare(b.createdAt||'');});
+  if(red.length){var age=red[0].createdAt?Math.max(0,-diffD(red[0].createdAt)):0;add('afaire',5,'🔴',red.length+' contact'+(red.length>1?'s':'')+' à contacter en priorité','Le plus ancien : '+nm(red[0])+(age?' (depuis '+age+' j)':''),"oGoStatut('afaire')");}
+  if(!isRef){var ac=computeActions().filter(function(a){return a.diff<=0;});if(ac.length)add('act',6,'⚡',ac.length+' relance'+(ac.length>1?'s':'')+' automatique'+(ac.length>1?'s':'')+(ac.some(function(a){return a.diff<0;})?' en retard':' pour aujourd\'hui'),ac.slice(0,3).map(function(a){return nm(a.c);}).join(', '),"oSw('actions')");}
+  if(!isRef){var mine=function(c){return dScope()==='all'||estConfie(c)||estMonContact(c);};
+    var tv=temAll().filter(function(x){return x.t.statut==='avalider'&&!x.t.essai&&mine(x.c);});
+    if(tv.length)add('tem',8,'🎙',tv.length+' témoignage'+(tv.length>1?'s':'')+' à relire et valider',tv.slice(0,3).map(function(x){return nm(x.c);}).join(', '),"TEM_F.statut='avalider';TEM_F.orig='reseau';oSw('temoignages')");
+    if(gst){var es=temAll().filter(function(x){return x.t.essai&&mine(x.c);});if(es.length)add('essai',9,'🧪',es.length+' témoignage'+(es.length>1?'s':'')+' d\'essai à supprimer','Sur la fiche de '+nm(es[0].c),"oOpenF('"+q(es[0].c.id)+"')");}
+    var dm=[];OC.forEach(function(c){if(!mine(c))return;(c.temDemandes||[]).forEach(function(d){if(d&&!d.recuLe&&!d.essai&&d.le&&diffD(String(d.le).slice(0,10))<=-4&&!(d.relanceLe&&diffD(String(d.relanceLe).slice(0,10))>-4))dm.push(c);});});
+    if(dm.length)add('temrel',10,'🔁',dm.length+' demande'+(dm.length>1?'s':'')+' de témoignage sans réponse depuis 4 jours','À relancer : '+dm.slice(0,3).map(nm).join(', '),"oOpenF('"+q(dm[0].id)+"')");}
+  return out.sort(function(a,b){return a.p-b.p;});
+}
+function todoVu(){var v={};try{v=JSON.parse(localStorage.getItem('owlht2_todo_vu')||'{}');}catch(e){}var n=Date.now(),o={};for(var k in v)if(v[k]>n)o[k]=v[k];return o;}
+function todoVuSet(k,ms){var v=todoVu();v[k]=Date.now()+ms;try{localStorage.setItem('owlht2_todo_vu',JSON.stringify(v));}catch(e){}}
+function todoFinJour(){var d=new Date();d.setHours(23,59,59,0);return Math.max(3600e3,d-Date.now());}
+var TODO_OUVERT=false;
+function todoNudge(force){
+  try{
+    if(!USER)return;var old=document.getElementById('otodo');
+    if(!force&&!old){var lk=document.getElementById('olock');if((lk&&lk.classList.contains('on'))||document.getElementById('opush-nudge')){setTimeout(todoNudge,9000);return;}
+      var sn=0;try{sn=+localStorage.getItem('owlht2_todo_snooze')||0;}catch(e){}if(Date.now()<sn)return;}
+    var vu=todoVu(),l=todoItems().filter(function(x){return force===1||!vu[x.k];});
+    if(!l.length){if(old)old.remove();if(force===1)oT('✅ Rien en attente : tout est à jour','s');return;}
+    var b=old||document.createElement('div');b.id='otodo';
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:1500;max-width:540px;margin:0 auto;background:#fff;border:1.5px solid var(--gold);border-radius:16px;padding:12px 14px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-family:Outfit,sans-serif;max-height:70vh;overflow:auto';
+    var top=l[0],rest=l.slice(1),urg=top.p<=2;
+    var row=function(x,i){return'<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd)"><span style="font-size:17px;flex:0 0 22px;text-align:center">'+x.ic+'</span><div style="flex:1;min-width:0;cursor:pointer" onclick="todoGo('+i+')"><div style="font-size:13px;font-weight:600;line-height:1.3">'+esc(x.t)+'</div>'+(x.s?'<div style="font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.s)+'</div>':'')+'</div><button class="ob bgh bsm" title="Masquer jusqu\'à demain" onclick="todoVuGo('+i+')">✓</button></div>';};
+    b.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)">📋 À faire · '+l.length+'</b><span style="font-size:11px;color:var(--t3)">du plus urgent au moins urgent</span><button class="ob bgh bsm" style="margin-left:auto" onclick="todoPlusTard()" title="Me le rappeler dans 2 heures">✕</button></div>'
+      +'<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:'+(urg?'#FFF1EE':'#FFFBEF')+';border:1px solid '+(urg?'#F3C3B8':'#EEDDA6')+'"><span style="font-size:24px">'+top.ic+'</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px;line-height:1.3">'+esc(top.t)+'</div>'+(top.s?'<div style="font-size:12.5px;color:var(--t2);margin-top:2px">'+esc(top.s)+'</div>':'')+'</div></div>'
+      +'<div style="display:flex;gap:8px;margin:10px 0 2px"><button class="ob bgold" style="flex:1;min-height:44px;font-weight:700" onclick="todoGo(0)">Ouvrir</button><button class="ob bgh" style="min-height:44px" onclick="todoVuGo(0)" title="Masquer jusqu\'à demain">✓ Vu</button><button class="ob bgh" style="min-height:44px" onclick="todoPlusTard()">Plus tard</button></div>'
+      +(rest.length?'<div id="otodo-l" style="margin-top:6px">'+(TODO_OUVERT?rest:rest.slice(0,3)).map(function(x,i){return row(x,i+1);}).join('')+'</div>'+(rest.length>3?'<button class="ob bgh bsm bfull" style="margin-top:6px" onclick="TODO_OUVERT=!TODO_OUVERT;todoNudge(2)">'+(TODO_OUVERT?'Réduire':'Voir les '+rest.length+' autres')+'</button>':''):'');
+    b._l=l;if(!old)document.body.appendChild(b);
+  }catch(e){}
+}
+function todoGo(i){var b=document.getElementById('otodo');if(!b||!b._l||!b._l[i])return;var x=b._l[i];todoVuSet(x.k,3600e3);b.remove();try{(new Function(x.go))();}catch(e){}}
+function todoVuGo(i){var b=document.getElementById('otodo');if(!b||!b._l||!b._l[i])return;todoVuSet(b._l[i].k,todoFinJour());b.remove();todoNudge(2);}
+function todoPlusTard(){try{localStorage.setItem('owlht2_todo_snooze',String(Date.now()+2*3600e3));}catch(e){}var b=document.getElementById('otodo');if(b)b.remove();oT('⏰ Je vous le rappelle dans 2 heures','i');}
+setInterval(function(){if(USER&&!document.hidden)todoNudge();},15*60e3);
 // ── CRM de démonstration : choisir le rôle à montrer ──
 function oDemoOpen(){
   var R=[['referent','👤 Référent','ne voit que les contacts qu\'il a référés'],['gestionnaire','🧭 Gestionnaire','suit ses contacts et ceux de ses référents'],['admin','🛡 Administrateur','voit toute l\'équipe et gère les accès'],['super','👑 Super-admin','tous les réglages, sécurité comprise']];
@@ -9601,7 +9656,10 @@ var TEM_F={type:'',app:'',theme:'',statut:'',besoin:'',orig:'reseau'},TEM_REC=nu
 function temAll(){var out=[];OC.forEach(function(c){(c.temoignages||[]).forEach(function(t){out.push({c:c,t:t});});});out.sort(function(a,b){return(a.t.date||'')<(b.t.date||'')?1:-1;});return out;}
 function temIcon(t){return t==='audio'?'🎙':t==='video'?'🎬':'✍️';}
 function temNom(c,t){var m=t.affich||'prenom';if(m==='anonyme')return'Membre OlyLife';if(m==='initiales')return((c.prenom||'').charAt(0)+'. '+(c.nom||'').charAt(0)+'.').toUpperCase();return(c.prenom||c.nom||'')+(c.ville?' ('+c.ville+')':'');}
-function temPublishable(t){return t.statut==='publie'&&t.consent&&!(t.type==='video'&&!t.visage);}
+function temPublishable(t){return t.statut==='publie'&&t.consent&&!(t.type==='video'&&!t.visage)&&temDiff(t)!=='interne'&&!t.essai;}   // v3.77 — « interne Team » et essais : jamais envoyés à un prospect
+function temDiff(t){return(t&&t.diffusion)||'public';}
+function temDiffBadge(t){var d=temDiff(t);return d==='interne'?' · 🔒 interne Team':d==='accord'?' · ✋ accord à chaque partage':'';}
+function temGestion(){return IS_SUPER()||ROLE()==='admin'||ROLE()==='gestionnaire';}
 function temEmbed(t){
   var u=String(t.url||'').trim();if(!u)return'';
   var yt=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/);
@@ -9628,17 +9686,17 @@ function oTemView(){
         +'<div class="rs-ft">'+st+((x.besoins||[]).length?'<span class="obdg baq">'+esc(x.besoins[0])+(x.besoins.length>1?' +'+(x.besoins.length-1):'')+'</span>':'')+(confCheck(x.texte).length?'<span class="obdg brd">⚠️ vocabulaire</span>':'')+'</div></div>';}).join('');
     return;
   }
-  var pub=all.filter(function(x){return temPublishable(x.t);}).length,av=all.filter(function(x){return x.t.statut==='avalider';}).length;
+  var pub=all.filter(function(x){return x.t.statut==='publie'&&x.t.consent&&!x.t.essai;}).length,av=all.filter(function(x){return x.t.statut==='avalider';}).length;
   document.getElementById('tem-kpi').innerHTML='<div><b>'+all.length+'</b><small>témoignages</small></div><div><b>'+pub+'</b><small>publiés</small></div><div><b>'+av+'</b><small>à valider</small></div><div><b>'+all.filter(function(x){return x.t.type==='video';}).length+'</b><small>vidéos</small></div>';
   var chips=function(key,opts,lbl){return'<select class="ofc" style="width:auto;min-height:36px;padding:6px 28px 6px 10px;font-size:12px" onchange="TEM_F.'+key+'=this.value;oTemView()"><option value="">'+lbl+'</option>'+opts.map(function(o){return'<option value="'+esc(o[0])+'"'+(TEM_F[key]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';};
   document.getElementById('tem-filters').innerHTML=seg+chips('type',[['ecrit','✍️ Écrits'],['audio','🎙 Audio'],['video','🎬 Vidéos']],'Tous types')+chips('besoin',BESOINS.map(function(b){return[b,b];}),'Tous besoins')+chips('app',PRODUCTS.map(function(p){return[p,p.split('(')[0].trim()];}),'Tous appareils')+chips('theme',THEMES.map(function(t){return[t,t];}),'Tous thèmes')+chips('statut',[['publie','Publiés'],['avalider','À valider'],['brouillon','Brouillons']],'Tous statuts');
   var list=all.filter(function(x){var t=x.t;return(!TEM_F.type||t.type===TEM_F.type)&&(!TEM_F.app||t.appareil===TEM_F.app)&&(!TEM_F.theme||t.theme===TEM_F.theme)&&(!TEM_F.statut||t.statut===TEM_F.statut)&&(!TEM_F.besoin||(t.besoins||[]).indexOf(TEM_F.besoin)>=0);});
   if(!list.length){box.innerHTML='<div class="rs-empty" style="grid-column:1/-1">🎙 Aucun témoignage'+(all.length?' pour ces filtres':' pour l\'instant')+'.<br>Depuis la fiche d\'un client : bloc <b>Accompagnement → ➕ Témoignage</b> (écrit, audio enregistré dans l\'app, ou lien vidéo YouTube).</div>';return;}
-  box.innerHTML=list.map(function(x){var c=x.c,t=x.t;var st=t.statut==='publie'?(temPublishable(t)?'<span class="obdg bgr">✅ publié</span>':'<span class="obdg bor">⚠️ publié sans consentement complet</span>'):t.statut==='avalider'?'<span class="obdg bor">⏳ à valider</span>':'<span class="obdg bgy">brouillon</span>';
+  box.innerHTML=list.map(function(x){var c=x.c,t=x.t;var st=t.statut==='publie'?(temPublishable(t)||temDiff(t)==='interne'&&t.consent?'<span class="obdg bgr">✅ publié</span>':'<span class="obdg bor">⚠️ publié sans consentement complet</span>'):t.statut==='avalider'?'<span class="obdg bor">⏳ à valider</span>':'<span class="obdg bgy">brouillon</span>';
     var ph0=(t.photos||[])[0];
     return'<div class="rs-card" onclick="oTemOpen(\''+c.id+'\',\''+t.id+'\')"><div class="rs-hd"><div class="rs-ic">'+(ph0?'<img src="'+esc(drivePhotoUrl(ph0))+'" alt="">':c.photo&&t.visage?'<img src="'+c.photo+'" alt="">':temIcon(t.type))+'</div><div style="min-width:0"><div class="rs-t">'+esc(temNom(c,t))+'</div><div class="rs-s">'+temIcon(t.type)+' '+esc((t.appareil||'').split('(')[0].trim())+(t.theme?' · '+esc(t.theme):'')+' · '+fD(t.date)+'</div></div></div>'
       +(t.texte?'<div class="rs-x">« '+esc(t.texte)+' »</div>':'<div class="rs-x" style="color:var(--t3)">'+(t.type==='video'?'Vidéo':'Audio')+(t.url?' disponible':' — média manquant')+'</div>')
-      +'<div class="rs-ft">'+st+(t.verif?'<span class="obdg baq">✅ vérifiable'+(t.contactDirect?' · contact direct':'')+'</span>':'')+((t.photos||[]).length?'<span class="obdg bgy">📷 '+t.photos.length+'</span>':'')+(t.envois?'<span class="obdg bgy">📨 '+t.envois+'</span>':'')+(confCheck(t.texte).length?'<span class="obdg brd">⚠️ vocabulaire à revoir</span>':'')+'</div></div>';}).join('');
+      +'<div class="rs-ft">'+st+(t.verif?'<span class="obdg baq">✅ vérifiable'+(t.contactDirect?' · contact direct':'')+'</span>':'')+((t.photos||[]).length?'<span class="obdg bgy">📷 '+t.photos.length+'</span>':'')+(t.envois?'<span class="obdg bgy">📨 '+t.envois+'</span>':'')+(t.essai?'<span class="obdg bor">🧪 essai</span>':'')+(temDiff(t)==='interne'?'<span class="obdg bgy">🔒 interne Team</span>':temDiff(t)==='accord'?'<span class="obdg bor">✋ accord à chaque partage</span>':'')+(t.via?'<span class="obdg baq">🤝 via '+esc(t.via)+'</span>':'')+(confCheck(t.texte).length?'<span class="obdg brd">⚠️ vocabulaire à revoir</span>':'')+'</div></div>';}).join('');
 }
 function oTemType(t){document.getElementById('tem-types').querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-t')===t);});document.getElementById('tem-video-wrap').style.display=t==='video'?'':'none';document.getElementById('tem-audio-wrap').style.display=t==='audio'?'':'none';document.getElementById('tem-txt-lbl').textContent=t==='ecrit'?'Texte du témoignage':'Transcription / résumé (facultatif mais recommandé)';}
 function temType(){var b=document.querySelector('#tem-types button.on');return b?b.getAttribute('data-t'):'ecrit';}
@@ -9656,13 +9714,13 @@ function oTemOpen(cid,tid){
   document.getElementById('tem-video').value=t&&t.type==='video'?(t.url||''):'';
   document.getElementById('tem-url').value=t?(t.url||''):'';document.getElementById('tem-media').value=t?(t.media||''):'';
   document.getElementById('tem-consent').checked=!!(t&&t.consent);document.getElementById('tem-affich').value=t?(t.affich||'prenom'):'prenom';
-  document.getElementById('tem-consent-date').value=t?(t.consentDate||''):'';document.getElementById('tem-visage').checked=!!(t&&t.visage);
+  document.getElementById('tem-consent-date').value=t?(t.consentDate||''):'';document.getElementById('tem-diff').value=t?temDiff(t):'public';document.getElementById('tem-visage').checked=!!(t&&t.visage);
   document.getElementById('tem-statut').value=t?(t.statut||'brouillon'):'brouillon';
   document.getElementById('tem-statut').querySelector('[value=publie]').disabled=!can('temoignagesPublier');
   TEM_PH['tem-photos']=(t&&t.photos?t.photos.slice():[]);temPhotosRender('tem-photos');
   document.getElementById('tem-besoins-wrap').innerHTML=besoinsChips('tem-besoins',t?t.besoins:[]);
   document.getElementById('tem-verif').checked=!!(t&&t.verif);document.getElementById('tem-verif-mode').value=t&&t.verifMode?t.verifMode:'oral';document.getElementById('tem-verif-date').value=t?(t.verifLe||''):'';document.getElementById('tem-contact').checked=!!(t&&t.contactDirect);
-  document.getElementById('tem-del').style.display=t?'':'none';
+  document.getElementById('tem-del').style.display=t&&temGestion()?'':'none';   // v3.77 — suppression : gestionnaire, admin, super-admin
   document.getElementById('tem-audio-prev').innerHTML=t&&t.type==='audio'&&t.url?temEmbed(t):'';
   TEM_DEL_URL='';document.getElementById('tem-audio-del').style.display=(t&&t.type==='audio'&&t.url)?'':'none';document.getElementById('tem-rec').textContent=(t&&t.type==='audio'&&t.url)?'🎙 Réenregistrer':'🎙 Démarrer l\'enregistrement';
   oTemType(t?t.type:'ecrit');oTemConf();oTemPreview();
@@ -9691,14 +9749,23 @@ function oTemSave(){
   if(TEM_DEL_URL&&TEM_DEL_URL!==url){oPostAsync_({op:'deleteMedia',url:TEM_DEL_URL}).catch(function(){});TEM_DEL_URL='';}
   if(!t){t={id:'tm_'+Date.now().toString(36),creePar:PARTNER_NOM()};c.temoignages.push(t);}
   t.type=type;t.appareil=val('tem-app');t.theme=val('tem-theme');t.date=val('tem-date')||todayYMD();t.texte=txt;t.url=url;t.media=type==='audio'?(val('tem-media')||'drive'):(type==='video'?'lien':'');
-  t.consent=consent;t.affich=val('tem-affich');t.consentDate=consent?(val('tem-consent-date')||todayYMD()):'';t.visage=document.getElementById('tem-visage').checked;t.statut=statut;t.majLe=todayYMD();t.majPar=PARTNER_NOM();
+  t.consent=consent;t.affich=val('tem-affich');t.diffusion=val('tem-diff')||'public';t.consentDate=consent?(val('tem-consent-date')||todayYMD()):'';t.visage=document.getElementById('tem-visage').checked;t.statut=statut;t.majLe=todayYMD();t.majPar=PARTNER_NOM();
   t.photos=(TEM_PH['tem-photos']||[]).slice();t.besoins=besoinsRead('tem-besoins');t.verif=document.getElementById('tem-verif').checked;t.verifMode=val('tem-verif-mode');t.verifLe=t.verif?(val('tem-verif-date')||todayYMD()):'';t.contactDirect=t.verif&&document.getElementById('tem-contact').checked;
   if(t.photos.length&&!t.visage&&statut==='publie'&&!confirm('Des photos sont jointes sans autorisation d\'image cochée. Publier quand même (photos sans visage identifiable uniquement) ?')){statut='avalider';t.statut=statut;}
   if(type==='ecrit'&&txt&&!c.temoignageTexte){c.temoignageTexte=txt;c.temoignageAutorise=consent;}
   jrnAdd(c,'note',temIcon(type)+' Témoignage '+(isNew?'recueilli':'mis à jour')+(t.appareil?' — '+t.appareil.split('(')[0].trim():'')+' · '+(statut==='publie'?'publié':statut==='avalider'?'à valider':'brouillon')+(consent?' · consentement OK':' · sans consentement'));
   oPush([c]);oTemClose();oOpenF(cid);emojiBurst(['🎙','💚','✨','🌿']);oT('🎙 Témoignage enregistré','s');
 }
-function oTemDel(){var cid=val('tem-cid'),tid=val('tem-id'),c=OC.find(function(x){return x.id===cid;});if(!c||!tid||!confirm('Supprimer ce témoignage ?'))return;c.temoignages=(c.temoignages||[]).filter(function(x){return x.id!==tid;});c.temSuppr=(c.temSuppr||[]).concat([tid]).slice(-50);oPush([c]);oTemClose();oOpenF(cid);}
+function oTemDel(){var cid=val('tem-cid'),tid=val('tem-id');if(oTemDelId(cid,tid))oTemClose();}
+function oTemDelId(cid,tid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c||!tid)return false;
+  if(!temGestion()){oT('Seuls un gestionnaire, un administrateur ou le super-admin peuvent supprimer un témoignage','w');return false;}
+  var t=(c.temoignages||[]).find(function(x){return x.id===tid;});if(!t)return false;
+  if(!confirm((t.essai?'Supprimer ce témoignage d\'essai ?':'Supprimer ce témoignage ?')+(t.media==='drive'&&t.url?'\nLe fichier vocal ou vidéo sera aussi retiré du Drive.':'')))return false;
+  if(t.media==='drive'&&t.url)oPostAsync_({op:'deleteMedia',url:t.url}).catch(function(){});
+  c.temoignages=(c.temoignages||[]).filter(function(x){return x.id!==tid;});c.temSuppr=(c.temSuppr||[]).concat([tid]).slice(-50);
+  jrnAdd(c,'fait','🗑 '+(t.essai?'Témoignage d\'essai supprimé':'Témoignage supprimé'));oPush([c]);oOpenF(cid);oT('🗑 Supprimé','s');return true;
+}
 function oTemRec(){
   var btn=document.getElementById('tem-rec');
   if(TEM_REC&&TEM_REC.state==='recording'){TEM_REC.stop();return;}
@@ -9724,7 +9791,12 @@ function oTemRec(){
   }).catch(function(){oT('Micro refusé ou indisponible','e');});
 }
 function temShareText(c,t){return'🌿 Témoignage'+(t.appareil?' — '+t.appareil.split('(')[0].trim():'')+'\n'+temNom(c,t)+(t.date?' · '+fD(t.date):'')+'\n\n'+(t.texte?'« '+t.texte+' »':'')+(t.url?'\n▶️ '+t.url:'')+'\n\nExpérience personnelle partagée avec son accord — elle ne remplace pas un avis médical. Les appareils OlyLife ne sont pas des dispositifs médicaux.';}
-function oTemShare(cid,tid){var c=OC.find(function(x){return x.id===cid;});var t=c&&(c.temoignages||[]).find(function(x){return x.id===tid;});if(!t)return;if(!temPublishable(t)){oT('Témoignage non publiable (statut ou consentement)','w');return;}var txt=temShareText(c,t);navigator.clipboard&&navigator.clipboard.writeText(txt);window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}
+function oTemShare(cid,tid){var c=OC.find(function(x){return x.id===cid;});var t=c&&(c.temoignages||[]).find(function(x){return x.id===tid;});if(!t)return;var dif=temDiff(t);
+  if(dif==='interne'){if(!(t.statut==='publie'&&t.consent)||t.essai){oT('Témoignage non publiable (statut ou consentement)','w');return;}if(!confirm('🔒 Témoignage INTERNE à la Team : à partager uniquement dans les groupes et canaux de la Team WaterLifeHighTech — jamais à un prospect, sur un réseau social ou un site.\n\nContinuer ?'))return;var ti='🔒 INTERNE TEAM WLHT — ne pas transférer hors de l\'équipe\n\n'+temShareText(c,t);navigator.clipboard&&navigator.clipboard.writeText(ti);window.open('https://wa.me/?text='+encodeURIComponent(ti),'_blank');return;}
+  if(!temPublishable(t)){oT('Témoignage non publiable (statut ou consentement)','w');return;}
+  if(dif==='accord'&&!confirm('✋ '+(c.prenom||'Cette personne')+' a demandé que l\'on obtienne son accord AVANT CHAQUE partage.\n\nAvez-vous son accord pour ce partage précis ?'))return;
+  if(dif==='accord'){t.accords=(t.accords||[]).concat([{le:new Date().toISOString(),par:PARTNER_NOM(),pour:'partage WhatsApp'}]).slice(-30);jrnAdd(c,'fait','✋ Témoignage partagé avec son accord préalable (partage WhatsApp)');oPush([c]);}
+  var txt=temShareText(c,t);navigator.clipboard&&navigator.clipboard.writeText(txt);window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}
 function temSimilaires(c){var apps=(c.produits||[]).map(function(a){return a.split('(')[0].trim().toLowerCase();});return temAll().filter(function(x){return x.c.id!==c.id&&temPublishable(x.t)&&(!apps.length||apps.indexOf((x.t.appareil||'').split('(')[0].trim().toLowerCase())>=0);});}
 // ═══ v3.41 — Témoignages : photos, besoins, vérifiabilité, témoignages extérieurs (validation comité ≥ 2), envoi en un clic ═══
 var BESOINS=['Sommeil & récupération','Énergie au quotidien','Pieds & jambes','Dos & posture','Yeux & écrans','Détente & stress','Confort articulaire & musculaire','Circulation ressentie','Peau & visage','Récupération sportive','Air & respiration','Hydratation'];
@@ -9824,6 +9896,54 @@ function oTemAsk(cid,relance){
   else sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message et lien copiés');
   oOpenF(cid);
 }
+// ── v3.77 — essai sur une fiche (gestionnaire, admin, super-admin), lien relais, suppression d'un lien ──
+function temCle(){var a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',k='',r=new Uint32Array(16);try{crypto.getRandomValues(r);}catch(e){for(var j=0;j<16;j++)r[j]=Math.floor(Math.random()*1e9);}for(var i=0;i<16;i++)k+=a.charAt(r[i]%a.length);return k;}
+function oTemEssai(cid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;
+  if(!temGestion()){oT('Essai réservé au gestionnaire, à l\'administrateur et au super-admin','w');return;}
+  if(srvNum()<3077){oT('⚠️ Le script serveur 3.77 est nécessaire pour les essais','w');return;}
+  var w=window.open('about:blank','_blank');
+  c.temDemandes=c.temDemandes||[];var d={k:temCle(),le:new Date().toISOString(),par:PARTNER_NOM(),tu:!!c.registre&&c.registre!=='pro',essai:true};c.temDemandes.push(d);
+  jrnAdd(c,'fait','🧪 Essai du lien de témoignage (rien n\'est envoyé à la personne)');oPush([c]);
+  var u=temRecueilUrl(d.k);setTimeout(function(){if(w&&!w.closed)w.location.href=u;else window.open(u,'_blank');},1800);
+  oT('🧪 Page d\'essai en cours d\'ouverture — le témoignage d\'essai arrivera sur la fiche, avec un bouton pour le supprimer','s');oOpenF(cid);
+}
+function oTemDemDel(cid,k){
+  var c=OC.find(function(x){return x.id===cid;});if(!c||!temGestion())return;
+  var d=(c.temDemandes||[]).find(function(x){return x.k===k;});if(!d)return;
+  if(!confirm('Supprimer cette '+(d.essai?'demande d\'essai':'demande de témoignage')+' ?\nLe lien ne fonctionnera plus.'+(d.recuLe?'\n(Le témoignage déjà reçu reste sur la fiche.)':'')))return;
+  c.temDemandes=c.temDemandes.filter(function(x){return x.k!==k;});c.temDemSuppr=(c.temDemSuppr||[]).concat([k]).slice(-60);
+  jrnAdd(c,'fait','🗑 '+(d.essai?'Lien d\'essai':'Lien de témoignage')+' supprimé');oPush([c]);oOpenF(cid);
+}
+function oTemRelais(cid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;
+  if(srvNum()<3077){oT('⚠️ Le script serveur 3.77 est nécessaire pour le lien relais','w');return;}
+  c.temRelais=c.temRelais||[];var r=c.temRelais.filter(function(x){return x&&!x.off;})[0],tu=!!c.registre&&c.registre!=='pro';
+  if(!r){r={k:temCle(),le:new Date().toISOString(),par:PARTNER_NOM(),tu:tu,nb:0};c.temRelais.push(r);}else r.tu=tu;
+  var v=tplVars(c,'fr');v.lienRelais=SITE_URL+'recueil.html?r='+encodeURIComponent(r.k);
+  var text=renderTpl(evtV(tplText('temoignage_relais'),tu),v),num=String(c.tel||'').replace(/\D/g,'');
+  jrnAdd(c,'fait','🤝 Lien relais de témoignage envoyé (elle peut le transmettre aux personnes qu\'elle accompagne)');oPush([c]);
+  if(num)oSendSheet('https://wa.me/'+num+'?text='+encodeURIComponent(text));
+  else if(c.email)sendVia('mail','',text,c.email);
+  else sendCopy(text,'📋 Pas de téléphone ni d\'e-mail : message et lien copiés');
+  oOpenF(cid);
+}
+function oTemRelDel(cid,k){
+  var c=OC.find(function(x){return x.id===cid;});if(!c||!temGestion())return;
+  if(!confirm('Désactiver ce lien relais ?\nIl ne permettra plus de créer de nouveaux liens de témoignage (ceux déjà envoyés restent valables).'))return;
+  c.temRelais=(c.temRelais||[]).filter(function(x){return x.k!==k;});c.temDemSuppr=(c.temDemSuppr||[]).concat([k]).slice(-60);
+  jrnAdd(c,'fait','🗑 Lien relais de témoignage désactivé');oPush([c]);oOpenF(cid);
+}
+// Témoignage « avec mon accord à chaque partage » : on demande d'abord à la personne, ou on confirme avoir son accord
+function temAccordAsk(c,k){
+  var o=k.c,tu=!!o.registre&&o.registre!=='pro',app=(k.t.appareil||'').split('(')[0].trim();
+  var msg=evtV('Bonjour '+(o.prenom||'')+' 🙂\n\n{v:Vous m\'avez demandé|Tu m\'as demandé} de {v:vous|te} consulter avant chaque partage de {v:votre|ton} témoignage'+(app?' sur le '+app:'')+'. Une personne qui s\'y intéresse ('+(c.prenom||'')+') pourrait en profiter : {v:êtes-vous d\'accord|es-tu d\'accord} pour que je le lui transmette ?\n\nMerci 💚\n'+PARTNER_NOM().split(' ')[0],tu);
+  var num=String(o.tel||'').replace(/\D/g,'');
+  secuModal('otem-accord','<div style="font-weight:700;font-size:16px">✋ Accord préalable requis</div><div style="font-size:13px;color:var(--t2);margin:8px 0 12px;line-height:1.55"><b>'+esc(((o.prenom||'')+' '+(o.nom||'')).trim())+'</b> a demandé qu\'on lui demande son accord <b>avant chaque partage</b> de son témoignage.</div>'
+    +'<button class="ob bwa bfull" style="min-height:44px" onclick="document.getElementById(\'otem-accord\').remove();'+(num?'sendVia(\'wa\',\''+num+'\','+esc(JSON.stringify(msg))+',\'\')':'sendCopy('+esc(JSON.stringify(msg))+',\'📋 Message copié\')')+'">📲 Lui demander son accord</button>'
+    +'<button class="ob bgold bfull" style="min-height:44px;margin-top:8px" onclick="document.getElementById(\'otem-accord\').remove();oTemSend(\''+c.id+'\',\''+k.key+'\',1)">✅ J\'ai son accord : envoyer à '+esc(c.prenom||'')+'</button>'
+    +'<button class="ob bgh bfull" style="margin-top:8px" onclick="document.getElementById(\'otem-accord\').remove()">Annuler</button>',460);
+}
 // Depuis l'écran Témoignages : choisir la personne
 function oTemAskPick(){
   secuModal('otem-ask','<div style="font-weight:700;font-size:16px;margin-bottom:4px">🔗 Demander un témoignage</div><div style="font-size:12.5px;color:var(--t2);margin-bottom:8px">Choisissez la personne : elle reçoit un lien personnel pour déposer un texte, un message vocal ou une vidéo. Le témoignage arrive « à valider » sur sa fiche.</div><input class="ofc" id="otem-ask-q" placeholder="Nom, prénom ou téléphone…" autocomplete="off" oninput="oTemAskList()"><div id="otem-ask-l" style="margin-top:8px;max-height:52vh;overflow:auto"></div>',560);
@@ -9843,22 +9963,23 @@ function oTemSendOpen(cid){
   var cand=temCandidats(),recus=(c.temRecus||[]).map(function(r){return r.tid;});
   var list=cand.filter(function(k){return(!TEM_SEND_F.besoin||k.besoins.indexOf(TEM_SEND_F.besoin)>=0)&&(!TEM_SEND_F.app||k.appareil===TEM_SEND_F.app);});
   list.sort(function(a,b){var sa=(a.orig==='reseau'?2:0)+(a.verif?1:0)+(ints.some(function(i){return(a.appareil||'').toLowerCase().indexOf(String(i).toLowerCase().split(' ')[0])>=0;})?1:0),sb=(b.orig==='reseau'?2:0)+(b.verif?1:0)+(ints.some(function(i){return(b.appareil||'').toLowerCase().indexOf(String(i).toLowerCase().split(' ')[0])>=0;})?1:0);return sb-sa;});
-  var rows=list.map(function(k){var deja=recus.indexOf(k.key)>=0;return'<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)">'+(k.photos.length?'<img src="'+esc(drivePhotoUrl(k.photos[0]))+'" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px;flex:0 0 auto">':'<div style="width:52px;height:52px;border-radius:10px;background:#F3F8F4;display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto">'+temIcon(k.type)+'</div>')+'<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">'+esc(k.titre)+'</div><div style="font-size:11.5px;color:var(--t3)">'+(k.orig==='reseau'?'🌿 réseau'+(k.verif?' · ✅ vérifiable':''):'🌍 extérieur · non vérifié')+(k.besoins.length?' · '+esc(k.besoins.slice(0,2).join(', ')):'')+' · envoyé '+k.envois+' fois'+(deja?' · <b style="color:var(--rd)">déjà reçu</b>':'')+'</div></div><a class="ob bgh bsm" href="'+temUrl(k.key)+'" target="_blank" rel="noopener">👁</a><button type="button" class="ob bwa bsm" onclick="oTemSend(\''+c.id+'\',\''+k.key+'\')">📨</button></div>';}).join('');
+  var rows=list.map(function(k){var deja=recus.indexOf(k.key)>=0;return'<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)">'+(k.photos.length?'<img src="'+esc(drivePhotoUrl(k.photos[0]))+'" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px;flex:0 0 auto">':'<div style="width:52px;height:52px;border-radius:10px;background:#F3F8F4;display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto">'+temIcon(k.type)+'</div>')+'<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">'+esc(k.titre)+'</div><div style="font-size:11.5px;color:var(--t3)">'+(k.orig==='reseau'?'🌿 réseau'+(k.verif?' · ✅ vérifiable':'')+(temDiff(k.t)==='accord'?' · <b>✋ accord à demander</b>':''):'🌍 extérieur · non vérifié')+(k.besoins.length?' · '+esc(k.besoins.slice(0,2).join(', ')):'')+' · envoyé '+k.envois+' fois'+(deja?' · <b style="color:var(--rd)">déjà reçu</b>':'')+'</div></div><a class="ob bgh bsm" href="'+temUrl(k.key)+'" target="_blank" rel="noopener">👁</a><button type="button" class="ob bwa bsm" onclick="oTemSend(\''+c.id+'\',\''+k.key+'\')">📨</button></div>';}).join('');
   m.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;width:100%;max-width:600px;max-height:92vh;overflow:auto"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">🎙 Envoyer un témoignage à '+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'otemsend\').remove()">✕</button></div>'
     +'<div style="font-size:12px;color:var(--t2);margin:6px 0 10px">Par '+esc(CANAL_LBL[canalCode(c)]||'WhatsApp')+', avec un lien personnel vers la page du témoignage. Classés : réseau vérifiable d\'abord'+(ints.length?', puis selon ses centres d\'intérêt ('+esc(ints.join(', '))+')':'')+'.</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><select class="ofc" style="width:auto;min-height:36px;padding:6px 28px 6px 10px;font-size:12px" onchange="TEM_SEND_F.besoin=this.value;oTemSendOpen(\''+c.id+'\')"><option value="">Tous besoins</option>'+BESOINS.map(function(b){return'<option'+(TEM_SEND_F.besoin===b?' selected':'')+'>'+esc(b)+'</option>';}).join('')+'</select><select class="ofc" style="width:auto;min-height:36px;padding:6px 28px 6px 10px;font-size:12px" onchange="TEM_SEND_F.app=this.value;oTemSendOpen(\''+c.id+'\')"><option value="">Tous appareils</option>'+PRODUCTS.map(function(p){return'<option value="'+esc(p)+'"'+(TEM_SEND_F.app===p?' selected':'')+'>'+esc(p.split('(')[0].trim())+'</option>';}).join('')+'</select></div>'
     +(rows||'<div style="font-size:12.5px;color:var(--t2);padding:8px 0">Aucun témoignage diffusable'+(TEM_SEND_F.besoin||TEM_SEND_F.app?' pour ces filtres':'')+'. Un témoignage réseau doit être publié avec consentement ; un témoignage extérieur doit avoir deux avis favorables du comité et la validation admin.</div>')+'</div>';
   document.body.appendChild(m);
 }
-function oTemSend(cid,key){
+function oTemSend(cid,key,accordOk){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;var k=temCandidats().find(function(x){return x.key===key;});if(!k)return;
+  if(k.orig==='reseau'&&temDiff(k.t)==='accord'&&!accordOk){temAccordAsk(c,k);return;}   // v3.77 — accord préalable demandé à chaque partage
   var v=tplVars(c,'fr');v.lienTemoignage=temUrl(key);v.temTitre=k.titre;v.temOrigine=k.orig==='reseau'?(k.verif?'d\'un membre de notre réseau, qui accepte que l\'on vérifie son expérience':'d\'un membre de notre réseau'):'d\'une personne extérieure à notre réseau (témoignage public, non vérifié)';
   var text=renderTpl(tplText('temoignage_envoi'),v),canal=canalCode(c),num=String(c.tel||'').replace(/\D/g,'');
   if(canal==='mail'&&!c.email)canal='wa';if((canal!=='mail')&&!num){if(c.email)canal='mail';else{sendCopy(text,'📋 Message copié (pas de téléphone ni d\'e-mail)');return;}}
   sendVia(canal,num,text,c.email);
   c.temRecus=c.temRecus||[];c.temRecus.push({tid:key,le:new Date().toISOString(),par:PARTNER_NOM(),canal:canal});
   jrnAdd(c,'fait','🎙 Témoignage envoyé par '+(CANAL_LBL[canal]||canal)+' : '+k.titre+(k.orig==='reseau'?' (réseau'+(k.verif?', vérifiable':'')+')':' (extérieur, non vérifié)'));oPush([c]);
-  if(k.orig==='reseau'){k.t.envois=(k.t.envois||0)+1;oPush([k.c]);}else{k.x.envois=(k.x.envois||0)+1;oPost_({op:'temExt',action:'envoi',item:{id:k.x.id}});}
+  if(k.orig==='reseau'){k.t.envois=(k.t.envois||0)+1;if(accordOk){k.t.accords=(k.t.accords||[]).concat([{le:new Date().toISOString(),par:PARTNER_NOM(),pour:((c.prenom||'')+' '+(c.nom||'')).trim(),cid:c.id}]).slice(-30);jrnAdd(k.c,'fait','✋ Témoignage partagé avec son accord préalable à '+((c.prenom||'')+' '+(c.nom||'')).trim());}oPush([k.c]);}else{k.x.envois=(k.x.envois||0)+1;oPost_({op:'temExt',action:'envoi',item:{id:k.x.id}});}
   var m=document.getElementById('otemsend');if(m)m.remove();oOpenF(cid);
 }
 
@@ -10551,11 +10672,13 @@ function accHtml(c){
   var nbProt=r.protocoles.filter(function(p){return p.statut==='valide';}).length;
   if(!isRef)rows+='<div class="acc-row"><span class="em">🧭</span><div class="b" style="color:var(--t3)">'+(nbProt?nbProt+' fiche'+(nbProt>1?'s':'')+' conseils validée'+(nbProt>1?'s':'')+' par le comité':'Aucune fiche conseils validée pour l\'instant')+'</div><div class="acts">'+(nbProt?'<button class="ob bgh bsm" onclick="oClose();oSw(\'protocoles\')">➕ Assigner</button>':'')+'</div></div>';
   var tems=c.temoignages||[];
-  rows+=tems.map(function(t){return'<div class="acc-row"><span class="em">'+temIcon(t.type)+'</span><div class="b">'+(t.texte?'« '+esc(t.texte.length>120?t.texte.slice(0,120)+'…':t.texte)+' »':(t.type==='video'?'Vidéo':'Audio')+(t.url?'':' — média manquant'))+'<small>'+fD(t.date)+' · '+esc((t.appareil||'').split('(')[0].trim())+' · '+(t.statut==='publie'?(temPublishable(t)?'✅ publié':'⚠️ consentement incomplet'):t.statut==='avalider'?'⏳ à valider':'brouillon')+'</small></div><div class="acts"><button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\',\''+t.id+'\')">✏️</button>'+(temPublishable(t)?'<button class="ob bwa bsm" onclick="oTemShare(\''+c.id+'\',\''+t.id+'\')">💬 Partager</button>':'')+'</div></div>';}).join('');
+  rows+=tems.map(function(t){return'<div class="acc-row"><span class="em">'+temIcon(t.type)+'</span><div class="b">'+(t.texte?'« '+esc(t.texte.length>120?t.texte.slice(0,120)+'…':t.texte)+' »':(t.type==='video'?'Vidéo':'Audio')+(t.url?'':' — média manquant'))+'<small>'+fD(t.date)+' · '+esc((t.appareil||'').split('(')[0].trim())+' · '+(t.essai?'🧪 essai':t.statut==='publie'?(temPublishable(t)||temDiff(t)==='interne'&&t.consent?'✅ publié':'⚠️ consentement incomplet'):t.statut==='avalider'?'⏳ à valider':'brouillon')+temDiffBadge(t)+(t.via?' · 🤝 via '+esc(t.via):'')+'</small></div><div class="acts"><button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\',\''+t.id+'\')">✏️</button>'+(!t.essai&&(temPublishable(t)||temDiff(t)==='interne'&&t.statut==='publie'&&t.consent)?'<button class="ob bwa bsm" onclick="oTemShare(\''+c.id+'\',\''+t.id+'\')">💬 Partager</button>':'')+(t.essai&&temGestion()?'<button class="ob bgh bsm" onclick="oTemDelId(\''+c.id+'\',\''+t.id+'\')">🗑 Supprimer l\'essai</button>':'')+'</div></div>';}).join('');
   var sim=temSimilaires(c);
-  var dmd=(c.temDemandes||[]).slice(-1)[0];   // v3.76 — suivi de la dernière demande de témoignage
-  if(dmd)rows+='<div class="acc-row"><span class="em">🔗</span><div class="b">Demande de témoignage envoyée le '+fD(dmd.le.slice(0,10))+(dmd.par?' par '+esc(dmd.par):'')+'<small>'+(dmd.recuLe?'✅ témoignage reçu le '+fD(dmd.recuLe.slice(0,10))+' — à valider ci-dessus':dmd.ouvertLe?'👁 lien ouvert le '+fD(dmd.ouvertLe.slice(0,10))+' — pas encore déposé':'⏳ lien pas encore ouvert')+'</small></div><div class="acts">'+(dmd.recuLe?'':'<button class="ob bgh bsm" onclick="oTemAsk(\''+c.id+'\',1)">🔁 Relancer</button>')+'</div></div>';
-  rows+='<div class="acc-row"><span class="em">🎙</span><div class="b" style="color:var(--t3)">'+(tems.length?'':'Aucun témoignage recueilli pour l\'instant. ')+(sim.length?'<b style="color:var(--tx)">'+sim.length+' témoignage'+(sim.length>1?'s':'')+' publié'+(sim.length>1?'s':'')+'</b> d\'autres membres sur le même appareil — utile pour un prospect.':'')+'</div><div class="acts"><button class="ob bgold bsm" onclick="oTemAsk(\''+c.id+'\')">🔗 Demander son témoignage</button><button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\')">➕ Témoignage</button>'+(temCandidats().length?'<button class="ob bwa bsm" onclick="oTemSendOpen(\''+c.id+'\')">📨 Envoyer un témoignage'+((c.temRecus||[]).length?' ('+c.temRecus.length+')':'')+'</button>':'')+(sim.length?'<button class="ob bgh bsm" onclick="TEM_F={type:\'\',app:\''+esc((c.produits||[])[0]||'')+'\',theme:\'\',statut:\'publie\'};oClose();oSw(\'temoignages\')">👀 Voir</button>':'')+'</div></div>';
+  // v3.76 / v3.77 — suivi des demandes de témoignage (dernière reçue + celles en attente), liens d'essai, liens relais
+  var dms=(c.temDemandes||[]).filter(function(d,i,a){return d&&(!d.recuLe||i===a.length-1);}).slice(-4),gst=temGestion();
+  rows+=dms.map(function(dmd){return'<div class="acc-row"><span class="em">'+(dmd.essai?'🧪':'🔗')+'</span><div class="b">'+(dmd.essai?'Lien d\'essai créé le ':'Demande de témoignage envoyée le ')+fD(String(dmd.le).slice(0,10))+(dmd.via?' par '+esc(dmd.via)+' (lien relais)':dmd.par?' par '+esc(dmd.par):'')+'<small>'+(dmd.recuLe?'✅ témoignage reçu le '+fD(dmd.recuLe.slice(0,10))+(dmd.essai?' — essai':' — à valider ci-dessus'):dmd.ouvertLe?'👁 lien ouvert le '+fD(dmd.ouvertLe.slice(0,10))+' — pas encore déposé':'⏳ lien pas encore ouvert')+'</small></div><div class="acts">'+(dmd.recuLe||dmd.essai?'':'<button class="ob bgh bsm" onclick="oTemAsk(\''+c.id+'\',1)">🔁 Relancer</button>')+(dmd.essai&&!dmd.recuLe?'<a class="ob bgh bsm" href="'+temRecueilUrl(dmd.k)+'" target="_blank" rel="noopener">👁 Ouvrir</a>':'')+(gst?'<button class="ob bgh bsm" title="Supprimer cette demande (le lien ne fonctionnera plus)" onclick="oTemDemDel(\''+c.id+'\',\''+dmd.k+'\')">🗑</button>':'')+'</div></div>';}).join('');
+  rows+=(c.temRelais||[]).filter(function(r){return r&&!r.off;}).map(function(rl){return'<div class="acc-row"><span class="em">🤝</span><div class="b">Lien relais actif depuis le '+fD(String(rl.le).slice(0,10))+'<small>'+esc(c.prenom||'')+' peut envoyer elle-même un lien de témoignage aux personnes qu\'elle accompagne · '+(rl.nb?rl.nb+' lien'+(rl.nb>1?'s':'')+' envoyé'+(rl.nb>1?'s':'')+(rl.dernierLe?' (dernier le '+fD(rl.dernierLe.slice(0,10))+')':''):'aucun lien envoyé pour l\'instant')+'</small></div><div class="acts"><button class="ob bgh bsm" onclick="oTemRelais(\''+c.id+'\')">🔁 Renvoyer</button>'+(gst?'<button class="ob bgh bsm" title="Désactiver ce lien relais" onclick="oTemRelDel(\''+c.id+'\',\''+rl.k+'\')">🗑</button>':'')+'</div></div>';}).join('');
+  rows+='<div class="acc-row"><span class="em">🎙</span><div class="b" style="color:var(--t3)">'+(tems.length?'':'Aucun témoignage recueilli pour l\'instant. ')+(sim.length?'<b style="color:var(--tx)">'+sim.length+' témoignage'+(sim.length>1?'s':'')+' publié'+(sim.length>1?'s':'')+'</b> d\'autres membres sur le même appareil — utile pour un prospect.':'')+'</div><div class="acts"><button class="ob bgold bsm" onclick="oTemAsk(\''+c.id+'\')">🔗 Demander son témoignage</button><button class="ob bgh bsm" title="Lui donner un lien pour recueillir elle-même le témoignage des personnes qu\'elle accompagne" onclick="oTemRelais(\''+c.id+'\')">🤝 Lien relais</button>'+(temGestion()?'<button class="ob bgh bsm" title="Tester le parcours sur cette fiche ; l\'essai se supprime ensuite" onclick="oTemEssai(\''+c.id+'\')">🧪 Essai</button>':'')+'<button class="ob bgh bsm" onclick="oTemOpen(\''+c.id+'\')">➕ Témoignage</button>'+(temCandidats().length?'<button class="ob bwa bsm" onclick="oTemSendOpen(\''+c.id+'\')">📨 Envoyer un témoignage'+((c.temRecus||[]).length?' ('+c.temRecus.length+')':'')+'</button>':'')+(sim.length?'<button class="ob bgh bsm" onclick="TEM_F={type:\'\',app:\''+esc((c.produits||[])[0]||'')+'\',theme:\'\',statut:\'publie\'};oClose();oSw(\'temoignages\')">👀 Voir</button>':'')+'</div></div>';
   return'<div class="od-section"><div class="od-sec-ttl tog" onclick="this.parentElement.classList.toggle(\'clps\')">🌿 Accompagnement — précautions · fiche conseils · témoignage</div><div class="od-bd">'+rows+'</div></div>';
 }
 
