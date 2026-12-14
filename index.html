@@ -2713,7 +2713,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(i%2===0)c.evenements=[{id:'ev_demo1',statut:i%4===0?'inscrit':'invite',profil:i%3===0?'sante':'part',canal:i%5===0?'mail':'wa',par:c.suiviPar,le:d(4),env:{invitation:{le:d(4),par:c.suiviPar,canal:'wa'}}}];
     else if(i%3===0)c.evenements=[{id:'ev_demo2',statut:'invite',profil:'affaires',canal:'wa',par:c.suiviPar,le:d(1)}];
   });
-  var CFGD={evenements:[EV1,EV2],srv:'3.77',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var CFGD={evenements:[EV1,EV2],srv:'3.78',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
   var USERS_D=EQUIPE.slice();
   function payload(){
     var cp=function(x){return JSON.parse(JSON.stringify(x));},cfg=cp(CFGD);
@@ -2813,7 +2813,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.77.3 · 14/12';
+var APP_VERSION='v3.78 · 14/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -2835,7 +2835,7 @@ var DROITS_DEF=[
   {k:'factures',l:'Factures, mot de passe client, suivi de commande',d:{admin:1,gestionnaire:1,referent:0,comite:0}},
   {k:'messagesGroupe',l:'Envoi groupé de messages',d:{admin:1,gestionnaire:1,referent:0,comite:0}},
   {k:'evenements',l:'Événements : rattacher des contacts (invité, inscrit, présent, absent) et filtrer par événement',d:{admin:1,gestionnaire:1,referent:1,comite:1}},
-  {k:'evenementsGerer',l:'Événements : créer, modifier, clore ou supprimer un événement',d:{admin:1,gestionnaire:1,referent:0,comite:0}},
+  {k:'evenementsCreer',l:'Événements : créer ses propres événements (seul leur auteur peut les modifier, clore ou supprimer — et l\'admin / le super-admin)',d:{admin:1,gestionnaire:1,referent:1,comite:0}},
   {k:'temoignagesPublier',l:'Publier un témoignage (après vérification)',d:{admin:1,gestionnaire:1,referent:0,comite:1}},
   {k:'importer',l:'Imports (BO OlyLife, fichiers)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'stock',l:'Stock de machines (remises immédiates)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
@@ -2846,6 +2846,10 @@ var DROITS_DEF=[
   {k:'annonceAvances',l:'E-mail d\'annonce d\'une avance / d\'un don',d:{client:1}},
   {k:'rappelsAvances',l:'Rappel courtois par e-mail avant l\'échéance (J-3, veille, J)',d:{client:1}}
 ];
+// v3.78 — chacun crée ses événements ; seul l'auteur les modifie (sauf admin et super-admin, qui peuvent tout)
+function evtAMoi(e){return!!(e&&USER&&((e.creeParId&&e.creeParId===USER.id)||(e.creePar&&e.creePar===PARTNER_NOM())));}
+function evtPeutModifier(e){if(!e||!USER)return false;if(IS_SUPER()||ROLE()==='admin')return true;return can('evenementsCreer')&&evtAMoi(e);}
+function evtPasAMoi(e){oT('🔒 Seul '+(e&&e.creePar?e.creePar:'son auteur')+' (ou l\'administrateur) peut modifier cet événement','w');}
 function droitsCfg(){return(CFG&&CFG.params&&CFG.params.droits)||{};}
 function canRole(role,k){
   var def=DROITS_DEF.find(function(x){return x.k===k;});if(!def)return false;
@@ -6958,7 +6962,7 @@ function oBulkPanel(kind){
   var modes=kind==='sui'?[['add','Ajouter'],['set','Remplacer'],['del','Retirer']]:kind==='evt'?[['add','Rattacher'],['del','Retirer']]:[['add','Ajouter'],['set','Remplacer']];
   var seg='<div class="seg" style="margin:4px 0 10px">'+modes.map(function(m,i){return'<label style="display:flex"><input type="radio" name="bk-mode" value="'+m[0]+'"'+(i===0?' checked':'')+' style="display:none" onchange="this.closest(\'.seg\').querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.nextElementSibling.classList.add(\'on\')"><button type="button" class="'+(i===0?'on':'')+'" onclick="this.previousElementSibling.click()">'+m[1]+'</button></label>';}).join('')+'</div>';
   if(kind==='evt'){
-    p.innerHTML=seg+'<select class="ofc" id="bk-evt">'+evtOptions('')+'</select><div style="margin-top:8px">'+evtStatutSeg('bk-evt-st',(Object.keys(SEL).length&&Object.keys(SEL).every(function(id){var c=OC.find(function(x){return x.id===id;});return c&&cStatut(c)==='reseau';}))?'orga':'inscrit')+'</div><div style="font-size:11px;color:var(--t3);margin-top:6px">🎤 Organisateur / équipe = déjà chez OlyLife, jamais relancé.</div>'+(can('evenementsGerer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
+    p.innerHTML=seg+'<select class="ofc" id="bk-evt">'+evtOptions('')+'</select><div style="margin-top:8px">'+evtStatutSeg('bk-evt-st',(Object.keys(SEL).length&&Object.keys(SEL).every(function(id){var c=OC.find(function(x){return x.id===id;});return c&&cStatut(c)==='reseau';}))?'orga':'inscrit')+'</div><div style="font-size:11px;color:var(--t3);margin-top:6px">🎤 Organisateur / équipe = déjà chez OlyLife, jamais relancé.</div>'+(can('evenementsCreer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
   }else if(kind==='sui'){
     p.innerHTML=seg+'<div style="display:flex;flex-wrap:wrap;gap:6px">'+gestionnaires().map(function(g){return'<label class="oprd" onclick="oTP(this)"><input type="checkbox" class="bk-sui" value="'+esc(g)+'"> '+esc(g)+'</label>';}).join('')+'</div>';
   }else{
@@ -7024,7 +7028,7 @@ function evtOptions(sel,withEmpty,onlyOpen){
 function evtFillSelects(){
   var f=document.getElementById('ofil-evt');
   if(f){var cur=f.value;f.innerHTML='<option value="">🎪 Tous les événements</option>'+evtOptions(cur,false);f.value=(cur&&evtById(cur))?cur:'';}
-  var row=document.getElementById('ofilter-evt-row');if(row)row.style.display=(EVTS().length||can('evenementsGerer'))?'':'none';
+  var row=document.getElementById('ofilter-evt-row');if(row)row.style.display=(EVTS().length||can('evenementsCreer'))?'':'none';
   var d=document.getElementById('oimp-defevt');
   if(d){var c2=d.value;d.innerHTML='<option value="">🎪 Événement (défaut)…</option>'+evtOptions(c2,false,true);d.value=(c2&&evtById(c2))?c2:'';d.style.display=EVTS().some(function(e){return !evtIsPast(e);})?'':'none';}
 }
@@ -7077,7 +7081,7 @@ function evtHtml(c){
 // ── Choisir un événement pour une fiche (feuille rapide, avec recherche) ──
 function oEvtPick(cid){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;
-  if(!EVTS().length){if(can('evenementsGerer')){if(confirm('Aucun événement pour l\'instant. En créer un maintenant ?')){oClose();oEvtEdit('');}}else oT('Aucun événement créé pour l\'instant — demandez à un gestionnaire','i');return;}
+  if(!EVTS().length){if(can('evenementsCreer')){if(confirm('Aucun événement pour l\'instant. En créer un maintenant ?')){oClose();oEvtEdit('');}}else oT('Aucun événement créé pour l\'instant — demandez à un gestionnaire','i');return;}
   EVT_PICK_CID=cid;
   document.getElementById('octx-id').value='__evt__';
   document.getElementById('octx-ttl').textContent=(c.prenom||'')+' '+(c.nom||'');
@@ -7087,7 +7091,7 @@ function oEvtPick(cid){
   p.innerHTML='<input class="ofc" id="ev-pk-q" placeholder="🔍 Rechercher un événement (nom, lieu, type)…" oninput="oEvtPickList()" style="margin-bottom:8px">'
     +'<div style="font-size:11px;color:var(--t3);margin-bottom:4px">Participation :</div>'+evtStatutSeg('ev-pk-st',cStatut(c)==='reseau'?'orga':'inscrit')+'<div style="font-size:11px;color:var(--t3);margin-top:4px">🎤 <b>Organisateur / équipe</b> : pour les partenaires et clients qui animent l\'événement — ils ne reçoivent ni relance J+2 ni message groupé « participants », et ne comptent pas dans la conversion.</div>'
     +'<div id="ev-pk-list" style="margin-top:10px;max-height:42vh;overflow:auto"></div>'
-    +(can('evenementsGerer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
+    +(can('evenementsCreer')?'<a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--gold);cursor:pointer" onclick="oCtxClose();oClose();oEvtEdit(\'\')">➕ Créer un nouvel événement</a>':'');
   p.style.display='block';oEvtPickList();oSheetOpen('octx');
 }
 function oEvtPickList(){
@@ -7116,16 +7120,16 @@ function oEvtRender(){
   if(!l.length&&!q&&!EVT_SHOW_PAST&&nPast){l=all.filter(evtIsPast);autoPast=true;}   // v3.77.3 — rien à venir : on montre directement les événements terminés (bilan, merci, photos)
   var h='<div class="os-note" style="margin-bottom:12px">Une <b>présentation</b>, un <b>Zoom</b>, un <b>atelier</b>, un <b>salon</b>… Rattachez-y vos contacts (invité → inscrit → présent / absent) : un clic sur un chiffre ci-dessous affiche la liste complète dans les contacts, prête pour un message groupé ou une relance.</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input class="ofc" id="ev-q" value="'+esc(q)+'" placeholder="🔍 Rechercher un événement…" oninput="oEvtRender()" style="flex:1;min-width:180px">'
-    +(can('evenementsGerer')?'<button type="button" class="ob bgold" style="min-height:44px" onclick="oEvtEdit(\'\')">➕ Nouvel événement</button>':'')+'</div>'
+    +(can('evenementsCreer')?'<button type="button" class="ob bgold" style="min-height:44px" onclick="oEvtEdit(\'\')">➕ Nouvel événement</button>':'')+'</div>'
     +(nPast?'<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);margin-bottom:10px;cursor:pointer"><input type="checkbox" '+(EVT_SHOW_PAST?'checked':'')+' onchange="EVT_SHOW_PAST=this.checked;oEvtRender()"> Afficher les événements terminés ('+nPast+')</label>':'');
-  if(!all.length)h+='<div class="d-empty" style="padding:30px 10px;text-align:center">Aucun événement pour l\'instant.'+(can('evenementsGerer')?'<br><small>Créez le premier avec « Nouvel événement ».</small>':'')+'</div>';
+  if(!all.length)h+='<div class="d-empty" style="padding:30px 10px;text-align:center">Aucun événement pour l\'instant.'+(can('evenementsCreer')?'<br><small>Créez le premier avec « Nouvel événement ».</small>':'')+'</div>';
   else if(!l.length)h+='<div class="d-empty" style="padding:20px 10px;text-align:center">Aucun événement ne correspond'+(!EVT_SHOW_PAST&&nPast?' — cochez « Afficher les événements terminés »':'')+'.</div>';
   else h+=(autoPast?'<div style="font-size:13px;color:var(--t2);margin:2px 0 10px;padding:10px 12px;border-radius:12px;background:var(--navy3)">📭 Aucun événement à venir pour l\'instant — voici '+(nPast>1?'les '+nPast+' événements terminés':'l\'événement terminé')+' (bilan, remerciements, photos).</div>':'')+l.map(evtCardHtml).join('');
   document.getElementById('oevt-b').innerHTML=h;
   var qi=document.getElementById('ev-q');if(qi&&q){qi.focus();try{qi.setSelectionRange(q.length,q.length);}catch(e){}}
 }
 function evtCardHtml(e){
-  var n=evtCounts(e.id),past=evtIsPast(e),g=can('evenementsGerer');
+  var n=evtCounts(e.id),past=evtIsPast(e),g=evtPeutModifier(e);
   var chip=function(st,lbl,ic){return'<a onclick="oEvtFilter(\''+e.id+'\',\''+st+'\')" title="Voir ces contacts">'+ic+' <b>'+n[st]+'</b> '+lbl+'</a>';};
   var ph=(e.photos||[]).slice(0,8),media='';
   if(e.affiche||ph.length||e.album||e.drive)media='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:8px">'
@@ -7134,7 +7138,7 @@ function evtCardHtml(e){
     +(e.drive?'<a href="'+esc(e.drive)+'" target="_blank" rel="noopener" class="ob bgh" style="padding:7px 10px;font-size:12px;min-height:34px;text-decoration:none">📁 Dossier Drive ↗</a>':'')
     +(e.album?'<a href="'+esc(e.album)+'" target="_blank" rel="noopener" class="ob bgh" style="padding:7px 10px;font-size:12px;min-height:34px;text-decoration:none">🔗 Album externe ↗</a>':'')+'</div>';
   return'<div class="evt-card'+(past?' past':'')+'">'
-    +'<div class="evt-t">'+esc(e.nom)+(e.type?'<span class="obdg bpu">'+esc(e.type)+'</span>':'')+(e.clos?'<span class="obdg bgy">clos</span>':past?'<span class="obdg bgy">terminé</span>':'')+'</div>'
+    +'<div class="evt-t">'+esc(e.nom)+(e.type?'<span class="obdg bpu">'+esc(e.type)+'</span>':'')+(e.clos?'<span class="obdg bgy">clos</span>':past?'<span class="obdg bgy">terminé</span>':'')+(e.creePar&&!evtAMoi(e)?'<span class="obdg bgy" title="Seul son auteur (ou l\'administrateur) peut le modifier">👤 '+esc(e.creePar)+(g?'':' · 🔒')+'</span>':'')+'</div>'
     +'<div class="evt-m">📅 '+esc(evtDateTxt(e))+(e.fin&&e.fin!==e.date?' → '+fD(e.fin):'')+(e.lieu?' · 📍 '+esc(e.lieu):'')+(e.lien?' · <a href="'+esc(e.lien)+'" target="_blank" rel="noopener" style="color:var(--aqua)">lien visio ↗</a>':'')+'</div>'
     +(e.note?'<div class="evt-m" style="white-space:pre-wrap">'+esc(e.note)+'</div>':'')+media
     +'<div class="evt-stats"><a onclick="oEvtFilter(\''+e.id+'\',\'\')" style="background:var(--goldp);border-color:var(--gold)">👥 <b>'+n.total+'</b> contact'+(n.total>1?'s':'')+'</a>'+chip('invite','invités','✉️')+chip('inscrit','inscrits','✅')+chip('present','présents','🙋')+chip('absent','absents','🚫')+(n.orga?chip('orga','organisateurs / équipe','🎤'):'')+(n.total?'<a title="Contacts de cet événement aujourd\'hui « Dans le réseau » (clients / partenaires)" style="cursor:default">🌳 <b>'+n.conv+'</b> dans le réseau ('+Math.round(100*n.conv/n.total)+' %)</a>':'')+'</div>'
@@ -7196,6 +7200,8 @@ function oEvtLien(id){
   sendCopy(txt,'🔗 Lien d\'inscription à « '+ev.nom+' » copié — les inscrits arrivent dans « Demandes » déjà rattachés à l\'événement');
 }
 function oEvtEdit(id){
+  if(id&&!evtPeutModifier(evtById(id))){evtPasAMoi(evtById(id));return;}
+  if(!id&&!can('evenementsCreer')){oT('Création d\'événement non autorisée pour votre rôle','w');return;}
   var e=id?evtById(id):{id:'',nom:'',type:EVT_TYPES[0],date:'',heure:'',fin:'',lieu:'',lien:'',note:''};if(!e)return;
   EVT_EDIT_ID=id||'';if(!id)EVT_INV_ID=null;
   document.getElementById('oevt-ttl').textContent=id?'✏️ Modifier l\'événement':'➕ Nouvel événement';
@@ -7230,23 +7236,24 @@ function oEvtEdit(id){
 function oEvtSave(){
   var nom=val('ev-nom').trim();if(!nom){oT('Le nom de l\'événement est obligatoire','e');return;}
   var list=EVTS().slice(),e=EVT_EDIT_ID?list.find(function(x){return x.id===EVT_EDIT_ID;}):null,neuf=!e;
-  if(!e){e={id:'ev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),creePar:PARTNER_NOM(),creeLe:new Date().toISOString()};list.unshift(e);}
+  if(!e){e={id:'ev_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),creePar:PARTNER_NOM(),creeParId:USER&&USER.id,creeLe:new Date().toISOString()};list.unshift(e);}
+  else if(!evtPeutModifier(e)){evtPasAMoi(e);return;}
   e.nom=nom;e.type=val('ev-type');e.date=val('ev-date');e.heure=val('ev-heure');e.fin=val('ev-fin');e.lieu=val('ev-lieu').trim();e.lien=val('ev-lien').trim();e.note=val('ev-note').trim();e.album=val('ev-album').trim();e.format=val('ev-format')||'presentiel';e.duree=parseInt(val('ev-duree'),10)||120;e.merciAuto=!!(document.getElementById('ev-merci')&&document.getElementById('ev-merci').checked);e.theme=val('ev-theme')||'sante';
   if(neuf)EVT_INV_ID=e.id;   // v3.68 — un nouvel événement ouvre directement ses invitations
   e.affiche=(TEM_PH['ev-aff']||[])[0]||null;e.photos=(TEM_PH['ev-ph']||[]).slice(0,8);if(TEM_DRIVE_URL)e.drive=TEM_DRIVE_URL;
   EVT_EDIT_ID=null;evtSave(list,neuf?'🎪 Événement créé':'✅ Événement mis à jour');
 }
-function oEvtClos(id,clos){var list=EVTS().slice(),e=list.find(function(x){return x.id===id;});if(!e)return;e.clos=!!clos;evtSave(list,clos?'⏹ Événement clos':'▶ Événement rouvert');}
+function oEvtClos(id,clos){var list=EVTS().slice(),e=list.find(function(x){return x.id===id;});if(!e)return;if(!evtPeutModifier(e)){evtPasAMoi(e);return;}e.clos=!!clos;evtSave(list,clos?'⏹ Événement clos':'▶ Événement rouvert');}
 function oEvtDel(id){
-  var e=evtById(id);if(!e)return;var n=evtCounts(id);
+  var e=evtById(id);if(!e)return;if(!evtPeutModifier(e)){evtPasAMoi(e);return;}var n=evtCounts(id);
   if(!confirm('Supprimer « '+e.nom+' » ?'+(n.total?'\n\nLes '+n.total+' contact(s) rattaché(s) perdent ce rattachement (leur journal garde la trace). Préférez « Clore » pour conserver l\'historique.':'')))return;
   evtSave(EVTS().filter(function(x){return x.id!==id;}),'🗑 Événement supprimé');
 }
 function evtSave(list,msg){
   CFG.evenements=list;oSaveCache();evtFillSelects();oEvtRender();
   oPostAsync_({op:'saveEvenements',evenements:list}).then(function(d){
-    if(d&&d.ok){if(Array.isArray(d.evenements))CFG.evenements=d.evenements;oSaveCache();evtFillSelects();if(msg)oT(msg,'s');}
-    else oT(d&&d.error==='forbidden'?'Droit insuffisant pour modifier les événements':'Enregistrement impossible — mettez à jour le script serveur (v3.64)','e');
+    if(d&&d.ok){if(Array.isArray(d.evenements))CFG.evenements=d.evenements;oSaveCache();evtFillSelects();if(d.refus)oT('🔒 Les événements créés par d\'autres personnes n\'ont pas été modifiés','w');else if(msg)oT(msg,'s');}
+    else oT(d&&d.error==='forbidden'?(srvNum()<3078?'Les référents pourront créer leurs événements dès la mise à jour du script serveur (3.78)':'Droit insuffisant pour modifier les événements'):'Enregistrement impossible — mettez à jour le script serveur','e');
     oEvtRender();
   }).catch(function(){oT('Hors ligne — l\'événement sera à ré-enregistrer une fois connecté','w');});
 }
@@ -7692,7 +7699,7 @@ function evtProfilDef(e){return EVT_INV_DEF.profil||(e&&e.theme==='affaires'?'af
 function oEvtInv(id){var e=evtById(id);if(!e){oT('Événement introuvable','w');return;}EVT_INV_ID=id;EVT_EDIT_ID=null;EVT_INV_ONLY=false;EVT_INV_DEF={profil:'',canal:''};oEvtInvRender();oSheetOpen('oevt');}
 function oEvtInvRender(){
   var e=evtById(EVT_INV_ID);if(!e){EVT_INV_ID=null;oEvtRender();return;}
-  var g=can('evenementsGerer'),d=evtDiff(e),inv=evtInvites(e.id),pend=inv.filter(function(c){return evtPending(e,evtPart(c,e.id));}),aPointer=evtAPointer(e),vurl=evtVideoUrl(e);
+  var g=evtPeutModifier(e),d=evtDiff(e),inv=evtInvites(e.id),pend=inv.filter(function(c){return evtPending(e,evtPart(c,e.id));}),aPointer=evtAPointer(e),vurl=evtVideoUrl(e);
   document.getElementById('oevt-ttl').textContent='📨 Invitations & rappels';
   var cnt={};EVT_SEQ.forEach(function(s){cnt[s.k]={env:0,todo:0};});
   inv.forEach(function(c){var p=evtPart(c,e.id),k=evtPending(e,p);if(k)cnt[k].todo++;Object.keys(p.env||{}).forEach(function(x){if(cnt[x])cnt[x].env++;});});
@@ -7823,7 +7830,7 @@ function oEvtInvShare(eid,cid,step,txt){
 }
 // v3.69 — annulation : le message est proposé à chaque personne déjà invitée, les rappels s'arrêtent
 function oEvtAnnuler(id,retablir){
-  var e=evtById(id);if(!e)return;
+  var e=evtById(id);if(!e)return;if(!evtPeutModifier(e)){evtPasAMoi(e);return;}
   if(retablir){if(!confirm('Rétablir « '+e.nom+' » ? Les rappels reprennent selon la date.'))return;evtVidSet(id,{annule:'',annuleMotif:''},'▶ Événement rétabli');return;}
   var n=evtInvites(id).filter(function(c){var p=evtPart(c,id);return(p.statut==='invite'||p.statut==='inscrit')&&(p.env||{}).invitation;}).length;
   if(!confirm('Annuler « '+e.nom+' » ?\n\n• Les rappels sont arrêtés.\n• Un message d\'annulation est préparé pour les '+n+' personne(s) déjà invitée(s) : vous l\'envoyez en un toucher par personne.\n\nL\'événement n\'est pas supprimé, il peut être rétabli.'))return;
@@ -7849,7 +7856,7 @@ function evtBilanCount(){var a=document.querySelectorAll('.ev-bil-cb'),n=0;a.for
 function oEvtBilanOk(id){
   var ch=[],np=0,pres=[];document.querySelectorAll('.ev-bil-cb').forEach(function(x){var c=OC.find(function(y){return y.id===x.getAttribute('data-cid');});if(!c)return;var st=x.checked?'present':'absent';if(x.checked){np++;pres.push(c.id);}if(evtPart(c,id).statut!==st&&evtAttach(c,id,st,true))ch.push(c);});
   if(ch.length)oPush(ch);
-  EVT_INV_ONLY=false;evtVidSet(id,{termine:(evtById(id).termine||new Date().toISOString())},'🏁 Bilan enregistré : '+np+' présent'+(np>1?'s':''));
+  EVT_INV_ONLY=false;(evtPeutModifier(evtById(id))?evtVidSet:function(a,b,m){oT(m,'s');oEvtRender();})(id,{termine:(evtById(id).termine||new Date().toISOString())},'🏁 Bilan enregistré : '+np+' présent'+(np>1?'s':''));
   evtMerciGo(id,pres);   // v3.71 — remerciement automatique par e-mail aux présents
   oEvtBilan(id,2);
 }
@@ -7893,7 +7900,7 @@ function oEvtInvNew(){
   oRefresh();oEvtInvRender();
 }
 // ── Vidéo d'invitation ──
-function evtVidSet(eid,patch,msg){var list=EVTS().slice(),e=list.find(function(x){return x.id===eid;});if(!e)return;Object.keys(patch).forEach(function(k){e[k]=patch[k];});evtSave(list,msg);}
+function evtVidSet(eid,patch,msg){var list=EVTS().slice(),e=list.find(function(x){return x.id===eid;});if(!e)return;if(!evtPeutModifier(e)){evtPasAMoi(e);return;}Object.keys(patch).forEach(function(k){e[k]=patch[k];});evtSave(list,msg);}
 function oEvtVidLien(eid){var e=evtById(eid);if(!e)return;var u=prompt('Lien de votre vidéo (YouTube non répertoriée, Drive, Vimeo…) :',e.videoLien||'');if(u===null)return;u=u.trim();if(u&&!/^https?:\/\//i.test(u)){oT('Le lien doit commencer par https://','e');return;}evtVidSet(eid,{videoLien:u,video:u?null:e.video},u?'🎥 Lien de la vidéo enregistré':'Lien retiré');}
 function oEvtVidDel(eid){if(!confirm('Retirer la vidéo des invitations ? (le fichier reste dans le Drive)'))return;delete EVT_VID_BLOBS[eid];evtVidSet(eid,{video:null,videoLien:''},'Vidéo retirée');}
 function oEvtVidFile(eid,inp){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;EVT_VID={};evtVidUpload(eid,f,f.name);}
@@ -7986,7 +7993,7 @@ function evtNudge(){
     if(m&&!window._invOpened){window._invOpened=1;var id=decodeURIComponent(m);if(evtById(id)){oEvtInv(id);return;}}
     todoNudge();return;   // v3.77 — les invitations font maintenant partie des rappels prioritaires (tout ce qui reste à faire)
     var l=evtDues();
-    if(!l.length&&can('evenementsGerer')){var eb=EVTS().filter(function(x){var d=evtDiff(x);return!x.clos&&!x.annule&&!x.termine&&d!==null&&d>=1&&d<=7&&x.creePar===PARTNER_NOM()&&evtInvites(x.id).length;})[0];if(eb)l=[{e:eb,n:0,bilan:1}];}
+    if(!l.length&&can('evenementsCreer')){var eb=EVTS().filter(function(x){var d=evtDiff(x);return!x.clos&&!x.annule&&!x.termine&&d!==null&&d>=1&&d<=7&&x.creePar===PARTNER_NOM()&&evtInvites(x.id).length;})[0];if(eb)l=[{e:eb,n:0,bilan:1}];}
     if(!l.length)return;var tot=l.reduce(function(a,x){return a+x.n;},0);
     var k='';try{k=localStorage.getItem('owlht2_inv_nudge')||'';}catch(e){}if(k===todayYMD()+':'+tot)return;
     if(document.getElementById('olock').classList.contains('on')||document.getElementById('opush-nudge')){setTimeout(evtNudge,9000);return;}
@@ -8008,7 +8015,7 @@ function todoItems(){
   if(!isRef&&LEADS_NEW)add('leads',3,'📥',LEADS_NEW+' nouvelle'+(LEADS_NEW>1?'s demandes':' demande')+' à traiter','Inscriptions et demandes de découverte reçues par vos liens',"oSw('demandes')");
   if(can('evenements')){
     evtDues().forEach(function(x){add('inv:'+x.e.id,4,'📨',x.n+' message'+(x.n>1?'s':'')+' d\'invitation à envoyer','« '+x.e.nom+' »'+(evtDiff(x.e)!==null?' · '+(evtDiff(x.e)===0?'aujourd\'hui':evtDiff(x.e)<0?'dans '+(-evtDiff(x.e))+' j':'il y a '+evtDiff(x.e)+' j'):''),"oEvtInv('"+q(x.e.id)+"')");});
-    if(can('evenementsGerer'))EVTS().forEach(function(x){var d=evtDiff(x);if(!x.clos&&!x.annule&&!x.termine&&d!==null&&d>=1&&d<=7&&x.creePar===PARTNER_NOM()&&evtInvites(x.id).length)add('bilan:'+x.id,7,'🏁','Bilan de « '+x.nom+' »','Cochez les présents, ajoutez les photos, remerciez',"oEvtInv('"+q(x.id)+"')");});
+    if(can('evenementsCreer'))EVTS().forEach(function(x){var d=evtDiff(x);if(!x.clos&&!x.annule&&!x.termine&&d!==null&&d>=1&&d<=7&&x.creePar===PARTNER_NOM()&&evtInvites(x.id).length)add('bilan:'+x.id,7,'🏁','Bilan de « '+x.nom+' »','Cochez les présents, ajoutez les photos, remerciez',"oEvtInv('"+q(x.id)+"')");});
   }
   var red=scopeContacts().filter(function(c){return cStatut(c)==='afaire'&&!c.rappel;}).sort(function(a,b){return(a.createdAt||'').localeCompare(b.createdAt||'');});
   if(red.length){var age=red[0].createdAt?Math.max(0,-diffD(red[0].createdAt)):0;add('afaire',5,'🔴',red.length+' contact'+(red.length>1?'s':'')+' à contacter en priorité','Le plus ancien : '+nm(red[0])+(age?' (depuis '+age+' j)':''),"oGoStatut('afaire')");}

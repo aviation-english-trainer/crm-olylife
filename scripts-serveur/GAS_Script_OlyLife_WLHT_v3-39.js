@@ -339,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.77';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
+var SRV_VERSION = '3.78';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
@@ -1710,7 +1710,8 @@ function doPost(e) {
     }
     // ── v3.71 — remerciement automatique par e-mail (bilan validé dans l'app) ──
     else if (op === 'evtMerciAuto') {
-      if (user.role !== 'admin' && user.role !== 'gestionnaire') return out_({ ok: false, error: 'forbidden' });
+      var maE = (db.config.evenements || []).filter(function (x) { return x.id === String(req.evtId || ''); })[0];   // v3.78 — l'auteur de l'événement (ex. un référent) peut faire son bilan
+      if (user.role !== 'admin' && user.role !== 'gestionnaire' && !(maE && ((maE.creeParId && maE.creeParId === user.id) || maE.creePar === user.nom))) return out_({ ok: false, error: 'forbidden' });
       (Array.isArray(req.presents) ? req.presents : []).slice(0, 500).forEach(function (id) { var pc = contactById_(db, String(id)); if (!pc) return; var pp = (pc.evenements || []).filter(function (x) { return x && x.id === String(req.evtId); })[0]; if (pp) pp.statut = 'present'; });   // présences validées dans l'app (évite d'attendre la synchronisation)
       if (!String(req.evtId || '')) return out_({ ok: false, error: 'evt' });
       var nMa = evtMerciAuto_(db, String(req.evtId || ''));
@@ -2008,13 +2009,24 @@ function doPost(e) {
       saveDB_(db); return out_({ ok: true, n: clean.length, essaisExt: clean });
     }
     else if (op === 'saveEvenements') {                                               // v3.64 — événements (présentations, Zoom, ateliers…) : admin + gestionnaire
-      if (user.role !== 'admin' && user.role !== 'gestionnaire') return out_({ ok: false, error: 'forbidden' });
+      // v3.78 — chacun (admin, gestionnaire, référent) crée SES événements ; seul leur auteur les modifie, clôt ou supprime — sauf l'admin et le super-admin qui peuvent tout
+      var evDr = ((db.config.params || {}).droits || {})[user.role] || {}, evAdm = user.role === 'admin';
+      var evPeut = evAdm || (evDr.evenementsCreer !== undefined ? !!evDr.evenementsCreer : (user.role === 'gestionnaire' || user.role === 'referent'));
+      if (!evPeut) return out_({ ok: false, error: 'forbidden' });
+      var evAMoi = function (x) { return !!x && ((x.creeParId && x.creeParId === user.id) || (!!x.creePar && x.creePar === user.nom)); };
       var evIn = Array.isArray(req.evenements) ? req.evenements : [];
       var S9 = function (v, m) { return String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, m || 120); };
-      var evOld = db.config.evenements || [], evNew = [];
+      var evOld = db.config.evenements || [], evNew = [], evRefus = 0;
+      if (!evAdm) {   // les événements des autres restent tels quels (et ne peuvent pas être supprimés)
+        evOld.forEach(function (x) { if (!evAMoi(x)) { var inc = evIn.filter(function (y) { return y && y.id === x.id; })[0]; if (!inc || ['nom', 'date', 'heure', 'lieu', 'lien', 'note'].some(function (f) { return String(inc[f] || '') !== String(x[f] || ''); }) || !!inc.clos !== !!x.clos || String(inc.annule || '') !== String(x.annule || '')) evRefus++; } });
+        evIn = evIn.filter(function (e) { if (!e || !e.id) return false; var p = evOld.filter(function (x) { return x.id === e.id; })[0]; return !p || evAMoi(p); });
+        evOld.forEach(function (x, i) { if (!evAMoi(x)) evIn.splice(Math.min(i, evIn.length), 0, x); });
+      }
       evIn.forEach(function (e) {
         if (!e || !e.id || !S9(e.nom, 80)) return;
         var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
+        if (!evAdm && prev.id && !evAMoi(prev)) { evNew.push(prev); return; }   // v3.78 — événement d'un autre : inchangé
+        if (!prev.id) { e.creePar = user.nom; e.creeParId = user.id; }          // v3.78 — nouvel événement : l'auteur est celui qui l'enregistre
         evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300), drive: S9(e.drive || prev.drive, 300),
           annule: S9(e.annule, 30), annuleMotif: S9(e.annuleMotif, 200), termine: S9(e.termine, 30),                          // v3.69 — événement annulé / terminé (bilan fait)
           format: S9(e.format, 12), theme: S9(e.theme, 12), videoLien: S9(e.videoLien, 300),                                   // v3.68 — invitations : présentiel / en ligne, thème, vidéo d'invitation
@@ -2030,12 +2042,12 @@ function doPost(e) {
           carte: (e.carte && e.carte.id) ? { id: S9(e.carte.id, 80), url: S9(e.carte.url, 200), name: S9(e.carte.name, 120) } : null,
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
           photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
-          creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
+          creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeParId: prev.creeParId || S9(e.creeParId, 60) || (prev.id ? '' : user.id), creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
       });
       var evDel = evOld.filter(function (x) { return !evNew.some(function (y) { return y.id === x.id; }); }).map(function (x) { return x.nom; });
       db.config.evenements = evNew;
       adminLog_(db, user.nom, 'événements modifiés', evNew.length + ' événement(s)' + (evDel.length ? ' — supprimé(s) : ' + evDel.join(', ') : ''));
-      saveDB_(db); return out_({ ok: true, evenements: evNew });
+      saveDB_(db); return out_({ ok: true, evenements: evNew, refus: evRefus });
     }
     else if (op === 'saveConfig') {
       if (user.role !== 'admin') return out_({ ok: false, error: 'forbidden' });
