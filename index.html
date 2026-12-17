@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.7 · 17/12';
+var APP_VERSION='v3.88.8 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5278,7 +5278,9 @@ function certPick(i,qui){
   certUi();
 }
 function certPrevSoon(){clearTimeout(CERTS&&CERTS._t);if(CERTS)CERTS._t=setTimeout(certPrev,350);}
-function certPrev(){var f=document.getElementById('cert-prev');if(!f||!CERTS)return;f.srcdoc=certLettre(certData());}
+function certPrev(){var f=document.getElementById('cert-prev');if(!f||!CERTS)return;
+  if(!CERTS.apps.length){f.srcdoc='<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;color:#1B6B3A;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;text-align:center"><div><div style="font-size:40px">☝️</div><div style="font-size:17px;font-weight:bold;margin-top:8px">Cochez d\'abord un appareil (étape 1)</div><div style="font-size:14px;color:#555;margin-top:8px;max-width:440px;line-height:1.5">La lettre affiche alors, pour chaque appareil, le <b>fabricant</b> XIAMEN OLYMIDO et son adresse à Xiamen, le <b>site de production</b> quand il est documenté (usine GUANGDONG UBORUI pour le Tera-P90) et la liste des certificats joints.</div></div></body></html>';return;}
+  f.srcdoc=certLettre(certData());}
 function certBtnMaj(){var b=document.getElementById('cert-go');if(!b||!CERTS)return;var x=certSel();b.innerHTML='✉️ Envoyer la lettre + '+x.d.docs.length+' document'+(x.d.docs.length>1?'s':'')+(x.tot?' ('+certMo(x.tot)+')':'');}
 function certUi(){
   var S=CERTS;if(!S)return;var st=certStore(),nbDep=Object.keys(st).length,x=certSel();
