@@ -339,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.79';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
+var SRV_VERSION = '3.80';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
@@ -354,6 +354,17 @@ function mdpFlags_(db, cid) {
   return out;
 }
 // Qui peut voir / modifier le mot de passe : l'admin, ou le gestionnaire à qui la fiche est attribuée (ou qui l'a créée)
+// v3.80 — un référent peut créer le compte OlyLife de SES filleuls (demande reçue par son lien, ou fiche rattachée à son équipe) : droit « inscrireOly », réglable par rôle
+function peutInscrire_(db, user, c, lead) {
+  if (user.role === 'admin') return true;
+  if (user.role === 'gestionnaire') return !c || canSecret_(c, user) || (lead && droit_(db, 'gestionnaire', 'inscrireOly', true));
+  if (user.role !== 'referent' || !droit_(db, 'referent', 'inscrireOly', true)) return false;
+  if (lead && lead.userId === user.id) return true;
+  if (!c) return false;
+  var tg = user.tags || [];
+  return c.createdBy === user.nom || suivis_(c).indexOf(user.nom) >= 0 || [c.refere].concat(c.ctags || []).some(function (t) { return t && tg.indexOf(t) >= 0; })
+    || (db.leads || []).some(function (l) { return l.ficheId === c.id && l.userId === user.id; });
+}
 function canSecret_(c, user) {
   if (user.role === 'admin') return true;
   if (user.role !== 'gestionnaire') return false;
@@ -1293,7 +1304,7 @@ function doPost(e) {
       // v3.55 — admin + gestionnaire uniquement : le référent émetteur n'a pas accès au mot de passe ni au n° de pièce d'identité
       var lm = (db.leads || []).find(function (l) { return l.id === req.id; });
       if (!lm) return out_({ ok: false, error: 'introuvable' });
-      if (!(user.role === 'admin' || user.role === 'gestionnaire')) return out_({ ok: false, error: 'forbidden' });
+      if (!(user.role === 'admin' || user.role === 'gestionnaire' || peutInscrire_(db, user, lm.ficheId ? contactById_(db, lm.ficheId) : null, lm))) return out_({ ok: false, error: 'forbidden' });   // v3.80 — + le référent dont c'est la demande
       adminLog_(db, user.nom, 'mot de passe QR consulté', (lm.prenom || '') + ' ' + (lm.nom || ''));
       saveDB_(db); return out_({ ok: true, mdp: lm.mdp || '', pieceId: lm.pieceId || '' });
     }
@@ -1409,8 +1420,8 @@ function doPost(e) {
     if (op === 'pieceGet') {
       var pc66 = contactById_(db, req.contactId);
       if (!pc66 || !isVisible_(pc66, user)) return out_({ ok: false, error: 'introuvable' });
-      if (!(user.id === 'root' || (droit_(db, user.role, 'identifiants', user.role === 'admin') && canSecret_(pc66, user)))) return out_({ ok: false, error: 'forbidden' });
-      adminLog_(db, user.nom, 'pièce d\'identité consultée', ((pc66.prenom || '') + ' ' + (pc66.nom || '')).trim());
+      if (!(user.id === 'root' || (droit_(db, user.role, 'identifiants', user.role === 'admin') && canSecret_(pc66, user)) || (req.pour === 'inscription' && peutInscrire_(db, user, pc66, null)))) return out_({ ok: false, error: 'forbidden' });   // v3.80 — + création du compte OlyLife
+      adminLog_(db, user.nom, 'pièce d\'identité consultée' + (req.pour === 'inscription' ? ' (création du compte OlyLife)' : ''), ((pc66.prenom || '') + ' ' + (pc66.nom || '')).trim());
       saveDB_(db); return out_({ ok: true, pieceId: pc66.pieceId || '', pieceType: pc66.pieceType || '' });
     }
     if (op === 'secuEvt') {   // l'application signale un export ou l'affichage d'une donnée sensible
@@ -1917,7 +1928,7 @@ function doPost(e) {
     // ── v3.13 — mot de passe du compte OlyLife (coffre) ──
     else if (op === 'mdpSet' || op === 'mdpGet' || op === 'mdpPurge') {
       var sc = contactById_(db, req.contactId);
-      if (!canSecret_(sc, user)) return out_({ ok: false, error: 'forbidden' });
+      if (!canSecret_(sc, user) && !(op === 'mdpGet' && sc && isVisible_(sc, user) && peutInscrire_(db, user, sc, null))) return out_({ ok: false, error: 'forbidden' });   // v3.80 — lecture pour créer le compte OlyLife
       var sk = secKey_(req.contactId, req.key), who = sc ? ((sc.prenom || '') + ' ' + (sc.nom || '')) : req.contactId;
       if (op === 'mdpSet') {
         var v = String(req.mdp || '').slice(0, 80);

@@ -2713,7 +2713,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(i%2===0)c.evenements=[{id:'ev_demo1',statut:i%4===0?'inscrit':'invite',profil:i%3===0?'sante':'part',canal:i%5===0?'mail':'wa',par:c.suiviPar,le:d(4),env:{invitation:{le:d(4),par:c.suiviPar,canal:'wa'}}}];
     else if(i%3===0)c.evenements=[{id:'ev_demo2',statut:'invite',profil:'affaires',canal:'wa',par:c.suiviPar,le:d(1)}];
   });
-  var CFGD={evenements:[EV1,EV2],srv:'3.79',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var CFGD={evenements:[EV1,EV2],srv:'3.80',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
   var USERS_D=EQUIPE.slice();
   function payload(){
     var cp=function(x){return JSON.parse(JSON.stringify(x));},cfg=cp(CFGD);
@@ -2813,7 +2813,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.79 · 17/12';
+var APP_VERSION='v3.80 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -2840,6 +2840,7 @@ var DROITS_DEF=[
   {k:'importer',l:'Imports (BO OlyLife, fichiers)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'stock',l:'Stock de machines (remises immédiates)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'identifiants',l:'Voir les pièces d\'identité en clair',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
+  {k:'inscrireOly',l:'Créer le compte OlyLife de ses filleuls (formulaire BO : mot de passe souhaité et pièce d\'identité, consultations tracées)',d:{admin:1,gestionnaire:1,referent:1,comite:0}},
   {k:'formInscription',l:'Formulaire d\'inscription public (QR code / lien)',d:{client:1}},
   {k:'formDecouverte',l:'Formulaire découverte (1 minute)',d:{client:1}},
   {k:'campagnes',l:'Inscription automatique aux campagnes e-mail (avec consentement)',d:{client:1}},
@@ -11860,8 +11861,11 @@ function inscrLead(c){
   return cand[0];
 }
 // v3.55.1 — bannière en haut de la fiche : « cette personne n'a pas encore de compte OlyLife, créons-le »
+// v3.80 — le référent crée aussi le compte OlyLife de ses filleuls (demande reçue par son lien, ou fiche de son équipe)
+function peutInscrire(c){var r=ROLE();if(IS_SUPER()||r==='admin'||r==='gestionnaire')return true;if(r!=='referent'||!can('inscrireOly')||!c)return false;
+  var l=inscrLead(c),tg=(USER&&USER.tags)||[];return!!((l&&l.userId===USER.id)||c.createdBy===PARTNER_NOM()||suivisDe(c).indexOf(PARTNER_NOM())>=0||[c.refere].concat(c.ctags||[]).some(function(t){return t&&tg.indexOf(t)>=0;}));}
 function inscrBox(c){
-  var r=ROLE();if(r!=='admin'&&r!=='gestionnaire')return'';
+  if(!peutInscrire(c))return'';
   if(c.memberIdOlyLife||c.numCommande)return'';
   var l=inscrLead(c);
   var piece=c.pieceId||(l&&l.pieceId&&!/^••••/.test(l.pieceId)?l.pieceId:'');
@@ -11877,7 +11881,7 @@ function inscrBox(c){
 // v3.55 — « Copier pour l'inscription OlyLife » : modal avec tous les champs, chacun avec son bouton 📋
 function oInscrOly(cid){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;
-  var r=ROLE();if(r!=='admin'&&r!=='gestionnaire'){oT('Réservé aux gestionnaires et aux administrateurs','w');return;}
+  if(!peutInscrire(c)){oT('Création du compte OlyLife : réservée à la personne qui suit ce filleul, à son gestionnaire et à l\'administrateur','w');return;}
   var l=inscrLead(c),piece=(l&&l.pieceId&&!/^••••/.test(l.pieceId))?l.pieceId:(c.pieceId||'');
   var openWith=function(mdp,pieceSrv){
     var addr=[c.adresse,(c.cp||'')+' '+(c.ville||''),c.pays].map(function(x){return String(x||'').trim();}).filter(Boolean).join(', ');
@@ -11916,7 +11920,7 @@ function oInscrOly(cid){
   var tryLead=function(){
     if(l&&l.statut!=='traite'){oPostAsync_({op:'leadMdp',id:l.id}).then(function(d){
       if(d&&d.ok)openWith(d.mdp||'',d.pieceId||piece);
-      else{if(d&&d.error==='forbidden')oT('Mot de passe réservé aux gestionnaires','w');openWith('',piece);}
+      else{if(d&&d.error==='forbidden')oT(srvNum()<3080?'Mot de passe visible par les référents dès la mise à jour du script serveur (3.80)':'Mot de passe non accessible pour cette demande','w');openWith('',piece);}
     }).catch(function(){openWith('',piece);});return;}
     openWith('',piece);
   };
@@ -11927,7 +11931,7 @@ function oInscrOly(cid){
     }).catch(tryLead);
   }else tryLead();};
   // v3.66 — la pièce d'identité n'est plus dans la fiche en clair : on la demande au serveur (tracé) pour ceux qui en ont le droit
-  if(/^••••/.test(String(piece||''))&&can('identifiants'))pieceFetch(c.id).then(function(p){if(p)piece=p;go();});else go();
+  if(/^••••/.test(String(piece||''))&&(can('identifiants')||peutInscrire(c)))pieceFetch(c.id,'inscription').then(function(p){if(p)piece=p;go();});else go();
 }
 function oInscrCopy(btn,val,lbl){
   try{navigator.clipboard&&navigator.clipboard.writeText(val).then(function(){var o=btn.textContent;btn.textContent='✅';setTimeout(function(){btn.textContent=o;},900);oT('📋 '+lbl+' copié','s');});}catch(e){oT('Copie impossible','e');}
@@ -12441,7 +12445,7 @@ function oRestore(id,name){
   oPostAsync_({op:'restoreBackup',id:id}).then(function(d){if(d.ok){oT('✅ Restauration effectuée — '+d.contacts+' contacts','s');setTimeout(function(){location.reload();},900);}else oT('Échec : '+(d.error||'?'),'e');});
 }
 function maskIdView(v){if(!v)return'';return/^••••/.test(v)?v:'••••'+String(v).slice(-4);}   // v3.66 — toujours masquée à l'écran ; « Afficher » demande la valeur au serveur (consultation tracée)
-function pieceFetch(cid){return oPostAsync_({op:'pieceGet',contactId:cid}).then(function(d){return(d&&d.ok)?(d.pieceId||''):'';}).catch(function(){return'';});}
+function pieceFetch(cid,pour){return oPostAsync_({op:'pieceGet',contactId:cid,pour:pour||''}).then(function(d){return(d&&d.ok)?(d.pieceId||''):'';}).catch(function(){return'';});}
 function oPieceShow(cid,btn){
   var sp=document.getElementById('od-piece-'+cid);if(!sp)return;btn.disabled=true;
   oPostAsync_({op:'pieceGet',contactId:cid}).then(function(d){btn.disabled=false;
