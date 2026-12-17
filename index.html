@@ -2824,7 +2824,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.83 · 17/12';
+var APP_VERSION='v3.84 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3853,6 +3853,15 @@ var MSG_DEFAULTS={};
   MSG_DEFAULTS.temoignage_envoi={g:'Prospect',l:'Envoi d\'un témoignage (lien personnel)',vars:['prenom','temTitre','temOrigine','lienTemoignage','lienRdv','moi'],
     t:'Bonjour {prenom},\n\nComme promis, voici un témoignage qui rejoint ce dont nous avons parlé : {temTitre}.\nIl vient {temOrigine}.\n\n👉 {lienTemoignage}\n\nC\'est une expérience personnelle, elle ne remplace pas un avis médical — mais je trouvais utile de vous la partager. Je reste à votre disposition pour en parler.{?lienRdv: Un créneau ici : {lienRdv}}\n\nBelle journée,\n{moi}'};
   // v3.76 — demande de témoignage par lien personnel ({v:vous|tu} selon le registre de la fiche)
+  (function(){var G='Reconnaissances (passage de rang)',V=['prenom','rang','pvRang','moi'],M={
+    m1:'Toute la Team Water Life High Tech {v:vous félicite|te félicite} pour {v:votre|ton} passage au rang M1 ! 10 000 PV de chaque côté : c\'est la preuve d\'une équipe qui se construit des deux côtés. Un premier cap de leader, bravo !',
+    m2:'Rang M2 : 100 000 PV de chaque côté, dix fois le volume du M1 ! Ce cap demande de la constance, de l\'organisation et une équipe qui grandit avec {v:vous|toi}. Toute la Team Water Life High Tech est fière de {v:votre|ton} parcours.',
+    m3:'Rang M3 : 500 000 PV de chaque côté. Une étape que peu atteignent : elle se construit dans la durée, en formant des leaders à {v:vos|tes} côtés. Toute la Team Water Life High Tech {v:vous|te} félicite chaleureusement.',
+    m4:'Rang M4 : un million de PV de chaque côté ! C\'est le fruit de longs mois de travail d\'équipe, de transmission et de patience. Toute la Team Water Life High Tech salue {v:votre|ton} leadership.',
+    m5:'Rang M5 : 5 millions de PV de chaque côté. Un rang d\'exception, bâti sur plusieurs générations de leaders que {v:vous avez|tu as} su accompagner. Toute la Team Water Life High Tech {v:vous|te} rend hommage.',
+    m6:'Rang M6 : 10 millions de PV de chaque côté. Des années de persévérance et une organisation solide, au service de toute une communauté. Toute la Team Water Life High Tech est honorée de {v:vous|te} compter parmi les siens.',
+    m7:'Rang M7 : 50 millions de PV de chaque côté, le sommet du plan. Une œuvre collective de très longue haleine, que {v:vous avez|tu as} menée avec vision et générosité. Toute la Team Water Life High Tech {v:vous|te} dit merci et bravo.'};
+    Object.keys(M).forEach(function(k){MSG_DEFAULTS['reco_'+k]={g:G,l:'Félicitations — passage au rang '+k.toUpperCase(),vars:V,t:M[k]};});})();
   MSG_DEFAULTS.temoignage_relais={g:'Client',l:'Lien relais : la personne recueille elle-même des témoignages autour d\'elle',vars:['prenom','lienRelais','moi'],
     t:'Bonjour {prenom} 🙂\n\nMerci pour {v:votre|ton} aide ! Voici {v:votre|ton} lien pour recueillir le témoignage des personnes que {v:vous accompagnez|tu accompagnes} avec leur appareil OlyLife :\n\n👉 {lienRelais}\n\n{v:Vous indiquez|Tu indiques} simplement son prénom et son téléphone : elle reçoit son lien personnel pour témoigner par écrit, en message vocal ou en vidéo. Elle choisit elle-même comment son prénom apparaît et où son témoignage peut être partagé.\n\nMerci du fond du cœur 💚\n{moi}'};
   MSG_DEFAULTS.temoignage_demande={g:'Client',l:'Demande de témoignage (lien personnel : écrit, vocal ou vidéo)',vars:['prenom','lienRecueil','moi'],
@@ -4900,12 +4909,18 @@ function cardHtml(c,showAttr){
 }
 // ═══ v3.83 — 🏆 RECONNAISSANCES : image de félicitations au nom de toute la Team (passage de rang M1 → M7), photo du CRM ou téléchargée ═══
 var RECO_RANGS=['M1','M2','M3','M4','M5','M6','M7'];
+// v3.84 — seuils de volume (PV de CHAQUE côté de l'arbre binaire) — plan OlyNation, leçon 5.3 de la formation
+var RECO_PV={M1:10000,M2:100000,M3:500000,M4:1000000,M5:5000000,M6:10000000,M7:50000000};
+function pvFmt(n){n=Math.round(+n||0);return n.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g,' ');}
+function pvNum(t){t=String(t==null?'':t).replace(/[\s\u00a0\u202f]/g,'').replace(/PV|BV/gi,'');if(!t)return 0;if(t.indexOf(',')>=0&&t.indexOf('.')>=0){t=t.lastIndexOf('.')>t.lastIndexOf(',')?t.replace(/,/g,''):t.replace(/\./g,'').replace(',','.');}else if(/,\d{3}(?!\d)/.test(t)&&!/,\d{1,2}$/.test(t))t=t.replace(/,/g,'');else t=t.replace(',','.');if(/\.\d{3}(?!\d)/.test(t)&&(t.match(/\./g)||[]).length>1)t=t.replace(/\./g,'');var v=parseFloat(t);return isFinite(v)?v:0;}
+function recoProchain(r){var i=RECO_RANGS.indexOf(r);return i>=0&&i<RECO_RANGS.length-1?RECO_RANGS[i+1]:'';}
 var RECO={pers:[],rang:'M1',th:'vert',gen:'aurore',seed:7,msg:'',msgAuto:true,maj:true};
 function recoNm(x){return((x.prenom||'')+' '+(x.nom||'')).trim()||x.nomU||'';}
 function recoPrenom(x){var p=String(x.prenom||x.nomU||'').split(/[\s,]+/)[0]||'';return p&&p===p.toUpperCase()?p.charAt(0)+p.slice(1).toLowerCase():p;}
 function recoNext(r){var i=RECO_RANGS.indexOf(String(r||'').toUpperCase());return RECO_RANGS[Math.min(RECO_RANGS.length-1,i+1)]||'M1';}
 function recoMsgDef(){
-  var n=RECO.pers.length,r=RECO.rang;
+  var n=RECO.pers.length,r=RECO.rang,c=RECO.pers[0]&&RECO.pers[0].cid?OC.find(function(x){return x.id===RECO.pers[0].cid;}):null,tu=n<2&&c&&c.registre&&c.registre!=='pro';
+  var t=tplText('reco_'+r.toLowerCase());if(t){t=evtV(t,tu);return renderTpl(t,{prenom:RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et '),rang:r,pvRang:pvFmt(RECO_PV[r]),moi:PARTNER_NOM()});}
   return n>1?'Toute la Team Water Life High Tech vous félicite pour votre passage au rang '+r+' ! Bravo pour votre engagement, votre persévérance et la belle énergie que vous transmettez à votre équipe.'
     :'Toute la Team Water Life High Tech vous félicite pour votre passage au rang '+r+' ! Bravo pour votre engagement, votre persévérance et la belle énergie que vous transmettez à votre équipe.';
 }
@@ -4925,8 +4940,8 @@ function recoPanel(h){
 function recoClose(){var m=document.getElementById('oreco');if(m)m.remove();}
 // ── Création ──
 function recoNew(cid,rang){
-  RECO={pers:[],rang:rang||'M1',th:'vert',gen:'aurore',seed:1+Math.floor(Math.random()*9999),msg:'',msgAuto:true,maj:true};
-  if(cid){var c=OC.find(function(x){return x.id===cid;});if(c){recoAdd({cid:c.id,nom:recoNm(c),prenom:recoPrenom(c),photo:c.photo||''},true);if(!rang)RECO.rang=c.rang&&RECO_RANGS.indexOf(c.rang)>=0?c.rang:'M1';}}
+  RECO={pers:[],rang:rang||'M1',th:'vert',gen:'aurore',seed:1+Math.floor(Math.random()*9999),msg:'',msgAuto:true,maj:true,expl:true,pvShow:true,pvG:0,pvD:0};
+  if(cid){recoPvDe(cid);var c=OC.find(function(x){return x.id===cid;});if(c){recoAdd({cid:c.id,nom:recoNm(c),prenom:recoPrenom(c),photo:c.photo||''},true);if(!rang)RECO.rang=c.rang&&RECO_RANGS.indexOf(c.rang)>=0?c.rang:'M1';}}
   recoUi();
 }
 function recoAdd(p,silent){if(RECO.pers.length>=2){oT('Deux personnes au maximum sur une image','w');return;}if(RECO.pers.some(function(x){return x.cid&&x.cid===p.cid||x.nom===p.nom;}))return;p.img=null;RECO.pers.push(p);if(p.photo)evtImgUrl(p.photo).then(function(i){p.img=i;recoDraw();recoPersHtmlMaj();});if(!silent)recoUi();}
@@ -4938,7 +4953,8 @@ function recoCherche(q){
   RECO._sugg=res.slice(0,8);
   b.innerHTML=RECO._sugg.map(function(r,i){return'<button type="button" class="ob bgh" style="display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left" onclick="recoPick('+i+')"><span class="oav" style="width:34px;height:34px;flex:0 0 34px">'+avOf(r.photo,ini(r.nom))+'</span><span style="flex:1">'+esc(r.nom)+(r.rang?' · <b>'+esc(r.rang)+'</b>':'')+(r.uid?' · équipe':'')+'</span></button>';}).join('')||'<div style="font-size:12px;color:var(--t3);margin-top:6px">Personne trouvée — vous pouvez taper le prénom tel quel et l\'ajouter.</div>';
 }
-function recoPick(i){var r=(RECO._sugg||[])[i];if(!r)return;if(!RECO.pers.length&&r.rang&&RECO_RANGS.indexOf(r.rang)>=0)RECO.rang=r.rang;recoAdd(r);}
+function recoPvDe(cid){var c=cid&&OC.find(function(x){return x.id===cid;});if(c&&c.pv&&(c.pv.g||c.pv.d)){RECO.pvG=+c.pv.g||0;RECO.pvD=+c.pv.d||0;RECO.pvLe=c.pv.le||'';}}
+function recoPick(i){var r=(RECO._sugg||[])[i];if(!r)return;if(!RECO.pers.length)recoPvDe(r.cid);if(!RECO.pers.length&&r.rang&&RECO_RANGS.indexOf(r.rang)>=0)RECO.rang=r.rang;recoAdd(r);}
 function recoLibre(){var v=(document.getElementById('reco-q')||{}).value||'';v=v.trim();if(!v)return;recoAdd({nom:v,prenom:recoPrenom({nomU:v}),photo:''});}
 function recoPhoto(i,inp){evtCarteRead(inp,900,function(img){var p=RECO.pers[i];if(!p)return;p.img=img;p.photoPerso=true;recoDraw();recoPersHtmlMaj();});}
 function recoPersHtmlMaj(){var b=document.getElementById('reco-pers');if(b)b.innerHTML=recoPersHtml();}
@@ -4956,59 +4972,128 @@ function recoUi(){
       +'<label class="ofl" style="margin-top:14px">2. Nouveau rang</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+RECO_RANGS.map(function(r){return'<button type="button" class="ob '+(RECO.rang===r?'bgold':'bgh')+' bsm" style="min-width:52px" onclick="RECO.rang=\''+r+'\';recoUi()">'+r+'</button>';}).join('')+'</div>'
       +'<label class="ofl" style="margin-top:14px">3. Message</label><textarea class="ofc" id="reco-msg" rows="4" oninput="RECO.msg=this.value;RECO.msgAuto=false;recoDraw()">'+esc(RECO.msg)+'</textarea>'
       +'<label class="ofl" style="margin-top:14px">4. Style</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+Object.keys(EVT_TH).filter(function(k){return k!=='aube';}).map(function(k){return'<button type="button" class="ob '+(RECO.th===k?'bgold':'bgh')+' bsm" onclick="RECO.th=\''+k+'\';recoUi()">'+esc(EVT_TH[k].l)+'</button>';}).join('')+Object.keys(EVT_GENS).map(function(k){return'<button type="button" class="ob '+(RECO.gen===k?'bgold':'bgh')+' bsm" onclick="RECO.gen=\''+k+'\';recoUi()">'+esc(EVT_GENS[k])+'</button>';}).join('')+'<button type="button" class="ob bgh bsm" onclick="RECO.seed=1+Math.floor(Math.random()*9999);recoDraw()">🎲 Autre fond</button></div>'
+      +'<label class="ofl" style="margin-top:14px">5. Explication et prochain cap</label>'
+      +'<label class="ochk-row"><input type="checkbox" '+(RECO.expl?'checked':'')+' onchange="RECO.expl=this.checked;recoDraw()"><span>Expliquer le rang : <b>'+RECO.rang+' = '+pvFmt(RECO_PV[RECO.rang])+' PV à gauche et '+pvFmt(RECO_PV[RECO.rang])+' PV à droite</b></span></label>'
+      +(RECO.pers.length<2?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="ofl">◀ PV à gauche</label><input class="ofc" inputmode="numeric" value="'+(RECO.pvG?pvFmt(RECO.pvG):'')+'" placeholder="ex. 12 450" oninput="RECO.pvG=pvNum(this.value);recoProgMaj();recoDraw()"></div><div><label class="ofl">PV à droite ▶</label><input class="ofc" inputmode="numeric" value="'+(RECO.pvD?pvFmt(RECO.pvD):'')+'" placeholder="ex. 10 800" oninput="RECO.pvD=pvNum(this.value);recoProgMaj();recoDraw()"></div></div>'
+        +'<div id="reco-prog" style="font-size:12.5px;color:var(--t2);margin-top:6px;line-height:1.5">'+recoProgTxt()+'</div>'
+        +'<div style="font-size:11.5px;color:var(--t3);margin-top:4px">'+(RECO.pvLe?'Volumes lus le '+fD(String(RECO.pvLe).slice(0,10))+' depuis une capture du BO. ':'')+'📷 Astuce : faites une capture de l\'écran des volumes du BO OlyLife et collez-la dans <b>Importer</b> : les PV gauche / droite se rangent sur la fiche.</div>'
+        +'<label class="ochk-row" style="margin-top:6px"><input type="checkbox" '+(RECO.pvShow?'checked':'')+' onchange="RECO.pvShow=this.checked;recoDraw()"><span>Afficher ses volumes et le prochain cap sur l\'image</span></label>':'')
       +(RECO.pers.some(function(p){return p.cid;})?'<label class="ochk-row" style="margin-top:12px"><input type="checkbox" '+(RECO.maj?'checked':'')+' onchange="RECO.maj=this.checked"><span>Noter le rang <b>'+RECO.rang+'</b> et cette reconnaissance sur la fiche</span></label>':'')
     +'</div>'
     +'<div><canvas id="reco-cv" style="width:100%;max-width:460px;display:block;margin:0 auto;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)"></canvas>'
-      +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center"><button class="ob bgold" style="min-height:46px;font-weight:700" onclick="recoPartager()">📤 Partager l\'image</button><button class="ob bgh" style="min-height:46px" onclick="recoTelecharger()">⬇️ Télécharger</button>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center"><button class="ob bgh" style="min-height:46px" onclick="recoAnimJouer()">▶ Voir l\'animation</button><button class="ob bgold" style="min-height:46px;font-weight:700" onclick="recoVideo()">🎬 Vidéo animée</button></div>'
+      +'<div id="reco-vid-st" style="font-size:12px;color:var(--t2);text-align:center;margin-top:6px"></div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;justify-content:center"><button class="ob bgold" style="min-height:46px;font-weight:700" onclick="recoPartager()">📤 Partager l\'image</button><button class="ob bgh" style="min-height:46px" onclick="recoTelecharger()">⬇️ Télécharger</button>'
       +(RECO.pers.some(function(p){return p.cid;})?'<button class="ob bwa" style="min-height:46px" onclick="recoWa()">💬 Message WhatsApp</button>':'')+'</div>'
       +'<div style="font-size:11.5px;color:var(--t3);text-align:center;margin-top:8px">Sur téléphone, « Partager l\'image » ouvre WhatsApp, Instagram, Facebook… avec l\'image jointe.</div></div>'
     +'</div>';
   recoPanel(h);recoDraw();
 }
 function recoWrap(cx,t,maxW){var mots=String(t||'').split(/\s+/),l=[],cur='';mots.forEach(function(m){var e=cur?cur+' '+m:m;if(cx.measureText(e).width>maxW&&cur){l.push(cur);cur=m;}else cur=e;});if(cur)l.push(cur);return l;}
+// v3.84 — rendu de la carte, image fixe (t = null) ou image d'animation (t en secondes) : apparition, médaille, rayons, confettis
+var RECO_ANIM_D=7.5,RECO_RAF=0;
+function recoBg(W,H,th){var k=RECO.th+'|'+RECO.gen+'|'+RECO.seed;if(RECO._bgK===k&&RECO._bg)return RECO._bg;var b=document.createElement('canvas');b.width=W;b.height=H;evtGenBg(b.getContext('2d'),W,H,RECO.gen,RECO.seed,th);RECO._bg=b;RECO._bgK=k;return b;}
+function recoRender(cx,t){
+  var W=1080,H=1350,th=Object.assign({},EVT_TH[RECO.th]||EVT_TH.vert),gold='#E8C77A',an=t!=null;
+  var A=function(a,d){if(!an)return 1;return Math.max(0,Math.min(1,(t-a)/d));},ease=function(p){return 1-Math.pow(1-p,3);},back=function(p){var c1=1.70158,c3=c1+1;return p<=0?0:1+c3*Math.pow(p-1,3)+c1*Math.pow(p-1,2);};
+  var fade=function(a,d,fn){var p=A(a,d);if(p<=0)return;cx.save();cx.globalAlpha=ease(p);cx.translate(0,(1-ease(p))*26);fn();cx.restore();};
+  cx.clearRect(0,0,W,H);cx.drawImage(recoBg(W,H,th),0,0);
+  cx.save();cx.globalAlpha=ease(A(0,.8));cx.strokeStyle=evtHexA(gold,.7);cx.lineWidth=4;cx.strokeRect(40,40,W-80,H-80);cx.strokeStyle=evtHexA(gold,.35);cx.lineWidth=2;cx.strokeRect(56,56,W-112,H-112);cx.restore();
+  cx.textAlign='center';cx.textBaseline='alphabetic';
+  fade(.2,.6,function(){cx.fillStyle=gold;cx.font='600 30px Outfit, sans-serif';try{cx.letterSpacing='8px';}catch(e){}cx.fillText('TEAM WATER LIFE HIGH TECH',W/2,130);try{cx.letterSpacing='0px';}catch(e){}});
+  fade(.4,.7,function(){cx.fillStyle='#FFFFFF';cx.font='700 112px "Cormorant Garamond", serif';cx.fillText('Félicitations',W/2,250);});
+  var P=RECO.pers.length?RECO.pers:[{nom:'Prénom NOM',prenom:'Prénom'}],two=P.length>1,r=RECO.rang,nx=recoProchain(r);
+  var pvOk=!two&&RECO.pvShow&&(RECO.pvG||RECO.pvD),extra=RECO.expl||pvOk;
+  var R=two?(extra?138:165):(extra?(pvOk?160:182):215),cy=two?(extra?470:560):(extra?(pvOk?470:490):575),xs=two?[W*.3,W*.7]:[W/2];
+  // rayons derrière la médaille
+  var mx=two?W/2:W/2+R*.78,my=two?cy+30:cy+R*.72,mr=two?(extra?84:92):(extra?88:100);
+  var pr=an?A(1.3,.7)*(1-A(5,1.2)):0;if(pr>0){cx.save();cx.translate(mx,my);cx.rotate(t*.35);cx.globalAlpha=ease(pr)*.38;cx.fillStyle=gold;for(var k=0;k<16;k++){cx.rotate(Math.PI/8);cx.beginPath();cx.moveTo(0,0);cx.lineTo(mr*1.9,-mr*.2);cx.lineTo(mr*1.9,mr*.2);cx.closePath();cx.fill();}cx.restore();}
+  P.forEach(function(p,i){var x=xs[i],sp=A(.6+i*.15,.8);if(sp<=0)return;var sc=.6+.4*ease(sp);
+    cx.save();cx.globalAlpha=ease(sp);cx.translate(x,cy);cx.scale(sc,sc);
+    cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=30;cx.beginPath();cx.arc(0,0,R+14,0,Math.PI*2);cx.fillStyle=gold;cx.fill();cx.restore();
+    cx.save();cx.beginPath();cx.arc(0,0,R,0,Math.PI*2);cx.closePath();cx.clip();
+    if(p.img){var s=Math.min(p.img.width,p.img.height);cx.drawImage(p.img,(p.img.width-s)/2,(p.img.height-s)/2,s,s,-R,-R,R*2,R*2);}
+    else{cx.fillStyle=evtHexA(th.a,.92);cx.fillRect(-R,-R,R*2,R*2);cx.fillStyle='#FFFFFF';cx.font='600 '+Math.round(R*.8)+'px Outfit, sans-serif';cx.textBaseline='middle';cx.fillText(ini(p.nom),0,0);cx.textBaseline='alphabetic';}
+    cx.restore();cx.restore();
+    if(two)fade(1.8+i*.15,.5,function(){cx.fillStyle='#FFFFFF';cx.font='600 44px Outfit, sans-serif';recoWrap(cx,p.nom,W*.42).slice(0,2).forEach(function(tt,k){cx.fillText(tt,x,cy+R+70+k*50);});});
+  });
+  // médaille
+  var mp=A(1.3,.6);if(mp>0){var ms=an?back(mp):1;cx.save();cx.translate(mx,my);cx.scale(ms,ms);
+    cx.save();cx.shadowColor='rgba(0,0,0,.4)';cx.shadowBlur=24;var mg=cx.createLinearGradient(-mr,-mr,mr,mr);mg.addColorStop(0,'#F6DE9A');mg.addColorStop(.5,'#D4A944');mg.addColorStop(1,'#A87A22');cx.fillStyle=mg;cx.beginPath();cx.arc(0,0,mr,0,Math.PI*2);cx.fill();cx.restore();
+    cx.strokeStyle='#FFF4D6';cx.lineWidth=5;cx.beginPath();cx.arc(0,0,mr-12,0,Math.PI*2);cx.stroke();
+    cx.fillStyle='#0F3B22';cx.font='800 '+Math.round(mr*.78)+'px Outfit, sans-serif';cx.textBaseline='middle';cx.fillText(r,0,4);cx.textBaseline='alphabetic';
+    if(an&&t>2&&t<3.2){var sw=(t-2)/1.2;cx.save();cx.beginPath();cx.arc(0,0,mr,0,Math.PI*2);cx.clip();cx.rotate(-.5);var gx=-mr*1.6+sw*mr*3.2,sg=cx.createLinearGradient(gx-30,0,gx+30,0);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.75)');sg.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=sg;cx.fillRect(-mr*2,-mr*2,mr*4,mr*4);cx.restore();}
+    cx.restore();}
+  var y=two?cy+R+(extra?165:190):cy+R+(extra?82:100);
+  if(!two)fade(1.8,.5,function(){cx.fillStyle='#FFFFFF';cx.font='600 '+(extra?56:64)+'px Outfit, sans-serif';recoWrap(cx,P[0].nom,W-200).slice(0,1).forEach(function(tt){cx.fillText(tt,W/2,y);});});
+  if(!two)y+=extra?64:78;
+  var yR=y;fade(2.1,.5,function(){cx.fillStyle=gold;cx.font='600 '+(extra?42:46)+'px Outfit, sans-serif';cx.fillText((two?'Nouveaux ':'Nouveau rang ')+r+(two?' 🎉':''),W/2,yR);});
+  y+=extra?46:70;
+  // encadré : explication du rang, volumes, prochain cap
+  if(extra){var bx=110,bw=W-220,bh=(RECO.expl?58:14)+(pvOk?(nx?168:122):0),by=y;
+    var bp=A(2.4,.5);if(bp>0){cx.save();cx.globalAlpha=ease(bp);evtRRect(cx,bx,by,bw,bh,22);cx.fillStyle='rgba(0,0,0,.24)';cx.fill();cx.strokeStyle=evtHexA(gold,.55);cx.lineWidth=2;cx.stroke();
+      var iy=by+42;
+      if(RECO.expl){cx.fillStyle='#FFFFFF';cx.font='500 29px Outfit, sans-serif';cx.fillText(r+' = '+pvFmt(RECO_PV[r])+' PV à gauche + '+pvFmt(RECO_PV[r])+' PV à droite',W/2,iy);iy+=24;}
+      if(pvOk){var cible=nx?RECO_PV[nx]:RECO_PV[r],fp=an?ease(A(2.7,1.1)):1;
+        [['◀ Gauche',RECO.pvG],['Droite ▶',RECO.pvD]].forEach(function(z,k){var ly=iy+20+k*50,lw=bw-60,lx=bx+30,pc=Math.min(1,(+z[1]||0)/cible);
+          cx.textAlign='left';cx.fillStyle='rgba(255,255,255,.85)';cx.font='500 24px Outfit, sans-serif';cx.fillText(z[0],lx,ly);cx.textAlign='right';cx.fillStyle='#FFFFFF';cx.font='700 26px Outfit, sans-serif';cx.fillText(pvFmt((+z[1]||0)*fp)+' PV',lx+lw,ly);cx.textAlign='center';
+          evtRRect(cx,lx,ly+10,lw,12,6);cx.fillStyle='rgba(255,255,255,.18)';cx.fill();if(pc>0){evtRRect(cx,lx,ly+10,Math.max(12,lw*pc*fp),12,6);var bg2=cx.createLinearGradient(lx,0,lx+lw,0);bg2.addColorStop(0,'#D4A944');bg2.addColorStop(1,'#F6DE9A');cx.fillStyle=bg2;cx.fill();}});
+        iy+=122;if(nx){cx.fillStyle=gold;cx.font='600 27px Outfit, sans-serif';cx.fillText('Prochain cap : '+nx+' — '+pvFmt(RECO_PV[nx])+' PV de chaque côté',W/2,iy);}}
+      cx.restore();}
+    y+=bh+52;}
+  // message
+  var ym=y;fade(3.2,.7,function(){cx.fillStyle='rgba(255,255,255,.95)';var fs=36,ml,lim=H-178;for(;fs>=22;fs-=2){cx.font='400 '+fs+'px Outfit, sans-serif';ml=recoWrap(cx,RECO.msg,W-220);if(ym+(ml.length-1)*fs*1.33<=lim)break;}ml.forEach(function(tt,k){if(ym+k*fs*1.33<=lim)cx.fillText(tt,W/2,ym+k*fs*1.33);});});
+  fade(3.6,.7,function(){cx.fillStyle=gold;var ff=40;do{cx.font='italic 600 '+ff+'px "Cormorant Garamond", serif';ff-=2;}while(cx.measureText('Avec toute la reconnaissance de la Team Water Life High Tech').width>W-180&&ff>22);cx.fillText('Avec toute la reconnaissance de la Team Water Life High Tech',W/2,H-118);
+    cx.fillStyle='rgba(255,255,255,.7)';cx.font='400 24px Outfit, sans-serif';cx.fillText(new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+' · waterlifehightech.com',W/2,H-78);});
+  // confettis
+  if(an&&t>1.4){var R2=evtRng(RECO.seed+3),cols=['#F6DE9A','#D4A944','#FFFFFF','#7DD3A0','#E8C77A'];for(var i=0;i<110;i++){var x0=R2()*W,sp2=180+R2()*260,dl=1.4+R2()*1.6,ph=R2()*6,sz=8+R2()*12,c=cols[i%5];var tt=t-dl;if(tt<0)continue;var yy=-30+tt*sp2,xx=x0+Math.sin(tt*2+ph)*40;if(yy>H+30)continue;cx.save();cx.translate(xx,yy);cx.rotate(tt*3+ph);cx.globalAlpha=Math.max(0,1-Math.max(0,t-6)/1.5);cx.fillStyle=c;cx.fillRect(-sz/2,-sz/4,sz,sz/2);cx.restore();}}
+}
 function recoDraw(){
-  var cv=document.getElementById('reco-cv');if(!cv)return;
-  var go=function(){
-    var W=1080,H=1350,cx=cv.getContext('2d'),th=Object.assign({},EVT_TH[RECO.th]||EVT_TH.vert),gold='#E8C77A';cv.width=W;cv.height=H;
-    evtGenBg(cx,W,H,RECO.gen,RECO.seed,th);
-    cx.strokeStyle=evtHexA(gold,.7);cx.lineWidth=4;cx.strokeRect(40,40,W-80,H-80);cx.strokeStyle=evtHexA(gold,.35);cx.lineWidth=2;cx.strokeRect(56,56,W-112,H-112);
-    cx.textAlign='center';cx.textBaseline='alphabetic';
-    cx.fillStyle=gold;cx.font='600 30px Outfit, sans-serif';try{cx.letterSpacing='8px';}catch(e){}cx.fillText('TEAM WATER LIFE HIGH TECH',W/2,140);try{cx.letterSpacing='0px';}catch(e){}
-    cx.fillStyle='#FFFFFF';cx.font='700 118px "Cormorant Garamond", serif';cx.fillText('Félicitations',W/2,268);
-    var P=RECO.pers.length?RECO.pers:[{nom:'Prénom NOM',prenom:'Prénom'}],two=P.length>1,R=two?165:215,cy=two?560:575,xs=two?[W*.3,W*.7]:[W/2];
-    P.forEach(function(p,i){var x=xs[i];
-      cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=30;cx.beginPath();cx.arc(x,cy,R+14,0,Math.PI*2);cx.fillStyle=gold;cx.fill();cx.restore();
-      cx.save();cx.beginPath();cx.arc(x,cy,R,0,Math.PI*2);cx.closePath();cx.clip();
-      if(p.img){var s=Math.min(p.img.width,p.img.height);cx.drawImage(p.img,(p.img.width-s)/2,(p.img.height-s)/2,s,s,x-R,cy-R,R*2,R*2);}
-      else{cx.fillStyle=evtHexA(th.a,.92);cx.fillRect(x-R,cy-R,R*2,R*2);cx.fillStyle='#FFFFFF';cx.font='600 '+Math.round(R*.8)+'px Outfit, sans-serif';cx.textBaseline='middle';cx.fillText(ini(p.nom),x,cy);cx.textBaseline='alphabetic';}
-      cx.restore();
-      if(two){cx.fillStyle='#FFFFFF';cx.font='600 46px Outfit, sans-serif';var nl=recoWrap(cx,p.nom,W*.42);nl.slice(0,2).forEach(function(t,k){cx.fillText(t,x,cy+R+78+k*52);});}
-    });
-    // médaille du rang
-    var mx=two?W/2:W/2+R*.78,my=two?cy+30:cy+R*.72,mr=two?92:100;
-    cx.save();cx.shadowColor='rgba(0,0,0,.4)';cx.shadowBlur=24;var mg=cx.createLinearGradient(mx-mr,my-mr,mx+mr,my+mr);mg.addColorStop(0,'#F6DE9A');mg.addColorStop(.5,'#D4A944');mg.addColorStop(1,'#A87A22');cx.fillStyle=mg;cx.beginPath();cx.arc(mx,my,mr,0,Math.PI*2);cx.fill();cx.restore();
-    cx.strokeStyle='#FFF4D6';cx.lineWidth=5;cx.beginPath();cx.arc(mx,my,mr-12,0,Math.PI*2);cx.stroke();
-    cx.fillStyle='#0F3B22';cx.font='800 '+Math.round(mr*.78)+'px Outfit, sans-serif';cx.textBaseline='middle';cx.fillText(RECO.rang,mx,my+4);cx.textBaseline='alphabetic';
-    var y=two?cy+R+190:cy+R+100;
-    if(!two){cx.fillStyle='#FFFFFF';cx.font='600 64px Outfit, sans-serif';var nl1=recoWrap(cx,P[0].nom,W-200);nl1.slice(0,2).forEach(function(t,k){cx.fillText(t,W/2,y+k*70);});y+=(Math.min(2,nl1.length)-1)*70+78;}
-    cx.fillStyle=gold;cx.font='600 46px Outfit, sans-serif';cx.fillText((two?'Nouveaux ':'Nouveau rang ')+RECO.rang+(two?' 🎉':''),W/2,y);y+=70;
-    cx.fillStyle='rgba(255,255,255,.95)';var fs=36,ml,lim=H-178;
-    for(;fs>=24;fs-=2){cx.font='400 '+fs+'px Outfit, sans-serif';ml=recoWrap(cx,RECO.msg,W-220);if(y+(ml.length-1)*fs*1.33<=lim)break;}
-    ml.forEach(function(t,k){if(y+k*fs*1.33<=lim)cx.fillText(t,W/2,y+k*fs*1.33);});
-    cx.fillStyle=gold;var ff=40;do{cx.font='italic 600 '+ff+'px "Cormorant Garamond", serif';ff-=2;}while(cx.measureText('Avec toute la reconnaissance de la Team Water Life High Tech').width>W-180&&ff>22);cx.fillText('Avec toute la reconnaissance de la Team Water Life High Tech',W/2,H-118);
-    cx.fillStyle='rgba(255,255,255,.7)';cx.font='400 24px Outfit, sans-serif';cx.fillText(new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+' · waterlifehightech.com',W/2,H-78);
-  };
+  var cv=document.getElementById('reco-cv');if(!cv)return;if(RECO_RAF){cancelAnimationFrame(RECO_RAF);RECO_RAF=0;}
+  var go=function(){cv.width=1080;cv.height=1350;recoRender(cv.getContext('2d'),null);};
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);else go();
 }
+function recoAnimJouer(fin){
+  var cv=document.getElementById('reco-cv');if(!cv)return;if(RECO_RAF)cancelAnimationFrame(RECO_RAF);var cx=cv.getContext('2d'),t0=performance.now();
+  (function f(now){var t=(now-t0)/1000;recoRender(cx,Math.min(t,RECO_ANIM_D));if(t<RECO_ANIM_D)RECO_RAF=requestAnimationFrame(f);else{RECO_RAF=0;if(fin)fin();}})(t0);
+}
+function recoVideoMime(){var l=['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];for(var i=0;i<l.length;i++){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(l[i]))return l[i];}catch(e){}}return'';}
+function recoVideo(){
+  if(!RECO.pers.length){oT('Choisissez d\'abord la personne à féliciter','w');return;}if(!recoVerifie())return;
+  var cv=document.getElementById('reco-cv'),st=document.getElementById('reco-vid-st'),mt=recoVideoMime();
+  if(!cv.captureStream||!window.MediaRecorder||!mt){oT('Ce navigateur ne sait pas enregistrer de vidéo : utilisez Chrome, Edge ou Safari récent','w');return;}
+  var stream=cv.captureStream(30),rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:5000000}),ch=[];
+  rec.ondataavailable=function(e){if(e.data&&e.data.size)ch.push(e.data);};
+  rec.onstop=function(){var ty=mt.split(';')[0],ext=ty==='video/mp4'?'.mp4':'.webm',b=new Blob(ch,{type:ty}),nom=recoNomFichier().replace(/\.jpg$/,ext),f=new File([b],nom,{type:ty});
+    if(st)st.innerHTML='✅ Vidéo prête ('+Math.round(b.size/1024)+' Ko, '+ext.slice(1).toUpperCase()+')'+(ext==='.webm'?' — sur iPhone, préférez Safari pour obtenir un MP4 lisible partout':'');
+    recoNote();
+    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],text:recoTexte()}).catch(function(){recoDl(b,nom);});
+    else{recoDl(b,nom);copyTxt(recoTexte());oT('🎬 Vidéo téléchargée et 📋 message copié : joignez la vidéo dans WhatsApp ou sur vos réseaux','s');}
+    recoDraw();};
+  if(st)st.textContent='🎬 Enregistrement de l\'animation… ('+RECO_ANIM_D+' s)';
+  rec.start(250);recoAnimJouer(function(){setTimeout(function(){try{rec.stop();}catch(e){}},400);});
+}
+function recoDl(b,nom){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nom;document.body.appendChild(a);a.click();a.remove();}
+function recoProgTxt(){
+  var r=RECO.rang,nx=recoProchain(r),g=RECO.pvG,d=RECO.pvD;if(!g&&!d)return'';
+  var t='Volumes actuels : <b>'+pvFmt(g)+' PV</b> à gauche · <b>'+pvFmt(d)+' PV</b> à droite.';
+  if(nx){var s=RECO_PV[nx];t+='<br>Prochain cap : <b>'+nx+'</b> — '+pvFmt(s)+' PV de chaque côté : encore <b>'+pvFmt(Math.max(0,s-g))+'</b> à gauche et <b>'+pvFmt(Math.max(0,s-d))+'</b> à droite.';}
+  else t+='<br>M7 : le plus haut rang du plan.';return t;
+}
+function recoProgMaj(){var e=document.getElementById('reco-prog');if(e)e.innerHTML=recoProgTxt();}
 function recoNomFichier(){return'Reconnaissance '+RECO.rang+' '+RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et ')+'.jpg';}
 function recoBlob(){var cv=document.getElementById('reco-cv');return new Promise(function(res,rej){try{cv.toBlob(function(b){b?res(b):rej();},'image/jpeg',.92);}catch(e){rej(e);}});}
-function recoTexte(){var n=RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et ');return'🏆 Félicitations '+n+' ! '+RECO.msg+'\n\n💚 La Team Water Life High Tech';}
+function recoTexte(){var n=RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et '),r=RECO.rang,nx=recoProchain(r),x='';
+  if(RECO.expl)x+='\n\n📊 '+r+' = '+pvFmt(RECO_PV[r])+' PV à gauche et '+pvFmt(RECO_PV[r])+' PV à droite.';
+  if(RECO.pers.length<2&&(RECO.pvG||RECO.pvD)){x+='\n📈 Aujourd\'hui : '+pvFmt(RECO.pvG)+' PV à gauche · '+pvFmt(RECO.pvD)+' PV à droite.';if(nx)x+='\n🎯 Prochain cap : '+nx+' — '+pvFmt(RECO_PV[nx])+' PV de chaque côté (encore '+pvFmt(Math.max(0,RECO_PV[nx]-RECO.pvG))+' à gauche et '+pvFmt(Math.max(0,RECO_PV[nx]-RECO.pvD))+' à droite). Un pas après l\'autre, avec toute l\'équipe 💪';}
+  return'🏆 Félicitations '+n+' ! '+RECO.msg+x+'\n\n💚 La Team Water Life High Tech';}
 function recoNote(){
   if(!RECO.maj)return;var ch=[],noms=RECO.pers.map(function(p){return p.nom;});
   RECO.pers.forEach(function(p){if(!p.cid)return;var c=OC.find(function(x){return x.id===p.cid;});if(!c)return;var av=noms.filter(function(n){return n!==p.nom;}).join(', ');
     c.reconnaissances=c.reconnaissances||[];var dj=c.reconnaissances.some(function(r){return r.rang===RECO.rang&&String(r.le).slice(0,10)===new Date().toISOString().slice(0,10);});
     if(!dj){c.reconnaissances.push({rang:RECO.rang,le:new Date().toISOString(),par:PARTNER_NOM(),avec:av});jrnAdd(c,'fait','🏆 Reconnaissance : passage au rang '+RECO.rang+(av?' (avec '+av+')':''));}
-    if(RANG_ORD(RECO.rang)>RANG_ORD(c.rang))c.rang=RECO.rang;ch.push(c);});
+    if(RANG_ORD(RECO.rang)>RANG_ORD(c.rang))c.rang=RECO.rang;
+    if(RECO.pers.length<2&&(RECO.pvG||RECO.pvD)&&(!c.pv||+c.pv.g!==RECO.pvG||+c.pv.d!==RECO.pvD))c.pv={g:RECO.pvG,d:RECO.pvD,le:new Date().toISOString(),src:'saisie'};ch.push(c);});
   if(ch.length){oPush(ch);RECO.maj=false;}
 }
 function RANG_ORD(r){return RECO_RANGS.indexOf(String(r||'').toUpperCase());}
@@ -5027,6 +5112,46 @@ function recoWa(){
   recoNote();var num=String(c.tel||'').replace(/\D/g,'');var t=recoTexte();
   if(num)oSendSheet('https://wa.me/'+num+'?text='+encodeURIComponent(t));else sendCopy(t,'📋 Message copié (pas de téléphone sur la fiche)');
   oT('⬇️ L\'image est téléchargée : joignez-la au message','i');
+}
+// ═══ v3.84 — Importer : capture de l'écran des VOLUMES du BO OlyLife (PV gauche / droite) → rangés sur la fiche, prêts pour la reconnaissance ═══
+var PV_IMP=null;
+function pvParse(raw){
+  var L=String(raw||'').split(/\n/),num=/\d{1,3}(?:[ ,.\u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g,out={g:[],d:[]},ea=(String(raw).match(/EA\d{5,}/i)||[''])[0].toUpperCase();
+  L.forEach(function(l,i){
+    var side=/\b(left|gauche|izquierd\w*|esquerd\w*|kiri|左)/i.test(l)?'g':/\b(right|droite|derech\w*|direit\w*|kanan|右)/i.test(l)?'d':'';if(!side)return;
+    var src=l+' '+(L[i+1]||''),m=(l.match(num)||[]).length?l.match(num):(L[i+1]||'').match(num)||[];
+    m.forEach(function(x){var v=pvNum(x);if(v>0&&v<1e10&&!/^(19|20)\d{2}$/.test(String(v)))out[side].push({v:v,lbl:String(l).trim().slice(0,70),tot:/total|accum|cumul|累计|sum/i.test(src)});});
+  });
+  var best=function(a){if(!a.length)return 0;var t=a.filter(function(x){return x.tot;});return(t.length?t:a).reduce(function(m,x){return x.v>m?x.v:m;},0);};
+  return{ea:ea,g:best(out.g),d:best(out.d),cg:out.g,cd:out.d};
+}
+function rangDePV(g,d){var r='';RECO_RANGS.forEach(function(k){if(g>=RECO_PV[k]&&d>=RECO_PV[k])r=k;});return r;}
+function pvImpPreview(pv){
+  PV_IMP=pv;var who=pv.ea?OC.find(function(c){return String(c.memberIdOlyLife||'').toUpperCase()===pv.ea||(c.comptes||[]).some(function(k){return String(k.memberIdOlyLife||'').toUpperCase()===pv.ea;});}):null;PV_IMP.cid=who?who.id:'';
+  var card=document.getElementById('oimp-prev-card'),prev=document.getElementById('oimp-prev');card.style.display='block';document.getElementById('oimp-go').style.display='none';
+  document.getElementById('oimp-prev-ttl').textContent='Volumes PV détectés (BO OlyLife)';
+  var chips=function(a,side){var vu={};return a.filter(function(x){if(vu[x.v])return false;vu[x.v]=1;return true;}).slice(0,8).map(function(x){return'<button type="button" class="ob bgh bsm" title="'+esc(x.lbl)+'" onclick="document.getElementById(\'pvi-'+side+'\').value=\''+pvFmt(x.v)+'\';pvImpMaj()">'+pvFmt(x.v)+'</button>';}).join(' ');};
+  prev.innerHTML='<div style="padding:14px 16px;font-size:13px;line-height:1.6">📊 Capture des <b>volumes binaires</b>'+(pv.ea?' du compte <b>'+esc(pv.ea)+'</b>':'')+'. Vérifiez les deux nombres (le cumul de chaque côté), puis enregistrez-les sur la fiche.'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div><label class="ofl">◀ PV à gauche</label><input class="ofc" id="pvi-g" inputmode="numeric" value="'+(pv.g?pvFmt(pv.g):'')+'" oninput="pvImpMaj()"><div style="margin-top:4px">'+chips(pv.cg,'g')+'</div></div><div><label class="ofl">PV à droite ▶</label><input class="ofc" id="pvi-d" inputmode="numeric" value="'+(pv.d?pvFmt(pv.d):'')+'" oninput="pvImpMaj()"><div style="margin-top:4px">'+chips(pv.cd,'d')+'</div></div></div>'
+    +'<label class="ofl" style="margin-top:10px">Fiche concernée</label><input class="ofc" id="pvi-q" list="pvi-dl" value="'+(who?esc(((who.prenom||'')+' '+(who.nom||'')).trim()+(who.memberIdOlyLife?' — '+who.memberIdOlyLife:'')):'')+'" placeholder="Nom ou ID membre…" oninput="pvImpQui(this.value)"><datalist id="pvi-dl">'+OC.filter(function(c){return c.memberIdOlyLife||c.estPartenaire||c.etape==='Membre';}).slice(0,600).map(function(c){return'<option value="'+esc(((c.prenom||'')+' '+(c.nom||'')).trim()+(c.memberIdOlyLife?' — '+c.memberIdOlyLife:''))+'">';}).join('')+'</datalist>'
+    +'<div id="pvi-info" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--navy3);font-size:12.5px"></div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="ob bgold" style="min-height:44px" onclick="pvImpSave(0)">💾 Enregistrer sur la fiche</button><button class="ob bgh" style="min-height:44px" onclick="pvImpSave(1)">🏆 Enregistrer et féliciter</button></div></div>';
+  pvImpMaj();
+}
+function pvImpQui(v){v=normStr(v);var c=OC.find(function(x){return v&&(normStr(((x.prenom||'')+' '+(x.nom||'')).trim()+(x.memberIdOlyLife?' — '+x.memberIdOlyLife:''))===v||(x.memberIdOlyLife&&v.indexOf(normStr(x.memberIdOlyLife))>=0));});PV_IMP.cid=c?c.id:'';pvImpMaj();}
+function pvImpMaj(){
+  var g=pvNum(val('pvi-g')),d=pvNum(val('pvi-d')),r=rangDePV(g,d),nx=r?recoProchain(r):'M1',e=document.getElementById('pvi-info');if(!e)return;
+  var c=PV_IMP&&PV_IMP.cid?OC.find(function(x){return x.id===PV_IMP.cid;}):null;
+  e.innerHTML=(c?'👤 <b>'+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b>'+(c.rang?' · rang noté : <b>'+esc(c.rang)+'</b>':'')+'<br>':'⚠️ Choisissez la fiche concernée.<br>')
+    +(r?'🏅 Volumes suffisants pour <b>'+r+'</b> ('+pvFmt(RECO_PV[r])+' PV de chaque côté).<br>':'')
+    +(nx?'🎯 Prochain cap : <b>'+nx+'</b> — '+pvFmt(RECO_PV[nx])+' PV de chaque côté : encore <b>'+pvFmt(Math.max(0,RECO_PV[nx]-g))+'</b> à gauche et <b>'+pvFmt(Math.max(0,RECO_PV[nx]-d))+'</b> à droite.':'M7 : le plus haut rang du plan.');
+}
+function pvImpSave(feliciter){
+  var g=pvNum(val('pvi-g')),d=pvNum(val('pvi-d'));if(!g&&!d){oT('Indiquez les PV gauche et droite','e');return;}
+  var c=PV_IMP&&PV_IMP.cid?OC.find(function(x){return x.id===PV_IMP.cid;}):null;if(!c){oT('Choisissez la fiche concernée','e');return;}
+  c.pv={g:g,d:d,le:new Date().toISOString(),src:'capture BO'};jrnAdd(c,'fait','📊 Volumes BO OlyLife : '+pvFmt(g)+' PV à gauche · '+pvFmt(d)+' PV à droite');oPush([c]);
+  oT('📊 Volumes enregistrés sur la fiche','s');
+  if(feliciter){var r=rangDePV(g,d)||c.rang||'M1';try{oSheetClose('oimp');}catch(e){}recoNew(c.id,r);}
 }
 // v3.82 — 📇 Toutes les infos du compte, en lecture seule et en grand (référents compris) : identité, adresses de facturation et de livraison, compte OlyLife, suivi
 var FT_VALS=[];
@@ -6371,6 +6496,8 @@ function oImpAnalyse(){
   if(/tier\s*bonus/i.test(raw)&&/A:\s*EA\d+/i.test(raw)){var tb=tierParse(raw);if(tb.length){oTierPreview(tb);return;}}
   // v3.61 — « E-Wallet Details » : virements reçus (Transfer In) → avance à rembourser ou don
   if(/transfer\s*in/i.test(raw)&&/\(EA\d+\)/i.test(raw)){var wi=walletInParse(raw);if(wi.length){oWalletInPreview(wi);return;}}
+  // v3.84 — capture de l'écran des volumes binaires (PV gauche / droite) : à ranger sur la fiche du membre
+  if(/\b(left|gauche)\b/i.test(raw)&&/\b(right|droite)\b/i.test(raw)&&/\b(PV|BV|volume|binary|binaire)\b/i.test(raw)&&!/bonus statement|transfer\s*in/i.test(raw)){var pvx=pvParse(raw);if(pvx.g||pvx.d){pvImpPreview(pvx);return;}}
   // v3.33.1 — un relevé « Bonus Statement » n'est pas une liste de contacts : on renvoie vers la fiche du membre
   if(/bonus statement|performance bonus/i.test(raw)){var cr=commParse(raw);if(cr.rows.length){
     var ea=cr.rows[0].ea,who=ea?OC.find(function(c){return String(c.memberIdOlyLife||'').toUpperCase()===ea||(c.comptes||[]).some(function(k){return String(k.memberIdOlyLife||'').toUpperCase()===ea;});}):null;
