@@ -1293,7 +1293,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <button class="sd-it" type="button" data-nav="equipe" onclick="oSw(&#x27;equipe&#x27;)"><span class="sd-em">🤝</span><em>Équipe</em><i class="nbdg" data-b="equipe"></i></button>
         <button class="sd-it" type="button" data-nav="carte" onclick="oSw(&#x27;carte&#x27;)"><span class="sd-em">🗺️</span><em>Carte</em></button>
         <button class="sd-it" type="button" data-nav="genea" onclick="oSw(&#x27;genea&#x27;)"><span class="sd-em">🧬</span><em>Généalogie</em></button>
-        <button class="sd-it" type="button" onclick="oRecoOpen()" title="Reconnaissances — féliciter un passage de rang (M1 à M7) au nom de toute la Team"><span class="sd-em">🏆</span><em>Reconnaissances</em></button>
+        <button class="sd-it" type="button" id="sd-reco" onclick="oRecoOpen()" title="Reconnaissances — féliciter un passage de rang (M1 à M7) au nom de toute la Team"><span class="sd-em">🏆</span><em>Reconnaissances</em></button>
       </div></div>
       <div class="sd-grp" data-grp="ressources"><button class="sd-gh" type="button" onclick="navGrp('ressources')" title="Ressources"><span>Ressources</span><i></i></button><div class="sd-gi">
         <button class="sd-it" type="button" data-nav="temoignages" onclick="oSw(&#x27;temoignages&#x27;)" title="Témoignages"><span class="sd-em">🎙</span><em>Témoignages</em></button>
@@ -2127,7 +2127,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <button class="odr-it" type="button" data-dnav="equipe" onclick="oDrGo(&#x27;equipe&#x27;)"><span class="em">🤝</span>Équipe<span class="nbdg" data-b="equipe"></span></button>
         <button class="odr-it" type="button" data-dnav="carte" onclick="oDrGo(&#x27;carte&#x27;)"><span class="em">🗺️</span>Carte des essais</button>
         <button class="odr-it" type="button" data-dnav="genea" onclick="oDrGo(&#x27;genea&#x27;)"><span class="em">🧬</span>Généalogie</button>
-        <button class="odr-it" type="button" onclick="oDrawerClose();setTimeout(function(){oRecoOpen();},60)"><span class="em">🏆</span>Reconnaissances</button>
+        <button class="odr-it" type="button" id="odr-reco" onclick="oDrawerClose();setTimeout(function(){oRecoOpen();},60)"><span class="em">🏆</span>Reconnaissances</button>
       </div></div>
       <div class="odr-grp" data-grp="ressources"><button class="odr-sec odr-gh" type="button" onclick="navGrp('ressources')"><span>Ressources</span><i></i></button><div class="odr-gi">
         <button class="odr-it" type="button" data-dnav="temoignages" onclick="oDrGo(&#x27;temoignages&#x27;)"><span class="em">🎙</span>Témoignages</button>
@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.6 · 17/12';
+var APP_VERSION='v3.88.7 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -2855,6 +2855,7 @@ var DROITS_DEF=[
   {k:'importer',l:'Imports (BO OlyLife, fichiers)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'stock',l:'Stock de machines (remises immédiates)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'identifiants',l:'Voir les pièces d\'identité en clair',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
+  {k:'reconnaissances',l:'Reconnaissances : créer et envoyer les félicitations de passage de rang (image, vidéo)',d:{admin:1,gestionnaire:1,referent:0,comite:0}},
   {k:'suiviClients',l:'Suivi client de ses filleuls : remercier après la commande, kit de bienvenue, messages du suivi (pas la logistique)',d:{admin:1,gestionnaire:1,referent:1,comite:0}},
   {k:'inscrireOly',l:'Créer le compte OlyLife de ses filleuls (formulaire BO : mot de passe souhaité et pièce d\'identité, consultations tracées)',d:{admin:1,gestionnaire:1,referent:1,comite:0}},
   {k:'formInscription',l:'Formulaire d\'inscription public (QR code / lien)',d:{client:1}},
@@ -3255,6 +3256,7 @@ function applyRole(){
   var sa=document.getElementById('sd-admin');if(sa)sa.classList.toggle('hide',!isAdmin);
   try{renderLiensPerso();}catch(e){}
   var da=document.getElementById('odr-admin');if(da)da.classList.toggle('hide',!isAdmin);
+  ['sd-reco','odr-reco'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display=can('reconnaissances')?'':'none';});   // v3.88.7
   if(!isAdmin&&CUR_VIEW==='admin')oSw('dashboard');
   var sun=document.getElementById('sd-un');if(sun){sun.textContent=USER.nom||'—';document.getElementById('sd-ur').textContent=roleLabel(r)+(VIEW_AS_NOM?' · vue '+VIEW_AS_NOM:'');setAv('sd-av',USER.photo,ini(USER.nom||'?'));sun.innerHTML=esc(USER.nom||'—')+'<span class="vpill">'+esc(APP_VERSION.split(' ')[0])+'</span>';}
   // Dashboard
@@ -5426,7 +5428,8 @@ function certPdf(){
 }
 function certImprimer(){var x=certVerif(false);if(!x)return;var w=window.open('','_blank');if(!w){oT('Autorisez les fenêtres pour imprimer','w');return;}w.document.write(certLettre(certData()).replace('</body>','<script>setTimeout(function(){print();},300)<\/script></body>'));w.document.close();}
 // ── Onglet : historique + nouvelle reconnaissance ──
-function oRecoOpen(){
+function recoDroit(){if(can('reconnaissances'))return true;oT('Les reconnaissances sont réservées aux gestionnaires et aux administrateurs','w');return false;}
+function oRecoOpen(){if(!recoDroit())return;
   var l=[];OC.forEach(function(c){(c.reconnaissances||[]).forEach(function(r){l.push({c:c,r:r});});});l.sort(function(a,b){return String(b.r.le).localeCompare(String(a.r.le));});
   var h='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-family:\'Cormorant Garamond\',serif;font-size:24px;color:var(--gold)">🏆 Reconnaissances</b><button class="ob bgh bsm" style="margin-left:auto" onclick="recoClose()">✕</button></div>'
     +'<div class="os-note" style="margin-bottom:12px">Félicitez un membre — ou deux qui avancent ensemble — pour son passage de rang (M1 à M7) : une belle image au nom de <b>toute la Team Water Life High Tech</b>, avec sa photo du CRM ou une photo que vous ajoutez, prête à partager sur WhatsApp ou les réseaux.</div>'
@@ -5440,7 +5443,7 @@ function recoPanel(h){
 }
 function recoClose(){var m=document.getElementById('oreco');if(m)m.remove();}
 // ── Création ──
-function recoNew(cid,rang){
+function recoNew(cid,rang){if(!recoDroit())return;
   var pf=recoPref();RECO={pers:[],rang:rang||'M1',th:'vert',gen:'aurore',seed:1+Math.floor(Math.random()*9999),msg:'',msgAuto:true,maj:true,expl:true,pvShow:true,pvG:0,pvD:0,nb:1,nomFam:pf.nomFam!==false,duo:false,duoImg:null,fete:'',voeu:true,son:pf.son!==false,relig:!!pf.relig};
   if(cid){recoPvDe(cid);var c=OC.find(function(x){return x.id===cid;});if(c){recoAdd({cid:c.id,nom:recoNm(c),prenom:recoPrenom(c),photo:c.photo||''},true);if(!rang)RECO.rang=c.rang&&RECO_RANGS.indexOf(c.rang)>=0?c.rang:'M1';}}
   recoUi();
@@ -5778,7 +5781,7 @@ function pvImpPreview(pv){
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div><label class="ofl">◀ PV à gauche</label><input class="ofc" id="pvi-g" inputmode="numeric" value="'+(pv.g?pvFmt(pv.g):'')+'" oninput="pvImpMaj()"><div style="margin-top:4px">'+chips(pv.cg,'g')+'</div></div><div><label class="ofl">PV à droite ▶</label><input class="ofc" id="pvi-d" inputmode="numeric" value="'+(pv.d?pvFmt(pv.d):'')+'" oninput="pvImpMaj()"><div style="margin-top:4px">'+chips(pv.cd,'d')+'</div></div></div>'
     +'<label class="ofl" style="margin-top:10px">Fiche concernée</label><input class="ofc" id="pvi-q" list="pvi-dl" value="'+(who?esc(((who.prenom||'')+' '+(who.nom||'')).trim()+(who.memberIdOlyLife?' — '+who.memberIdOlyLife:'')):'')+'" placeholder="Nom ou ID membre…" oninput="pvImpQui(this.value)"><datalist id="pvi-dl">'+OC.filter(function(c){return c.memberIdOlyLife||c.estPartenaire||c.etape==='Membre';}).slice(0,600).map(function(c){return'<option value="'+esc(((c.prenom||'')+' '+(c.nom||'')).trim()+(c.memberIdOlyLife?' — '+c.memberIdOlyLife:''))+'">';}).join('')+'</datalist>'
     +'<div id="pvi-info" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--navy3);font-size:12.5px"></div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="ob bgold" style="min-height:44px" onclick="pvImpSave(0)">💾 Enregistrer sur la fiche</button><button class="ob bgh" style="min-height:44px" onclick="pvImpSave(1)">🏆 Enregistrer et féliciter</button></div></div>';
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="ob bgold" style="min-height:44px" onclick="pvImpSave(0)">💾 Enregistrer sur la fiche</button>'+(can('reconnaissances')?'<button class="ob bgh" style="min-height:44px" onclick="pvImpSave(1)">🏆 Enregistrer et féliciter</button>':'')+'</div></div>';
   pvImpMaj();
 }
 function pvImpQui(v){v=normStr(v);var c=OC.find(function(x){return v&&(normStr(((x.prenom||'')+' '+(x.nom||'')).trim()+(x.memberIdOlyLife?' — '+x.memberIdOlyLife:''))===v||(x.memberIdOlyLife&&v.indexOf(normStr(x.memberIdOlyLife))>=0));});PV_IMP.cid=c?c.id:'';pvImpMaj();}
@@ -5884,7 +5887,7 @@ function oCtxOpen(id){
     +'<button onclick="oCtxClose();oCalOpen(\''+id+'\')"><span>📅</span>RDV</button>'
     +'<button onclick="oCtxClose();oZoomOpen(\''+id+'\')"><span>🎥</span>Zoom</button>'
     +'<button onclick="oCtxClose();oFicheTout(\''+id+'\')"><span>📇</span>Toutes les infos</button>'
-    +'<button onclick="oCtxClose();recoNew(\''+id+'\')"><span>🏆</span>Reconnaissance</button>'
+    +(can('reconnaissances')?'<button onclick="oCtxClose();recoNew(\''+id+'\')"><span>🏆</span>Reconnaissance</button>':'')
     +'<button onclick="oCtxClose();oCertFrom(\''+id+'\')"><span>📜</span>Certificats</button>';
   if(canEditContact(c)){
     b+='<button onclick="oCtxClose();oEdit(\''+id+'\')"><span>✏️</span>Modifier</button>'
