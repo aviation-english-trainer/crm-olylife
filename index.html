@@ -491,7 +491,13 @@ textarea.ofc{resize:vertical;min-height:76px;}
 .qi-panel.on{display:block;}
 .qi-panel b{color:var(--t2);font-weight:600;}
 .qi-panel>div{overflow-wrap:anywhere;}
-tr.qi-row td{background:var(--navy3);padding:8px 14px 10px 54px;font-size:12px;line-height:1.7;}
+tr.qi-row td{background:var(--navy3);padding:8px 14px 10px 54px;font-size:13.5px;line-height:1.75;}
+.ft-s{border:1px solid var(--bd);border-radius:14px;padding:6px 12px 8px;margin-top:10px;background:#fff}
+.ft-t{font-weight:700;font-size:13px;color:var(--gr);padding:6px 0 4px}
+.ft-r{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--bd)}
+.ft-r:first-of-type{border-top:none}
+.ft-l{flex:0 0 38%;font-size:12.5px;color:var(--t2)}
+.ft-v{flex:1;min-width:0;font-size:15px;color:var(--tx);overflow-wrap:anywhere;line-height:1.45}
 tr.qi-row td>div{overflow-wrap:anywhere;}
 .acc-row .em{font-size:18px;flex-shrink:0;width:26px;text-align:center;}
 .acc-row .b{flex:1 1 240px;min-width:220px;font-size:13px;line-height:1.5;color:var(--tx);overflow-wrap:anywhere;}
@@ -2460,6 +2466,8 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div id="rq-sugg" class="rq-sugg" style="display:none"></div>
     </div>
     <div id="rq-match" style="display:none;font-size:12px;color:var(--gr);margin-top:6px"></div>
+    <div class="ofg1" style="margin-top:12px"><label class="ofl">💳 Comment la personne souhaite-t-elle régler ?</label><div id="rq-pay" style="display:flex;flex-wrap:wrap;gap:6px"></div><div id="rq-fois" style="margin-top:8px"></div><div style="font-size:11.5px;color:var(--t3);margin-top:4px">Le message lui dira quoi préparer (compte PayPal, Klarna, carte…). Les échéances réelles sont proposées par PayPal ou Klarna au moment du règlement.</div></div>
+    <label class="ochk-row" style="margin-top:10px"><input type="checkbox" id="rq-asso" checked onchange="oReqPrev()"><span>Préciser que j'écris en tant que <b>membre de l'association Water Life High Tech</b> (loi 1901, RNA W751266386), avec notre outil de gestion, <b>indépendant de la société OlyLife</b></span></label>
     <div style="font-size:12px;color:var(--t3);margin-top:8px" id="rq-sign"></div>
     <label class="ochk-row" style="margin-top:10px"><input type="checkbox" id="rq-create" checked><span>Créer la fiche contact si elle n'existe pas encore</span></label>
     <div style="display:flex;gap:8px;margin-top:14px">
@@ -2813,7 +2821,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.81 · 17/12';
+var APP_VERSION='v3.82 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -4887,6 +4895,33 @@ function cardHtml(c,showAttr){
     +'<div class="qi-panel" id="qi-'+c.id+'" onclick="event.stopPropagation()">'+qiHtml(c)+'</div>'
   +'</div>';
 }
+// v3.82 — 📇 Toutes les infos du compte, en lecture seule et en grand (référents compris) : identité, adresses de facturation et de livraison, compte OlyLife, suivi
+var FT_VALS=[];
+function oFicheTout(cid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;FT_VALS=[];
+  var row=function(lbl,v,html){if(v==null||String(v).trim()==='')return'';var i=FT_VALS.push([lbl,String(v)])-1;return'<div class="ft-r"><div class="ft-l">'+esc(lbl)+'</div><div class="ft-v">'+(html||esc(v))+'</div><button type="button" class="ob bgh bsm" title="Copier" onclick="ftCopy(this,'+i+')">📋</button></div>';};
+  var sec=function(t,h){return h?'<div class="ft-s"><div class="ft-t">'+t+'</div>'+h+'</div>':'';};
+  var full=[c.civilite,c.prenom,c.nom].filter(Boolean).join(' ').trim();
+  var adr=[c.adresse,((c.cp||'')+' '+(c.ville||'')).trim(),c.pays].map(function(x){return String(x||'').trim();}).filter(Boolean).join(', ');
+  var livDiff=!!(c.livAdresse||c.livNom||c.livTel);
+  var livNom=((c.livPrenom||'')+' '+(c.livNom||'')).trim(),livAdr=[c.livAdresse,((c.livCp||'')+' '+(c.livVille||'')).trim(),c.livPays].map(function(x){return String(x||'').trim();}).filter(Boolean).join(', ');
+  var trk=c.tracking&&trackingUrl(c.transporteur,c.tracking)?'<a href="'+trackingUrl(c.transporteur,c.tracking)+'" target="_blank" rel="noopener" style="color:var(--aqua)">'+esc(c.tracking)+' ↗</a>':'';
+  var h='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:17px">📇 '+esc(full||'Contact')+'</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'oft\').remove()">✕</button></div>'
+    +'<div style="font-size:12.5px;color:var(--t2);margin-bottom:6px">Toutes les informations du compte, en lecture. 📋 copie une valeur.</div>'
+    +sec('👤 Identité',row('Civilité',c.civilite)+row('Nom',(c.nom||'').toUpperCase())+row('Prénom(s)',c.prenom)+row('Nom complet',full))
+    +sec('📞 Coordonnées',row('Téléphone / WhatsApp',c.tel)+row('2ᵉ téléphone',c.tel2)+row('E-mail',c.email)+row('Canal préféré',c.canal))
+    +sec('🧾 Adresse de facturation'+(livDiff?'':' — et de livraison'),row('Adresse',c.adresse)+row('Code postal',c.cp)+row('Ville',c.ville)+row('Pays',c.pays)+row('Adresse complète',adr))
+    +(livDiff?sec('📦 Livraison (autre adresse ou autre personne)',row('Destinataire',livNom)+row('Téléphone',c.livTel)+row('E-mail',c.livEmail)+row('Adresse',c.livAdresse)+row('Code postal',c.livCp)+row('Ville',c.livVille)+row('Pays',c.livPays)+row('Adresse complète',livAdr)):'')
+    +sec('🆔 Compte OlyLife',row('Member ID',allEAs(c).join(' · '))+row('Sponsor (parrain)',c.sponsor)+row('Placement',c.placement)+row('Rang',c.rangOly||c.rang)+row('N° de commande',c.numCommande)+row('Date de commande',c.dateCommande?fD(c.dateCommande):'')+row('Règlement',(typeof payLbl==='function'?payLbl(c.reglement||c.paiement):''))+row('Transporteur',c.transporteur)+row('Suivi du colis',c.tracking,trk||null)+row('Livré le',c.dateLivraison?fD(c.dateLivraison):''))
+    +sec('🤝 Suivi',row('Étape',c.etape)+row('Suivi par',suivisDe(c).join(', '))+row('Référé par',c.refere)+row('Recommandé par',c.recommandePar)+row('Équipe',(c.ctags||[]).join(', '))+row('Créée le',c.createdAt?fD(String(c.createdAt).slice(0,10)):''))
+    +(canEditContact(c)?'<button class="ob bedit bfull" style="margin-top:12px;min-height:46px" onclick="document.getElementById(\'oft\').remove();oClose();oEdit(\''+c.id+'\')">✏️ Modifier la fiche</button>':'<button class="ob bgh bfull" style="margin-top:12px;min-height:46px" onclick="document.getElementById(\'oft\').remove();oReqModif(\''+c.id+'\')">📨 Signaler une correction à '+esc(suivisDe(c).join(', ')||'l\'administrateur')+'</button>');
+  var m=document.getElementById('oft');if(m)m.remove();m=document.createElement('div');m.id='oft';
+  m.style.cssText='position:fixed;inset:0;z-index:2100;background:rgba(10,30,18,.45);display:flex;align-items:flex-end;justify-content:center';
+  m.onclick=function(e){if(e.target===m)m.remove();};
+  m.innerHTML='<div style="background:var(--navy);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)">'+h+'</div>';
+  document.body.appendChild(m);
+}
+function ftCopy(btn,i){var f=FT_VALS[i];if(!f)return;copyTxt(f[1]).then(function(){var o=btn.textContent;btn.textContent='✅';setTimeout(function(){btn.textContent=o;},900);oT('📋 '+f[0]+' copié','s');},function(){prompt('Copiez ce texte :',f[1]);});}
 // v3.22 — infos de base affichées dans la carte (ℹ️), sans ouvrir la fiche
 function qiHtml(c){
   var li=function(ic,lbl,v){return v?'<div>'+ic+' <b>'+lbl+'</b> '+v+'</div>':'';};
@@ -4906,7 +4941,8 @@ function qiHtml(c){
     +li('👤','Suivi par',esc(suivisDe(c).join(', ')))
     +li('🤝','Référé par',esc(c.refere||''))
     +li('💬','Canal · registre',esc((c.canal||'')+(c.registre?' · '+(TONE_LABEL[c.registre]||''):'')))
-    ||'<div style="color:var(--t3)">Aucune information de contact renseignée.</div>';
+    +(c.livAdresse||c.livNom?li('📦','Livraison à',esc([((c.livPrenom||'')+' '+(c.livNom||'')).trim(),c.livAdresse,((c.livCp||'')+' '+(c.livVille||'')).trim(),c.livPays].filter(function(x){return x&&String(x).trim();}).join(', '))):'')
+    +'<div style="margin-top:6px"><button type="button" class="ob bgold bsm" onclick="event.stopPropagation();oFicheTout(\''+c.id+'\')">📇 Toutes les infos du compte</button></div>';
 }
 // Tableau (ordinateur) : ligne d'infos dépliée sous le contact
 function oQiRow(id,btn){
@@ -4945,7 +4981,8 @@ function oCtxOpen(id){
   var b='<button class="main" onclick="oCtxClose();oOpenSuivi(\''+id+'\')"><span>📞</span>Valider</button>'
     +'<button onclick="oCtxClose();oOpenF(\''+id+'\')"><span>👁</span>Ouvrir</button>'
     +'<button onclick="oCtxClose();oCalOpen(\''+id+'\')"><span>📅</span>RDV</button>'
-    +'<button onclick="oCtxClose();oZoomOpen(\''+id+'\')"><span>🎥</span>Zoom</button>';
+    +'<button onclick="oCtxClose();oZoomOpen(\''+id+'\')"><span>🎥</span>Zoom</button>'
+    +'<button onclick="oCtxClose();oFicheTout(\''+id+'\')"><span>📇</span>Toutes les infos</button>';
   if(canEditContact(c)){
     b+='<button onclick="oCtxClose();oEdit(\''+id+'\')"><span>✏️</span>Modifier</button>'
       +'<button onclick="oCtxPanel(\'tag\')"><span>🏷</span>Changer tag</button>'
@@ -5428,7 +5465,7 @@ function oOpenF(id){
     +(canEditContact(c)?'<div style="display:flex;gap:8px;padding:4px 0 20px">'
       +'<button class="ob bedit" style="flex:1" onclick="oClose();oEdit(\''+id+'\')">Modifier</button>'
       +'<button class="ob bdel" style="flex:1" onclick="oDel(\''+id+'\')">Supprimer</button>'
-    +'</div>':'<div style="padding:4px 0 20px"><button class="ob bgh bfull" style="min-height:46px" onclick="oReqModif(\''+id+'\')">📨 Demander une modification à '+esc(suivisDe(c).join(', ')||'l\'administrateur')+'</button><div style="font-size:11px;color:var(--t3);margin-top:6px;text-align:center">Cette fiche est en consultation seule pour vous — la demande est notée dans le journal et envoyée au gestionnaire.</div></div>');
+    +'</div>':'<div style="padding:4px 0 20px"><button class="ob bgold bfull" style="min-height:46px;margin-bottom:8px" onclick="oFicheTout(\''+id+'\')">📇 Toutes les infos du compte (adresses, compte OlyLife…)</button><button class="ob bgh bfull" style="min-height:46px" onclick="oReqModif(\''+id+'\')">📨 Demander une modification à '+esc(suivisDe(c).join(', ')||'l\'administrateur')+'</button><div style="font-size:11px;color:var(--t3);margin-top:6px;text-align:center">Cette fiche est en consultation seule pour vous — la demande est notée dans le journal et envoyée au gestionnaire.</div></div>');
   document.getElementById('om-b').insertAdjacentHTML('beforeend','<button type="button" id="fc-fab" onclick="fcTop()" title="Revenir à ce qu\'il faut faire">🎯</button>');
   try{fcBuild(c);}catch(e){console.warn('cockpit',e);}
   oSheetOpen('omo');
@@ -9276,7 +9313,38 @@ function oGenea(){
 }
 
 // ── Demande d'infos d'inscription ──────────────────────────────────
+// v3.82 — mode de règlement souhaité : le message dit quoi préparer, et rappelle le cadre associatif
+var RQ_PAY={mode:'',fois:1},ASSO_RNA='W751266386',ASSO_SIREN='933 571 168';
+function rqPayUi(){
+  var b=document.getElementById('rq-pay');if(!b)return;
+  var opts=PAY_MODES.concat([{k:'indecis',ic:'🤔',l:'Pas encore décidé',fois:[1]}]);
+  b.innerHTML=opts.map(function(m){var on=RQ_PAY.mode===m.k;return'<button type="button" class="ob '+(on?'bgold':'bgh')+' bsm" onclick="rqPaySet(\''+m.k+'\')">'+m.ic+' '+esc(m.l)+'</button>';}).join('');
+  var m=payMode(RQ_PAY.mode),f=document.getElementById('rq-fois');
+  f.innerHTML=m&&m.fois.length>1?'<label class="ofl">Nombre de fois / mensualités</label><select class="ofc" onchange="RQ_PAY.fois=+this.value;oReqPrev()">'+m.fois.slice().sort(function(a,b){return a-b;}).map(function(n){return'<option value="'+n+'"'+(n===RQ_PAY.fois?' selected':'')+'>'+esc(payFoisLbl(m.k,n))+'</option>';}).join('')+'</select>':'';
+}
+function rqPaySet(k){var m=payMode(k);RQ_PAY={mode:RQ_PAY.mode===k?'':k,fois:m?(m.def||m.fois[0]):1};rqPayUi();oReqPrev();}
+function payPrepTxt(p){
+  if(!p||!p.mode)return'';var n=+p.fois||1,m=payMode(p.mode);
+  if(p.mode==='indecis')return'💳 *Votre règlement* : vous choisirez au moment de la commande — carte bancaire en une fois, PayPal (en une ou plusieurs fois selon votre pays), Klarna (en plusieurs fois)… Dites-moi ce que vous préférez : je vous dirai exactement quoi préparer.';
+  var t='💳 *Votre règlement : '+payLbl({mode:p.mode,fois:n})+'*\n';
+  if(p.mode==='cb')t+='À préparer : votre carte bancaire (Visa ou Mastercard). Le paiement se fait en dollars US sur la plateforme OlyLife ; votre banque peut vous demander une validation dans son application.';
+  else if(p.mode==='klarna')t+='À préparer : votre carte bancaire et votre téléphone. Au moment du paiement par carte sur la plateforme OlyLife, choisissez *Klarna* : vous vous connectez à votre compte Klarna, ou vous le créez en quelques minutes (téléphone, e-mail, carte). C\'est Klarna qui vous propose alors les échéances possibles'+(n>1?' — dont le paiement en '+n+' fois':'')+', après une vérification rapide de votre éligibilité (l\'accord n\'est pas garanti).';
+  else if(p.mode==='paypal')t+='À préparer : l\'accès à votre compte PayPal (identifiant et mot de passe). Pas encore de compte ? Créez-le dès maintenant sur paypal.com (e-mail, téléphone, carte bancaire). '+(n>1?'Le paiement en '+n+' fois n\'est pas choisi à l\'avance : c\'est PayPal qui vous le propose en vous connectant, selon votre pays et votre éligibilité.':'Vous réglez en une fois depuis votre compte PayPal.');
+  else if(p.mode==='ec')t+='À préparer : l\'accès à votre compte OlyLife, avec suffisamment de crédits EC dans votre portefeuille pour couvrir la commande.';
+  else if(p.mode==='ec_cb')t+='À préparer : l\'accès à votre compte OlyLife (crédits EC) et votre carte bancaire pour le complément.';
+  else if(p.mode==='binance')t+='À préparer : l\'accès à votre compte Binance, avec les fonds nécessaires disponibles.';
+  else if(p.mode==='ec_binance')t+='À préparer : l\'accès à votre compte OlyLife (crédits EC) et à votre compte Binance pour le complément.';
+  else t+=m&&m.s?m.s:'';
+  return t;
+}
+function assoTxt(){return'🏛 Je vous écris en tant que membre de l\'association *Water Life High Tech* (association loi 1901 — RNA '+ASSO_RNA+' · SIREN '+ASSO_SIREN+'). Ce message est préparé avec notre outil de gestion interne, qui nous sert à organiser notre activité OlyLife : il n\'a aucun lien avec la société OlyLife, qui reste seule à créer votre compte et à encaisser votre commande.';}
+function msgInsere(msg,bloc){if(!bloc)return msg;var i=msg.lastIndexOf('\n\n🔒');if(i<0)i=msg.lastIndexOf('\n\nMerci');return i<0?msg+'\n\n'+bloc:msg.slice(0,i)+'\n\n'+bloc+msg.slice(i);}
 function reqMsg(pr,nm){
+  var msg=reqMsgBase(pr,nm);msg=msgInsere(msg,payPrepTxt(RQ_PAY));
+  var a=document.getElementById('rq-asso');if(!a||a.checked){var j=msg.lastIndexOf('\n\nMerci');msg=j<0?msg+'\n\n'+assoTxt():msg.slice(0,j)+'\n\n'+assoTxt()+msg.slice(j);}
+  return msg;
+}
+function reqMsgBase(pr,nm){
   // v3.73.6 — la civilité de la fiche (Maître, Dr…) et son registre sont repris : « Bonjour Maître Blanche SAKO »
   var f=RQ_CID?OC.find(function(x){return x.id===RQ_CID;}):null,civ=f&&(f.registre||'pro')==='pro'?(f.civilite||''):'';
   var v=tplVars({id:RQ_CID||'',prenom:pr||'',nom:nm||'',civilite:civ,registre:f?f.registre:''},'fr');v.nomComplet=[civ,(pr||'').trim(),(nm||'').trim()].filter(Boolean).join(' ');return renderTpl(tplText('inscription_infos'),v);
@@ -9311,7 +9379,9 @@ function oReqOpen(cid){
   ['rq-pr','rq-nm','rq-tel'].forEach(function(id){document.getElementById(id).value='';});
   document.getElementById('rq-create').checked=true;RQ_CID='';
   document.getElementById('rq-match').style.display='none';document.getElementById('rq-sugg').style.display='none';
-  if(cid){try{oDrawerClose();}catch(e){}try{oClose();}catch(e){}rqPick(cid,'rq');}
+  RQ_PAY={mode:'',fois:1};
+  if(cid){try{oDrawerClose();}catch(e){}try{oClose();}catch(e){}rqPick(cid,'rq');var fc=OC.find(function(x){return x.id===cid;}),pp=fc&&((fc.paiement&&fc.paiement.mode)?fc.paiement:(fc.paiementVoulu||paySouhaite(fc)));if(pp&&pp.mode)RQ_PAY={mode:pp.mode,fois:+pp.fois||1};}
+  rqPayUi();
   document.getElementById('rq-sign').innerHTML='✍️ Signé : <b>'+esc(rqSignature())+'</b>'+(USER&&USER.tel?'':' — <a style="color:var(--gold);cursor:pointer" onclick="oReqClose();oProfOpen()">ajoutez votre téléphone dans Mon profil</a> pour qu\'il figure dans la signature.');
   var lk=document.getElementById('rq-link'),iu=inscriptionUrl(RQ_CID?{id:RQ_CID}:null);if(lk)lk.innerHTML=iu?'🔗 Lien inclus'+(RQ_CID?' (pré-rempli avec la fiche)':'')+' : <a href="'+esc(iu)+'" target="_blank" style="color:var(--gold);word-break:break-all">'+esc(iu)+'</a>':'⚠️ Lien d\'inscription indisponible (script Google à mettre à jour) — le message demande les informations par écrit.';
   oReqPrev();oSheetOpen('oreq');
@@ -9422,14 +9492,15 @@ function decHtml(c){
 function oReqSend(kind){
   var pr=val('rq-pr').trim(),nm=val('rq-nm').trim(),tel=val('rq-tel').trim();
   if(!pr||!tel){oT('Prénom et téléphone sont obligatoires','e');return;}
-  var msg=reqMsg(pr,nm);
+  var msg=reqMsg(pr,nm),payNote=RQ_PAY.mode?(RQ_PAY.mode==='indecis'?' — règlement : pas encore décidé':' — règlement souhaité : '+payLbl(RQ_PAY)):'';
+  var payKeep=function(c){if(RQ_PAY.mode&&RQ_PAY.mode!=='indecis')c.paiementVoulu={mode:RQ_PAY.mode,fois:RQ_PAY.fois,le:new Date().toISOString(),par:PARTNER_NOM()};};
   if(document.getElementById('rq-create').checked){
     var t9=tel9(tel);
     var ex=(RQ_CID?OC.find(function(c){return c.id===RQ_CID;}):null)||OC.find(function(c){return(t9&&t9.length>=9&&tel9(c.tel)===t9)||(nm&&(c.nom||'').trim().toUpperCase()===nm.toUpperCase()&&prem(c.prenom)===prem(pr));});
-    if(ex){jrnAdd(ex,'note','📨 Demande d\'infos d\'inscription OlyLife envoyée');oPush([ex]);}
+    if(ex){payKeep(ex);jrnAdd(ex,'note','📨 Demande d\'infos d\'inscription OlyLife envoyée'+payNote);oPush([ex]);}
     else{
       var nc={id:'c_'+Date.now(),createdAt:new Date().toISOString().split('T')[0],actions:{},produits:[],nom:(nm||'?').toUpperCase(),prenom:pr,tel:tel,etape:'Achat en cours / Devis',qualification:'Chaud',canal:'WhatsApp',registre:'pro',statut:'encours',referentId:PARTNER_ID,referentNom:PARTNER_NOM(),createdBy:PARTNER_NOM()};
-      jrnAdd(nc,'note','📨 Demande d\'infos d\'inscription OlyLife envoyée');
+      payKeep(nc);jrnAdd(nc,'note','📨 Demande d\'infos d\'inscription OlyLife envoyée'+payNote);
       OC.unshift(nc);oPush([nc]);
     }
   }
@@ -10024,7 +10095,8 @@ function payMode(k){return PAY_MODES.find(function(m){return m.k===k;})||null;}
 function payFoisLbl(mode,n){n=+n||1;if(n===1)return mode==='klarna'?'en une fois (Pay now)':'en une fois';if(mode==='klarna'&&n===4)return'4 fois sans frais';if(mode==='paypal'&&n<=4)return n+' fois';return n+' mensualités';}
 function payLbl(p){if(!p||!p.mode)return'';var m=payMode(p.mode);if(!m)return'';return m.l+((m.fois.length>1||+p.fois>1||p.mode==='cb')?' · '+payFoisLbl(p.mode,p.fois):'');}
 function paySouhaite(c){   // mode choisi par la personne sur une proposition acceptée (à confirmer par le gestionnaire)
-  if(c._ck)return null;var o=(c.offres||[]).filter(function(x){return x.paiement&&x.paiement.mode;}).sort(function(a,b){return String(b.acceptLe||b.le||'').localeCompare(String(a.acceptLe||a.le||''));})[0];if(!o)return null;
+  if(c._ck)return null;if(c.paiementVoulu&&c.paiementVoulu.mode&&!(c.offres||[]).some(function(x){return x.paiement&&x.paiement.mode;}))return{mode:c.paiementVoulu.mode,fois:+c.paiementVoulu.fois||1};   // v3.82 — choisi dans « Demander les infos d'inscription »
+  var o=(c.offres||[]).filter(function(x){return x.paiement&&x.paiement.mode;}).sort(function(a,b){return String(b.acceptLe||b.le||'').localeCompare(String(a.acceptLe||a.le||''));})[0];if(!o)return null;
   var q=o.paiement;return q.mode==='mensuel'?{mode:'klarna',fois:+q.mois||12}:q.mode==='x4'?{mode:'klarna',fois:4}:q.mode==='paypal'?{mode:'paypal',fois:Math.max(1,+q.mois||1)}:{mode:'cb',fois:1};
 }
 function payRow(c){
@@ -11903,6 +11975,8 @@ function oInscrOly(cid){
       ['Prénom',c.prenom||''],
       ['Nom complet',full],
       ['Téléphone',c.tel||''],
+      ['Téléphone sans indicatif',telNational(c.tel)],
+      ['Indicatif pays',telIndicatif(c.tel)],
       ['E-mail',c.email||''],
       ['Pays',c.pays||'France'],
       ['Adresse',c.adresse||''],
@@ -11956,7 +12030,11 @@ function oInscrOly(cid){
 // v3.81 — copie fiable : la valeur n'est plus glissée dans le bouton (guillemets, apostrophes…), et repli si le presse-papiers refuse (Safari)
 var INSCR_VALS=[];
 function oInscrCopyI(btn,i){var f=INSCR_VALS[i];if(!f)return;copyTxt(String(f[1])).then(function(){var o=btn.textContent;btn.textContent='✅';setTimeout(function(){btn.textContent=o;},900);oT('📋 '+f[0]+' copié','s');},function(){prompt('Copiez ce texte :',String(f[1]));});}
-function copyTxt(t){
+// v3.82 — numéros pour les formulaires qui demandent l'indicatif à part (BO OlyLife)
+function telIndicatif(t){var s=String(t||'').replace(/[^\d+]/g,'');var m=/^(?:\+|00)(33|225|32|41|352|212|213|216|221|223|226|227|228|229|237|241|242|243|1|44|49|34|39|351)/.exec(s);return m?'+'+m[1]:'';}
+function telNational(t){var s=String(t||'').replace(/[^\d+]/g,''),ind=telIndicatif(s);if(!ind)return'';var r=s.replace(/^(\+|00)/,'').slice(ind.length-1);return['+33','+32','+41','+44','+49','+34'].indexOf(ind)>=0&&r.charAt(0)!=='0'?(ind==='+34'?r:'0'+r):r;}
+function copyNet(t){return String(t==null?'':t).normalize('NFC').replace(/[\u00A0\u202F\u2007]/g,' ').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[ \t]+/g,' ').trim();}
+function copyTxt(t){t=copyNet(t);
   var repli=function(){return new Promise(function(res,rej){try{var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=document.execCommand('copy');ta.remove();ok?res():rej();}catch(e){rej(e);}});};
   try{if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).catch(repli);}catch(e){}
   return repli();
