@@ -492,6 +492,7 @@ textarea.ofc{resize:vertical;min-height:76px;}
 .qi-panel b{color:var(--t2);font-weight:600;}
 .qi-panel>div{overflow-wrap:anywhere;}
 tr.qi-row td{background:var(--navy3);padding:8px 14px 10px 54px;font-size:13.5px;line-height:1.75;}
+@media(min-width:900px){.reco-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:start}}
 .ft-s{border:1px solid var(--bd);border-radius:14px;padding:6px 12px 8px;margin-top:10px;background:#fff}
 .ft-t{font-weight:700;font-size:13px;color:var(--gr);padding:6px 0 4px}
 .ft-r{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--bd)}
@@ -1292,6 +1293,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <button class="sd-it" type="button" data-nav="equipe" onclick="oSw(&#x27;equipe&#x27;)"><span class="sd-em">🤝</span><em>Équipe</em><i class="nbdg" data-b="equipe"></i></button>
         <button class="sd-it" type="button" data-nav="carte" onclick="oSw(&#x27;carte&#x27;)"><span class="sd-em">🗺️</span><em>Carte</em></button>
         <button class="sd-it" type="button" data-nav="genea" onclick="oSw(&#x27;genea&#x27;)"><span class="sd-em">🧬</span><em>Généalogie</em></button>
+        <button class="sd-it" type="button" onclick="oRecoOpen()" title="Reconnaissances — féliciter un passage de rang (M1 à M7) au nom de toute la Team"><span class="sd-em">🏆</span><em>Reconnaissances</em></button>
       </div></div>
       <div class="sd-grp" data-grp="ressources"><button class="sd-gh" type="button" onclick="navGrp('ressources')" title="Ressources"><span>Ressources</span><i></i></button><div class="sd-gi">
         <button class="sd-it" type="button" data-nav="temoignages" onclick="oSw(&#x27;temoignages&#x27;)" title="Témoignages"><span class="sd-em">🎙</span><em>Témoignages</em></button>
@@ -2122,6 +2124,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         <button class="odr-it" type="button" data-dnav="equipe" onclick="oDrGo(&#x27;equipe&#x27;)"><span class="em">🤝</span>Équipe<span class="nbdg" data-b="equipe"></span></button>
         <button class="odr-it" type="button" data-dnav="carte" onclick="oDrGo(&#x27;carte&#x27;)"><span class="em">🗺️</span>Carte des essais</button>
         <button class="odr-it" type="button" data-dnav="genea" onclick="oDrGo(&#x27;genea&#x27;)"><span class="em">🧬</span>Généalogie</button>
+        <button class="odr-it" type="button" onclick="oDrawerClose();setTimeout(function(){oRecoOpen();},60)"><span class="em">🏆</span>Reconnaissances</button>
       </div></div>
       <div class="odr-grp" data-grp="ressources"><button class="odr-sec odr-gh" type="button" onclick="navGrp('ressources')"><span>Ressources</span><i></i></button><div class="odr-gi">
         <button class="odr-it" type="button" data-dnav="temoignages" onclick="oDrGo(&#x27;temoignages&#x27;)"><span class="em">🎙</span>Témoignages</button>
@@ -2821,7 +2824,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.82 · 17/12';
+var APP_VERSION='v3.83 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -4895,6 +4898,136 @@ function cardHtml(c,showAttr){
     +'<div class="qi-panel" id="qi-'+c.id+'" onclick="event.stopPropagation()">'+qiHtml(c)+'</div>'
   +'</div>';
 }
+// ═══ v3.83 — 🏆 RECONNAISSANCES : image de félicitations au nom de toute la Team (passage de rang M1 → M7), photo du CRM ou téléchargée ═══
+var RECO_RANGS=['M1','M2','M3','M4','M5','M6','M7'];
+var RECO={pers:[],rang:'M1',th:'vert',gen:'aurore',seed:7,msg:'',msgAuto:true,maj:true};
+function recoNm(x){return((x.prenom||'')+' '+(x.nom||'')).trim()||x.nomU||'';}
+function recoPrenom(x){var p=String(x.prenom||x.nomU||'').split(/[\s,]+/)[0]||'';return p&&p===p.toUpperCase()?p.charAt(0)+p.slice(1).toLowerCase():p;}
+function recoNext(r){var i=RECO_RANGS.indexOf(String(r||'').toUpperCase());return RECO_RANGS[Math.min(RECO_RANGS.length-1,i+1)]||'M1';}
+function recoMsgDef(){
+  var n=RECO.pers.length,r=RECO.rang;
+  return n>1?'Toute la Team Water Life High Tech vous félicite pour votre passage au rang '+r+' ! Bravo pour votre engagement, votre persévérance et la belle énergie que vous transmettez à votre équipe.'
+    :'Toute la Team Water Life High Tech vous félicite pour votre passage au rang '+r+' ! Bravo pour votre engagement, votre persévérance et la belle énergie que vous transmettez à votre équipe.';
+}
+// ── Onglet : historique + nouvelle reconnaissance ──
+function oRecoOpen(){
+  var l=[];OC.forEach(function(c){(c.reconnaissances||[]).forEach(function(r){l.push({c:c,r:r});});});l.sort(function(a,b){return String(b.r.le).localeCompare(String(a.r.le));});
+  var h='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-family:\'Cormorant Garamond\',serif;font-size:24px;color:var(--gold)">🏆 Reconnaissances</b><button class="ob bgh bsm" style="margin-left:auto" onclick="recoClose()">✕</button></div>'
+    +'<div class="os-note" style="margin-bottom:12px">Félicitez un membre — ou deux qui avancent ensemble — pour son passage de rang (M1 à M7) : une belle image au nom de <b>toute la Team Water Life High Tech</b>, avec sa photo du CRM ou une photo que vous ajoutez, prête à partager sur WhatsApp ou les réseaux.</div>'
+    +'<button class="ob bgold bfull" style="min-height:48px;font-weight:700" onclick="recoNew()">➕ Nouvelle reconnaissance</button>'
+    +(l.length?'<div style="margin-top:14px;font-weight:700;font-size:13px;color:var(--t2)">Déjà célébrés</div>'+l.slice(0,60).map(function(x){return'<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)"><span class="oav" style="width:40px;height:40px;flex:0 0 40px">'+cAv(x.c)+'</span><div style="flex:1;min-width:0"><b>'+esc(recoNm(x.c))+'</b> <span class="obdg bgo">🏅 '+esc(x.r.rang)+'</span><div style="font-size:12px;color:var(--t3)">'+fD(String(x.r.le).slice(0,10))+(x.r.par?' · par '+esc(x.r.par):'')+(x.r.avec?' · avec '+esc(x.r.avec):'')+'</div></div><button class="ob bgh bsm" onclick="recoNew(\''+x.c.id+'\',\''+esc(x.r.rang)+'\')">🖼 Refaire</button></div>';}).join(''):'<div style="margin-top:14px;font-size:13px;color:var(--t3)">Aucune reconnaissance pour l\'instant.</div>');
+  recoPanel(h);
+}
+function recoPanel(h){
+  var m=document.getElementById('oreco');if(!m){m=document.createElement('div');m.id='oreco';m.style.cssText='position:fixed;inset:0;z-index:2050;background:var(--navy);overflow:auto';document.body.appendChild(m);}
+  m.innerHTML='<div style="max-width:760px;margin:0 auto;padding:16px 16px calc(30px + env(safe-area-inset-bottom))">'+h+'</div>';m.scrollTop=0;
+}
+function recoClose(){var m=document.getElementById('oreco');if(m)m.remove();}
+// ── Création ──
+function recoNew(cid,rang){
+  RECO={pers:[],rang:rang||'M1',th:'vert',gen:'aurore',seed:1+Math.floor(Math.random()*9999),msg:'',msgAuto:true,maj:true};
+  if(cid){var c=OC.find(function(x){return x.id===cid;});if(c){recoAdd({cid:c.id,nom:recoNm(c),prenom:recoPrenom(c),photo:c.photo||''},true);if(!rang)RECO.rang=c.rang&&RECO_RANGS.indexOf(c.rang)>=0?c.rang:'M1';}}
+  recoUi();
+}
+function recoAdd(p,silent){if(RECO.pers.length>=2){oT('Deux personnes au maximum sur une image','w');return;}if(RECO.pers.some(function(x){return x.cid&&x.cid===p.cid||x.nom===p.nom;}))return;p.img=null;RECO.pers.push(p);if(p.photo)evtImgUrl(p.photo).then(function(i){p.img=i;recoDraw();recoPersHtmlMaj();});if(!silent)recoUi();}
+function recoRetire(i){RECO.pers.splice(i,1);recoUi();}
+function recoCherche(q){
+  var b=document.getElementById('reco-sugg');if(!b)return;q=normStr(q||'');if(q.length<2){b.innerHTML='';return;}
+  var res=[];OC.forEach(function(c){if(normStr(recoNm(c)+' '+(c.nom||'')+' '+(c.prenom||'')).indexOf(q)>=0)res.push({cid:c.id,nom:recoNm(c),prenom:recoPrenom(c),photo:c.photo||'',rang:c.rang||''});});
+  (USERS||[]).forEach(function(u){if(normStr(u.nom).indexOf(q)>=0&&!res.some(function(r){return normStr(r.nom)===normStr(u.nom);}))res.push({uid:u.id,nom:u.nom,prenom:recoPrenom({nomU:u.nom}),photo:u.photo||''});});
+  RECO._sugg=res.slice(0,8);
+  b.innerHTML=RECO._sugg.map(function(r,i){return'<button type="button" class="ob bgh" style="display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;text-align:left" onclick="recoPick('+i+')"><span class="oav" style="width:34px;height:34px;flex:0 0 34px">'+avOf(r.photo,ini(r.nom))+'</span><span style="flex:1">'+esc(r.nom)+(r.rang?' · <b>'+esc(r.rang)+'</b>':'')+(r.uid?' · équipe':'')+'</span></button>';}).join('')||'<div style="font-size:12px;color:var(--t3);margin-top:6px">Personne trouvée — vous pouvez taper le prénom tel quel et l\'ajouter.</div>';
+}
+function recoPick(i){var r=(RECO._sugg||[])[i];if(!r)return;if(!RECO.pers.length&&r.rang&&RECO_RANGS.indexOf(r.rang)>=0)RECO.rang=r.rang;recoAdd(r);}
+function recoLibre(){var v=(document.getElementById('reco-q')||{}).value||'';v=v.trim();if(!v)return;recoAdd({nom:v,prenom:recoPrenom({nomU:v}),photo:''});}
+function recoPhoto(i,inp){evtCarteRead(inp,900,function(img){var p=RECO.pers[i];if(!p)return;p.img=img;p.photoPerso=true;recoDraw();recoPersHtmlMaj();});}
+function recoPersHtmlMaj(){var b=document.getElementById('reco-pers');if(b)b.innerHTML=recoPersHtml();}
+function recoPersHtml(){
+  return RECO.pers.map(function(p,i){return'<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:12px;margin-top:8px;background:#fff"><span class="oav" style="width:42px;height:42px;flex:0 0 42px">'+(p.img?'<img class="avimg" src="'+(p.img.src||'')+'">':esc(ini(p.nom)))+'</span><div style="flex:1;min-width:0"><b>'+esc(p.nom)+'</b><div style="font-size:11.5px;color:var(--t3)">'+(p.photoPerso?'📷 photo ajoutée':p.img?'📷 photo du CRM':'pas de photo — ajoutez-en une')+'</div></div>'
+    +'<label class="ob bgh bsm" style="cursor:pointer">📷 '+(p.img?'Changer':'Ajouter')+'<input type="file" accept="image/*" style="display:none" onchange="recoPhoto('+i+',this)"></label><button class="ob bgh bsm" onclick="recoRetire('+i+')">✕</button></div>';}).join('');
+}
+function recoUi(){
+  if(RECO.msgAuto)RECO.msg=recoMsgDef();
+  var h='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><button class="ob bgh bsm" onclick="oRecoOpen()">←</button><b style="font-family:\'Cormorant Garamond\',serif;font-size:22px;color:var(--gold)">🏆 Nouvelle reconnaissance</b><button class="ob bgh bsm" style="margin-left:auto" onclick="recoClose()">✕</button></div>'
+    +'<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:14px" class="reco-grid">'
+    +'<div>'
+      +'<label class="ofl">1. Qui félicite-t-on ? (une ou deux personnes)</label><div id="reco-pers">'+recoPersHtml()+'</div>'
+      +(RECO.pers.length<2?'<div style="display:flex;gap:6px;margin-top:8px"><input class="ofc" id="reco-q" placeholder="Rechercher un nom dans le CRM…" oninput="recoCherche(this.value)" autocomplete="off"><button class="ob bgh bsm" onclick="recoLibre()" title="Ajouter ce nom tel quel">➕</button></div><div id="reco-sugg"></div>':'')
+      +'<label class="ofl" style="margin-top:14px">2. Nouveau rang</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+RECO_RANGS.map(function(r){return'<button type="button" class="ob '+(RECO.rang===r?'bgold':'bgh')+' bsm" style="min-width:52px" onclick="RECO.rang=\''+r+'\';recoUi()">'+r+'</button>';}).join('')+'</div>'
+      +'<label class="ofl" style="margin-top:14px">3. Message</label><textarea class="ofc" id="reco-msg" rows="4" oninput="RECO.msg=this.value;RECO.msgAuto=false;recoDraw()">'+esc(RECO.msg)+'</textarea>'
+      +'<label class="ofl" style="margin-top:14px">4. Style</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+Object.keys(EVT_TH).filter(function(k){return k!=='aube';}).map(function(k){return'<button type="button" class="ob '+(RECO.th===k?'bgold':'bgh')+' bsm" onclick="RECO.th=\''+k+'\';recoUi()">'+esc(EVT_TH[k].l)+'</button>';}).join('')+Object.keys(EVT_GENS).map(function(k){return'<button type="button" class="ob '+(RECO.gen===k?'bgold':'bgh')+' bsm" onclick="RECO.gen=\''+k+'\';recoUi()">'+esc(EVT_GENS[k])+'</button>';}).join('')+'<button type="button" class="ob bgh bsm" onclick="RECO.seed=1+Math.floor(Math.random()*9999);recoDraw()">🎲 Autre fond</button></div>'
+      +(RECO.pers.some(function(p){return p.cid;})?'<label class="ochk-row" style="margin-top:12px"><input type="checkbox" '+(RECO.maj?'checked':'')+' onchange="RECO.maj=this.checked"><span>Noter le rang <b>'+RECO.rang+'</b> et cette reconnaissance sur la fiche</span></label>':'')
+    +'</div>'
+    +'<div><canvas id="reco-cv" style="width:100%;max-width:460px;display:block;margin:0 auto;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)"></canvas>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center"><button class="ob bgold" style="min-height:46px;font-weight:700" onclick="recoPartager()">📤 Partager l\'image</button><button class="ob bgh" style="min-height:46px" onclick="recoTelecharger()">⬇️ Télécharger</button>'
+      +(RECO.pers.some(function(p){return p.cid;})?'<button class="ob bwa" style="min-height:46px" onclick="recoWa()">💬 Message WhatsApp</button>':'')+'</div>'
+      +'<div style="font-size:11.5px;color:var(--t3);text-align:center;margin-top:8px">Sur téléphone, « Partager l\'image » ouvre WhatsApp, Instagram, Facebook… avec l\'image jointe.</div></div>'
+    +'</div>';
+  recoPanel(h);recoDraw();
+}
+function recoWrap(cx,t,maxW){var mots=String(t||'').split(/\s+/),l=[],cur='';mots.forEach(function(m){var e=cur?cur+' '+m:m;if(cx.measureText(e).width>maxW&&cur){l.push(cur);cur=m;}else cur=e;});if(cur)l.push(cur);return l;}
+function recoDraw(){
+  var cv=document.getElementById('reco-cv');if(!cv)return;
+  var go=function(){
+    var W=1080,H=1350,cx=cv.getContext('2d'),th=Object.assign({},EVT_TH[RECO.th]||EVT_TH.vert),gold='#E8C77A';cv.width=W;cv.height=H;
+    evtGenBg(cx,W,H,RECO.gen,RECO.seed,th);
+    cx.strokeStyle=evtHexA(gold,.7);cx.lineWidth=4;cx.strokeRect(40,40,W-80,H-80);cx.strokeStyle=evtHexA(gold,.35);cx.lineWidth=2;cx.strokeRect(56,56,W-112,H-112);
+    cx.textAlign='center';cx.textBaseline='alphabetic';
+    cx.fillStyle=gold;cx.font='600 30px Outfit, sans-serif';try{cx.letterSpacing='8px';}catch(e){}cx.fillText('TEAM WATER LIFE HIGH TECH',W/2,140);try{cx.letterSpacing='0px';}catch(e){}
+    cx.fillStyle='#FFFFFF';cx.font='700 118px "Cormorant Garamond", serif';cx.fillText('Félicitations',W/2,268);
+    var P=RECO.pers.length?RECO.pers:[{nom:'Prénom NOM',prenom:'Prénom'}],two=P.length>1,R=two?165:215,cy=two?560:575,xs=two?[W*.3,W*.7]:[W/2];
+    P.forEach(function(p,i){var x=xs[i];
+      cx.save();cx.shadowColor='rgba(0,0,0,.35)';cx.shadowBlur=30;cx.beginPath();cx.arc(x,cy,R+14,0,Math.PI*2);cx.fillStyle=gold;cx.fill();cx.restore();
+      cx.save();cx.beginPath();cx.arc(x,cy,R,0,Math.PI*2);cx.closePath();cx.clip();
+      if(p.img){var s=Math.min(p.img.width,p.img.height);cx.drawImage(p.img,(p.img.width-s)/2,(p.img.height-s)/2,s,s,x-R,cy-R,R*2,R*2);}
+      else{cx.fillStyle=evtHexA(th.a,.92);cx.fillRect(x-R,cy-R,R*2,R*2);cx.fillStyle='#FFFFFF';cx.font='600 '+Math.round(R*.8)+'px Outfit, sans-serif';cx.textBaseline='middle';cx.fillText(ini(p.nom),x,cy);cx.textBaseline='alphabetic';}
+      cx.restore();
+      if(two){cx.fillStyle='#FFFFFF';cx.font='600 46px Outfit, sans-serif';var nl=recoWrap(cx,p.nom,W*.42);nl.slice(0,2).forEach(function(t,k){cx.fillText(t,x,cy+R+78+k*52);});}
+    });
+    // médaille du rang
+    var mx=two?W/2:W/2+R*.78,my=two?cy+30:cy+R*.72,mr=two?92:100;
+    cx.save();cx.shadowColor='rgba(0,0,0,.4)';cx.shadowBlur=24;var mg=cx.createLinearGradient(mx-mr,my-mr,mx+mr,my+mr);mg.addColorStop(0,'#F6DE9A');mg.addColorStop(.5,'#D4A944');mg.addColorStop(1,'#A87A22');cx.fillStyle=mg;cx.beginPath();cx.arc(mx,my,mr,0,Math.PI*2);cx.fill();cx.restore();
+    cx.strokeStyle='#FFF4D6';cx.lineWidth=5;cx.beginPath();cx.arc(mx,my,mr-12,0,Math.PI*2);cx.stroke();
+    cx.fillStyle='#0F3B22';cx.font='800 '+Math.round(mr*.78)+'px Outfit, sans-serif';cx.textBaseline='middle';cx.fillText(RECO.rang,mx,my+4);cx.textBaseline='alphabetic';
+    var y=two?cy+R+190:cy+R+100;
+    if(!two){cx.fillStyle='#FFFFFF';cx.font='600 64px Outfit, sans-serif';var nl1=recoWrap(cx,P[0].nom,W-200);nl1.slice(0,2).forEach(function(t,k){cx.fillText(t,W/2,y+k*70);});y+=(Math.min(2,nl1.length)-1)*70+78;}
+    cx.fillStyle=gold;cx.font='600 46px Outfit, sans-serif';cx.fillText((two?'Nouveaux ':'Nouveau rang ')+RECO.rang+(two?' 🎉':''),W/2,y);y+=70;
+    cx.fillStyle='rgba(255,255,255,.95)';var fs=36,ml,lim=H-178;
+    for(;fs>=24;fs-=2){cx.font='400 '+fs+'px Outfit, sans-serif';ml=recoWrap(cx,RECO.msg,W-220);if(y+(ml.length-1)*fs*1.33<=lim)break;}
+    ml.forEach(function(t,k){if(y+k*fs*1.33<=lim)cx.fillText(t,W/2,y+k*fs*1.33);});
+    cx.fillStyle=gold;var ff=40;do{cx.font='italic 600 '+ff+'px "Cormorant Garamond", serif';ff-=2;}while(cx.measureText('Avec toute la reconnaissance de la Team Water Life High Tech').width>W-180&&ff>22);cx.fillText('Avec toute la reconnaissance de la Team Water Life High Tech',W/2,H-118);
+    cx.fillStyle='rgba(255,255,255,.7)';cx.font='400 24px Outfit, sans-serif';cx.fillText(new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+' · waterlifehightech.com',W/2,H-78);
+  };
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);else go();
+}
+function recoNomFichier(){return'Reconnaissance '+RECO.rang+' '+RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et ')+'.jpg';}
+function recoBlob(){var cv=document.getElementById('reco-cv');return new Promise(function(res,rej){try{cv.toBlob(function(b){b?res(b):rej();},'image/jpeg',.92);}catch(e){rej(e);}});}
+function recoTexte(){var n=RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et ');return'🏆 Félicitations '+n+' ! '+RECO.msg+'\n\n💚 La Team Water Life High Tech';}
+function recoNote(){
+  if(!RECO.maj)return;var ch=[],noms=RECO.pers.map(function(p){return p.nom;});
+  RECO.pers.forEach(function(p){if(!p.cid)return;var c=OC.find(function(x){return x.id===p.cid;});if(!c)return;var av=noms.filter(function(n){return n!==p.nom;}).join(', ');
+    c.reconnaissances=c.reconnaissances||[];var dj=c.reconnaissances.some(function(r){return r.rang===RECO.rang&&String(r.le).slice(0,10)===new Date().toISOString().slice(0,10);});
+    if(!dj){c.reconnaissances.push({rang:RECO.rang,le:new Date().toISOString(),par:PARTNER_NOM(),avec:av});jrnAdd(c,'fait','🏆 Reconnaissance : passage au rang '+RECO.rang+(av?' (avec '+av+')':''));}
+    if(RANG_ORD(RECO.rang)>RANG_ORD(c.rang))c.rang=RECO.rang;ch.push(c);});
+  if(ch.length){oPush(ch);RECO.maj=false;}
+}
+function RANG_ORD(r){return RECO_RANGS.indexOf(String(r||'').toUpperCase());}
+function recoVerifie(){var cv=document.getElementById('reco-cv');try{cv.toDataURL('image/jpeg',.1);return true;}catch(e){oT('Une photo du CRM ne peut pas être reprise dans l\'image : ajoutez-la avec « 📷 Changer »','w');return false;}}
+function recoTelecharger(){if(!RECO.pers.length){oT('Choisissez d\'abord la personne à féliciter','w');return;}if(!recoVerifie())return;recoBlob().then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=recoNomFichier();document.body.appendChild(a);a.click();a.remove();recoNote();oT('⬇️ Image téléchargée','s');});}
+function recoPartager(){
+  if(!RECO.pers.length){oT('Choisissez d\'abord la personne à féliciter','w');return;}if(!recoVerifie())return;
+  recoBlob().then(function(b){var f=new File([b],recoNomFichier(),{type:'image/jpeg'}),t=recoTexte();
+    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],text:t}).then(recoNote).catch(function(){});
+    else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=recoNomFichier();document.body.appendChild(a);a.click();a.remove();copyTxt(t);recoNote();oT('⬇️ Image téléchargée et 📋 message copié : joignez l\'image dans WhatsApp ou sur vos réseaux','s');}
+  });
+}
+function recoWa(){
+  var p=RECO.pers.find(function(x){return x.cid;});var c=p&&OC.find(function(x){return x.id===p.cid;});if(!c)return;
+  if(recoVerifie())recoBlob().then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=recoNomFichier();document.body.appendChild(a);a.click();a.remove();});
+  recoNote();var num=String(c.tel||'').replace(/\D/g,'');var t=recoTexte();
+  if(num)oSendSheet('https://wa.me/'+num+'?text='+encodeURIComponent(t));else sendCopy(t,'📋 Message copié (pas de téléphone sur la fiche)');
+  oT('⬇️ L\'image est téléchargée : joignez-la au message','i');
+}
 // v3.82 — 📇 Toutes les infos du compte, en lecture seule et en grand (référents compris) : identité, adresses de facturation et de livraison, compte OlyLife, suivi
 var FT_VALS=[];
 function oFicheTout(cid){
@@ -4982,7 +5115,8 @@ function oCtxOpen(id){
     +'<button onclick="oCtxClose();oOpenF(\''+id+'\')"><span>👁</span>Ouvrir</button>'
     +'<button onclick="oCtxClose();oCalOpen(\''+id+'\')"><span>📅</span>RDV</button>'
     +'<button onclick="oCtxClose();oZoomOpen(\''+id+'\')"><span>🎥</span>Zoom</button>'
-    +'<button onclick="oCtxClose();oFicheTout(\''+id+'\')"><span>📇</span>Toutes les infos</button>';
+    +'<button onclick="oCtxClose();oFicheTout(\''+id+'\')"><span>📇</span>Toutes les infos</button>'
+    +'<button onclick="oCtxClose();recoNew(\''+id+'\')"><span>🏆</span>Reconnaissance</button>';
   if(canEditContact(c)){
     b+='<button onclick="oCtxClose();oEdit(\''+id+'\')"><span>✏️</span>Modifier</button>'
       +'<button onclick="oCtxPanel(\'tag\')"><span>🏷</span>Changer tag</button>'
