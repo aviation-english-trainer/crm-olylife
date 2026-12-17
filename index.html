@@ -2813,7 +2813,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.80 · 17/12';
+var APP_VERSION='v3.81 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -11879,10 +11879,22 @@ function inscrBox(c){
   +'</div>';
 }
 // v3.55 — « Copier pour l'inscription OlyLife » : modal avec tous les champs, chacun avec son bouton 📋
+// v3.81 — ID membre du parrain : celui de la fiche, sinon celui de la personne dont vient la demande (son Member ID de profil, ou sa fiche membre)
+function inscrSponsor(c,l){
+  if(c.sponsor)return{id:c.sponsor,nom:''};
+  var nom=(l&&l.userNom)||c.recommandePar||'';
+  if(l&&USER&&l.userId===USER.id&&USER.memberId)return{id:USER.memberId,nom:PARTNER_NOM()};
+  if(!nom)return{id:'',nom:''};
+  var k=normStr(nom).replace(/[^A-Z0-9]+/g,' ').trim(),sk=function(x){return normStr(x).replace(/[^A-Z0-9]+/g,' ').trim().split(' ').sort().join(' ');};
+  var m=OC.find(function(x){return x.memberIdOlyLife&&(sk((x.prenom||'')+' '+(x.nom||''))===sk(k));});
+  if(!m&&USERS&&USERS.length){var u=USERS.find(function(x){return normStr(x.nom)===normStr(nom);});if(u&&u.memberId)return{id:u.memberId,nom:nom};}
+  return m?{id:m.memberIdOlyLife,nom:nom}:{id:'',nom:nom};
+}
 function oInscrOly(cid){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;
   if(!peutInscrire(c)){oT('Création du compte OlyLife : réservée à la personne qui suit ce filleul, à son gestionnaire et à l\'administrateur','w');return;}
   var l=inscrLead(c),piece=(l&&l.pieceId&&!/^••••/.test(l.pieceId))?l.pieceId:(c.pieceId||'');
+  var spo=inscrSponsor(c,l);
   var openWith=function(mdp,pieceSrv){
     var addr=[c.adresse,(c.cp||'')+' '+(c.ville||''),c.pays].map(function(x){return String(x||'').trim();}).filter(Boolean).join(', ');
     var full=((c.prenom||'')+' '+(c.nom||'')).trim();
@@ -11899,14 +11911,22 @@ function oInscrOly(cid){
       ['Adresse complète',addr],
       ['Pièce d\'identité'+(l&&l.pieceType?' ('+l.pieceType+')':''),pieceSrv||piece],
       ['Mot de passe souhaité',mdp||''],
-      ['Sponsor (parrain)',c.sponsor||''],
+      ['Sponsor (parrain) — ID membre'+(spo.nom?' de '+spo.nom:''),spo.id],
       ['Placement',c.placement||'']
-    ].filter(function(f){return f[1]&&String(f[1]).trim();});
+    ];
+    // v3.81 — adresse de livraison différente (destinataire, téléphone, adresse) : le BO la demande aussi
+    if(c.livAdresse||c.livNom||c.livTel){
+      var livNom=((c.livPrenom||'')+' '+(c.livNom||'')).trim();
+      fields=fields.concat([['Livraison — destinataire',livNom&&livNom!==full?livNom:(livNom||full)],['Livraison — téléphone',c.livTel||''],['Livraison — e-mail',c.livEmail||''],['Livraison — adresse',c.livAdresse||''],['Livraison — code postal',c.livCp||''],['Livraison — ville',c.livVille||''],['Livraison — pays',c.livPays||''],
+        ['Livraison — adresse complète',[c.livAdresse,((c.livCp||'')+' '+(c.livVille||'')).trim(),c.livPays].map(function(x){return String(x||'').trim();}).filter(Boolean).join(', ')]]);
+    }
+    fields=fields.filter(function(f){return f[1]&&String(f[1]).trim();});
+    INSCR_VALS=fields;
     var sanitize=function(x){return String(x||'').replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'");};
     var rows=fields.map(function(f){
-      return'<div style="display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.3px">'+esc(f[0])+'</div><div style="font-family:monospace;font-size:14px;word-break:break-word;color:var(--tx);margin-top:2px">'+esc(f[1])+'</div></div><button type="button" class="ob bgh bsm" style="min-height:40px;flex:0 0 auto" onclick="oInscrCopy(this,\''+sanitize(f[1])+'\',\''+sanitize(f[0])+'\')">📋</button></div>';
+      return'<div style="display:flex;align-items:flex-start;gap:8px;padding:9px 0;border-top:1px solid var(--bd)"><div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.3px">'+esc(f[0])+'</div><div style="font-family:monospace;font-size:14px;word-break:break-word;color:var(--tx);margin-top:2px">'+esc(f[1])+'</div></div><button type="button" class="ob bgh bsm" style="min-height:40px;flex:0 0 auto" onclick="oInscrCopyI(this,'+fields.indexOf(f)+')">📋</button></div>';
     }).join('');
-    var warn=l?'':'<div style="padding:10px 12px;border-radius:12px;background:#FFF7E0;border:1px solid #F1DFA0;font-size:12.5px;color:#7A5C14;margin:8px 0 2px;line-height:1.5">ℹ️ Aucune demande d\'inscription liée trouvée pour cette fiche : le mot de passe souhaité et la pièce d\'identité peuvent ne pas être disponibles.</div>';
+    var warn=(spo.id?'':'<div style="padding:10px 12px;border-radius:12px;background:#FFF1EE;border:1px solid #F3C3B8;font-size:12.5px;color:#8A2E22;margin:8px 0 2px;line-height:1.5">⚠️ <b>ID membre du parrain inconnu</b>'+(spo.nom?' ('+esc(spo.nom)+')':'')+' : renseignez le champ « Sponsor » de la fiche, ou le Member ID dans le profil du parrain.</div>')+(l?'':'<div style="padding:10px 12px;border-radius:12px;background:#FFF7E0;border:1px solid #F1DFA0;font-size:12.5px;color:#7A5C14;margin:8px 0 2px;line-height:1.5">ℹ️ Aucune demande d\'inscription liée trouvée pour cette fiche : le mot de passe souhaité et la pièce d\'identité peuvent ne pas être disponibles.</div>');
     var m=document.createElement('div');m.id='oinscr';m.style.cssText='position:fixed;inset:0;z-index:2200;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:0';m.onclick=function(e){if(e.target===m)m.remove();};
     m.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;width:100%;max-width:520px;max-height:92vh;overflow:auto">'
       +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">📋 Inscription BO OlyLife — '+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'oinscr\').remove()">✕</button></div>'
@@ -11932,6 +11952,14 @@ function oInscrOly(cid){
   }else tryLead();};
   // v3.66 — la pièce d'identité n'est plus dans la fiche en clair : on la demande au serveur (tracé) pour ceux qui en ont le droit
   if(/^••••/.test(String(piece||''))&&(can('identifiants')||peutInscrire(c)))pieceFetch(c.id,'inscription').then(function(p){if(p)piece=p;go();});else go();
+}
+// v3.81 — copie fiable : la valeur n'est plus glissée dans le bouton (guillemets, apostrophes…), et repli si le presse-papiers refuse (Safari)
+var INSCR_VALS=[];
+function oInscrCopyI(btn,i){var f=INSCR_VALS[i];if(!f)return;copyTxt(String(f[1])).then(function(){var o=btn.textContent;btn.textContent='✅';setTimeout(function(){btn.textContent=o;},900);oT('📋 '+f[0]+' copié','s');},function(){prompt('Copiez ce texte :',String(f[1]));});}
+function copyTxt(t){
+  var repli=function(){return new Promise(function(res,rej){try{var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=document.execCommand('copy');ta.remove();ok?res():rej();}catch(e){rej(e);}});};
+  try{if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).catch(repli);}catch(e){}
+  return repli();
 }
 function oInscrCopy(btn,val,lbl){
   try{navigator.clipboard&&navigator.clipboard.writeText(val).then(function(){var o=btn.textContent;btn.textContent='✅';setTimeout(function(){btn.textContent=o;},900);oT('📋 '+lbl+' copié','s');});}catch(e){oT('Copie impossible','e');}
