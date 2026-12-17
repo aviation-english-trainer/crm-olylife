@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.1 · 17/12';
+var APP_VERSION='v3.88.2 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5442,7 +5442,25 @@ function recoCherche(q){
 }
 function recoPvDe(cid){var c=cid&&OC.find(function(x){return x.id===cid;});if(c&&c.pv&&(c.pv.g||c.pv.d)){RECO.pvG=+c.pv.g||0;RECO.pvD=+c.pv.d||0;RECO.pvLe=c.pv.le||'';}}
 function recoPick(i){var r=(RECO._sugg||[])[i];if(!r)return;if(!RECO.pers.length)recoPvDe(r.cid);if(!RECO.pers.length&&r.rang&&RECO_RANGS.indexOf(r.rang)>=0)RECO.rang=r.rang;recoAdd(r);}
-function recoLibre(){var v=(document.getElementById('reco-q')||{}).value||'';v=v.trim();if(!v)return;recoAdd({nom:v,prenom:recoPrenom({nomU:v}),photo:''});}
+function recoLibre(){var v=(document.getElementById('reco-q')||{}).value||'';v=v.trim();if(!v){recoPlusForm();return;}recoAdd({nom:v,prenom:recoPrenom({nomU:v}),photo:''});}
+// v3.88.2 — « + » : ajouter une personne qui n'est pas dans le CRM (prénom, nom, photo facultative)
+var RECO_PLUS_IMG=null;
+function recoPlusForm(){
+  if(RECO.pers.length>=2){oT('Deux personnes au maximum sur une image','w');return;}RECO_PLUS_IMG=null;
+  secuModal('oreco-plus','<div style="font-weight:700;font-size:16px;margin-bottom:4px">➕ Ajouter une personne</div><div style="font-size:12.5px;color:var(--t2);margin-bottom:10px">Pour quelqu\'un qui n\'est pas (encore) dans le CRM.</div>'
+    +'<label class="ofl">Prénom</label><input class="ofc" id="rp-pr" autocomplete="off" placeholder="Pascal" onkeydown="if(event.key===\'Enter\')recoPlusOk()">'
+    +'<label class="ofl" style="margin-top:8px">Nom (facultatif)</label><input class="ofc" id="rp-nm" autocomplete="off" placeholder="DUPONT" onkeydown="if(event.key===\'Enter\')recoPlusOk()">'
+    +'<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span id="rp-ph" class="oav" style="width:46px;height:46px;flex:0 0 46px">📷</span><label class="ob bgh bsm" style="cursor:pointer">Ajouter une photo (facultatif)<input type="file" accept="image/*" style="display:none" onchange="evtCarteRead(this,900,function(i){RECO_PLUS_IMG=i;var e=document.getElementById(\'rp-ph\');if(e)e.innerHTML=\'<img class=&quot;avimg&quot; src=&quot;\'+i.src+\'&quot;>\';})"></label></div>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="ob bgh" style="flex:1" onclick="var m=document.getElementById(\'oreco-plus\');if(m)m.remove()">Annuler</button><button class="ob bgold" style="flex:1;font-weight:700" onclick="recoPlusOk()">➕ Ajouter</button></div>');
+  setTimeout(function(){var e=document.getElementById('rp-pr');if(e)e.focus();},60);
+}
+function recoPlusOk(){
+  var pr=String((document.getElementById('rp-pr')||{}).value||'').trim(),nm=String((document.getElementById('rp-nm')||{}).value||'').trim();
+  if(!pr&&!nm){oT('Indiquez au moins le prénom','w');return;}
+  pr=pr?pr.charAt(0).toUpperCase()+pr.slice(1):'';var p={nom:[pr,nm.toUpperCase()].filter(Boolean).join(' '),prenom:pr||nm,photo:''};
+  var m=document.getElementById('oreco-plus');if(m)m.remove();
+  recoAdd(p,true);if(RECO_PLUS_IMG){p.img=RECO_PLUS_IMG;p.photoPerso=true;}RECO_PLUS_IMG=null;recoUi();
+}
 function recoPhoto(i,inp){evtCarteRead(inp,900,function(img){var p=RECO.pers[i];if(!p)return;p.img=img;p.photoPerso=true;recoDraw();recoPersHtmlMaj();});}
 function recoPersHtmlMaj(){var b=document.getElementById('reco-pers');if(b)b.innerHTML=recoPersHtml();}
 function recoPersHtml(){
@@ -5455,7 +5473,7 @@ function recoUi(){
     +'<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:14px" class="reco-grid">'
     +'<div>'
       +recoQuiHtml()
-      +(RECO.pers.length<RECO.nb?'<div style="display:flex;gap:6px;margin-top:8px"><input class="ofc" id="reco-q" placeholder="Rechercher un nom dans le CRM…" oninput="recoCherche(this.value)" autocomplete="off"><button class="ob bgh bsm" onclick="recoLibre()" title="Ajouter ce nom tel quel">➕</button></div><div id="reco-sugg"></div>':'')
+      +(RECO.pers.length<RECO.nb?'<div style="display:flex;gap:6px;margin-top:8px"><input class="ofc" id="reco-q" placeholder="Rechercher dans le CRM… ou ➕ pour ajouter quelqu\'un d\'autre" oninput="recoCherche(this.value)" onkeydown="if(event.key===\'Enter\')recoLibre()" autocomplete="off"><button class="ob bgold bsm" onclick="recoLibre()" title="Ajouter une personne (même hors CRM)">➕</button></div><div id="reco-sugg"></div>':'')
       +recoQuiOpts()
       +'<label class="ofl" style="margin-top:14px">2. Nouveau rang</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+RECO_RANGS.map(function(r){return'<button type="button" class="ob '+(RECO.rang===r?'bgold':'bgh')+' bsm" style="min-width:52px" onclick="RECO.rang=\''+r+'\';recoUi()">'+r+'</button>';}).join('')+'</div>'
       +'<label class="ofl" style="margin-top:14px">3. Message</label><textarea class="ofc" id="reco-msg" rows="4" oninput="RECO.msg=this.value;RECO.msgAuto=false;recoDraw()">'+esc(RECO.msg)+'</textarea>'
