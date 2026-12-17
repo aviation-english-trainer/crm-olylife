@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.80';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
+var SRV_VERSION = '3.81';   // v3.87 — lettre d'accompagnement + certificats produits (PDF, e-mail au nom du signataire)
+// (3.80)   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
@@ -415,7 +416,7 @@ function payload_(db, user) {
     ok: true,
     user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
-    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
+    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), certificats: certPublic_(db, user), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
   if (user.role === 'admin') {
     res.users = (db.users || []).map(function (u) {
@@ -1759,6 +1760,8 @@ function doPost(e) {
       try {
         var upId = String(req.uid || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40), upI = parseInt(req.i, 10) || 0, upN = parseInt(req.n, 10) || 0;
         if (!upId || upN < 1 || upN > 80 || upI < 0 || upI >= upN) return out_({ ok: false, error: 'morceau' });
+        var upCert = String(req.dossier || '') === 'certificats';   // v3.87 — certificats produits : administrateurs seulement, fichiers privés
+        if (upCert && user.role !== 'admin') return out_({ ok: false, error: 'forbidden' });
         var tmpIt = DriveApp.getFoldersByName('CRM OlyLife — envois en cours'), tmpF = tmpIt.hasNext() ? tmpIt.next() : DriveApp.createFolder('CRM OlyLife — envois en cours');
         var pBytes = Utilities.base64Decode(req.data || ''); if (!pBytes.length) return out_({ ok: false, error: 'vide' });
         var pName = 'part_' + user.id + '_' + upId + '_' + ('00' + upI).slice(-3), old = tmpF.getFilesByName(pName); while (old.hasNext()) old.next().setTrashed(true);
@@ -1773,6 +1776,12 @@ function doPost(e) {
           if (tout.length > 12 * 1024 * 1024) { aJeter.forEach(function (x) { x.setTrashed(true); }); return out_({ ok: false, error: 'trop_lourd' }); }
         }
         if (manque >= 0) return out_({ ok: false, error: 'morceau_manquant', i: manque });
+        if (upCert) {
+          var ucIt = DriveApp.getFoldersByName('CRM OlyLife — Certificats produits'), ucF = ucIt.hasNext() ? ucIt.next() : DriveApp.createFolder('CRM OlyLife — Certificats produits');
+          var ucFin = ucF.createFile(Utilities.newBlob(tout, 'application/pdf', String(req.name || ('certificat_' + Date.now() + '.pdf')).replace(/[\/\\:*?"<>|]/g, '_').slice(0, 120)));
+          aJeter.forEach(function (x) { try { x.setTrashed(true); } catch (te) {} });
+          return out_({ ok: true, id: ucFin.getId() });   // aucun partage : le fichier reste privé dans le Drive
+        }
         var dName = String(req.dossier || '') === 'evenements' ? 'CRM OlyLife — Événements' : 'CRM OlyLife — Témoignages';
         var dIt = DriveApp.getFoldersByName(dName), dF = dIt.hasNext() ? dIt.next() : DriveApp.createFolder(dName);
         if (dName === 'CRM OlyLife — Événements' && req.sousDossier) {
@@ -1830,6 +1839,60 @@ function doPost(e) {
       catch (ae) { return out_({ ok: false, error: 'affiche' }); }
     }
     // ── v3.69 — invitation par e-mail envoyée par le serveur : l'affiche est intégrée dans le message, la réponse revient au membre ──
+    // ── v3.87 — lettre d'accompagnement + certificats : PDF fabriqué ici (texte verrouillé), e-mail au nom du signataire ──
+    else if (op === 'certLettre') {
+      var cd = certNorm(req.d || {});
+      if (!cd.apps.length) return out_({ ok: false, error: 'appareil' });
+      if (!cd.sig.nom) return out_({ ok: false, error: 'signataire' });
+      var ccC = CacheService.getScriptCache(), ccK = 'cert_' + user.id + '_' + Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd'), ccNb = parseInt(ccC.get(ccK) || '0', 10) || 0;
+      if (ccNb >= 40) return out_({ ok: false, error: 'quota' });
+      var ccNomF = 'Lettre accompagnement certificats OlyLife - ' + cd.sig.nom.replace(/[\/\\:*?"<>|]/g, ' ') + '.pdf', ccPdf;
+      try { ccPdf = Utilities.newBlob(certLettre(cd), 'text/html', 'lettre.html').getAs('application/pdf').setName(ccNomF); } catch (cpe) { return out_({ ok: false, error: 'pdf' }); }
+      if (req.mode !== 'mail') { ccC.put(ccK, String(ccNb + 1), 86400); return out_({ ok: true, pdf: Utilities.base64Encode(ccPdf.getBytes()), nom: ccNomF }); }
+      if (!cd.docs.length) return out_({ ok: false, error: 'docs' });
+      var ccRe = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/, ccTo = String(req.to || '').trim().toLowerCase();
+      if (!ccRe.test(ccTo)) return out_({ ok: false, error: 'email' });
+      var ccSt = db.config.certificats || {}, ccAtt = [ccPdf], ccTot = ccPdf.getBytes().length, ccManq = [];
+      cd.docs.forEach(function (k) {
+        var e = ccSt[k]; if (!e || !e.fid) { ccManq.push(k); return; }
+        try { var b = DriveApp.getFileById(e.fid).getBlob(); b.setName(e.nom || (k + '.pdf')); ccTot += b.getBytes().length; ccAtt.push(b); } catch (fe) { ccManq.push(k); }
+      });
+      if (ccManq.length) return out_({ ok: false, error: 'manquants', manquants: ccManq });
+      if (ccTot > 23 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd', mo: Math.round(ccTot / 1048576) });
+      var ccReste = 0; try { ccReste = MailApp.getRemainingDailyQuota(); } catch (qe) { ccReste = 0; }
+      if (ccReste <= 15) return out_({ ok: false, error: 'quota' });
+      var ccApps = CERT_CAT.apps.filter(function (a) { return cd.apps.indexOf(a.id) >= 0; }).map(function (a) { return a.nom.replace(/\s*\(.*\)$/, ''); });
+      var ccMail = { to: ccTo, replyTo: ccRe.test(cd.sig.email) ? cd.sig.email : (userMail_(user) || MON_EMAIL), name: cd.sig.nom,
+        subject: 'OlyLife ' + ccApps.join(' / ') + ' – Lettre d\'accompagnement et certificats – ' + cd.sig.nom, htmlBody: certMailHtml(cd), attachments: ccAtt };
+      if (req.copie && ccRe.test(cd.sig.email) && cd.sig.email !== ccTo) ccMail.cc = cd.sig.email;
+      try { MailApp.sendEmail(ccMail); } catch (cse) { return out_({ ok: false, error: 'envoi' }); }
+      ccC.put(ccK, String(ccNb + 1), 86400);
+      var ccNow = now_(), ccTxt = '📜 Lettre d\'accompagnement + ' + cd.docs.length + ' certificat(s) ' + ccApps.join(', ') + ' envoyés à ' + (cd.dest.nom ? cd.dest.nom + ' (' + maskMail_(ccTo) + ')' : maskMail_(ccTo)) + ' au nom de ' + cd.sig.nom + (cd.sig.nom !== user.nom ? ' — par ' + user.nom : '');
+      [req.sigCid, req.destCid].filter(function (x, i, t) { return x && t.indexOf(x) === i; }).forEach(function (id) {
+        var jc = contactById_(db, id); if (!jc || !isVisible_(jc, user)) return;
+        jc.journal = jc.journal || []; jc.journal.push({ id: 'j_' + Date.now() + '_ct' + Math.floor(Math.random() * 1000), ts: ccNow, auteur: user.nom, role: user.role, type: 'note', texte: ccTxt }); jc.lastActivity = ccNow;
+      });
+      adminLog_(db, user.nom, 'certificats envoyés', ccApps.join(', ') + ' → ' + maskMail_(ccTo) + ' (signataire : ' + cd.sig.nom + ')');
+      saveDB_(db);
+      return out_({ ok: true, a: maskMail_(ccTo), n: cd.docs.length, mo: Math.round(ccTot / 104857.6) / 10, cc: ccMail.cc ? maskMail_(ccMail.cc) : '' });
+    }
+    else if (op === 'certSet') {
+      if (user.role !== 'admin') return out_({ ok: false, error: 'forbidden' });
+      var csId = String(req.id || ''); if (!CERT_CAT.docs[csId]) return out_({ ok: false, error: 'id' });
+      db.config.certificats = db.config.certificats || {};
+      var csOld = db.config.certificats[csId];
+      if (req.suppr) {
+        if (csOld && csOld.fid) { try { DriveApp.getFileById(csOld.fid).setTrashed(true); } catch (te1) {} }
+        delete db.config.certificats[csId]; adminLog_(db, user.nom, 'certificat retiré', csId);
+      } else {
+        var csF; try { csF = DriveApp.getFileById(String(req.fid || '')); } catch (fe1) { return out_({ ok: false, error: 'fichier' }); }
+        if (csOld && csOld.fid && csOld.fid !== csF.getId()) { try { DriveApp.getFileById(csOld.fid).setTrashed(true); } catch (te2) {} }
+        db.config.certificats[csId] = { fid: csF.getId(), nom: String(req.nom || csF.getName()).replace(/[\/\\:*?"<>|]/g, '_').slice(0, 120), taille: csF.getSize(), le: now_(), par: user.nom };
+        adminLog_(db, user.nom, 'certificat déposé', csId);
+      }
+      saveDB_(db);
+      return out_({ ok: true, certificats: certPublic_(db, user) });
+    }
     else if (op === 'evtMail') {
       var em = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0], mc = contactById_(db, req.contactId);
       if (!em || !mc || !isVisible_(mc, user)) return out_({ ok: false, error: 'introuvable' });
@@ -2578,6 +2641,142 @@ function temMergeServeur_(old, nw) {
   if (Array.isArray(nw.temDemandes) && dsup.length) nw.temDemandes = nw.temDemandes.filter(function (x) { return x && dsup.indexOf(x.k) < 0; });
   var orl = old.temRelais || []; if (orl.length) { nw.temRelais = Array.isArray(nw.temRelais) ? nw.temRelais : []; orl.forEach(function (r) { if (!r || dsup.indexOf(r.k) >= 0) return; var n = nw.temRelais.filter(function (x) { return x && x.k === r.k; })[0]; if (!n) nw.temRelais.push(r); else { if ((r.nb || 0) > (n.nb || 0)) n.nb = r.nb; if (r.dernierLe && (!n.dernierLe || r.dernierLe > n.dernierLe)) n.dernierLe = r.dernierLe; } }); }
   if (Array.isArray(nw.temRelais) && dsup.length) nw.temRelais = nw.temRelais.filter(function (x) { return x && dsup.indexOf(x.k) < 0; });
+}
+// ═══ v3.87 — LETTRE D'ACCOMPAGNEMENT + CERTIFICATS (code partagé : identique dans l'application et dans le script serveur) ═══
+// Le texte de la lettre est verrouillé : seuls le signataire, le destinataire, le lieu, la date et la référence varient.
+// Les mentions reprennent uniquement ce qui figure sur les documents (fabricant, usine, organismes, dates, numéros lisibles).
+var CERT_OLYMIDO = 'XIAMEN OLYMIDO IMPORT&EXPORT CO., LTD — 1602-A, 503, Gaolin Middle Road, Huli District, Xiamen, Fujian, Chine';
+var CERT_CAT = {
+  apps: [
+    { id: 'p90', nom: 'THz Tera-P90', modele: 'P90', usine: 'GUANGDONG UBORUI TECHNOLOGY CO., LTD — HaiYi Road #1, LanHe Town, NanSha District, Guangzhou City, Guangdong, Chine',
+      usineSrc: 'le certificat d\'essai CB Intertek du 11 septembre 2024 et le rapport d\'essai CTB du 23 mars 2023', docs: ['p90_cb', 'p90_set', 'p90_ctb'] },
+    { id: 'p90p', nom: 'THz Tera-P90+', modele: 'P90+', docs: ['p90p_set'] },
+    { id: 'vw', nom: 'Vitality Wand', modele: 'HF020', docs: ['vw_cb', 'vw_lvd', 'vw_cem', 'vw_set'] },
+    { id: 'galaxy', nom: 'Galaxy G-One (masseur pour les yeux)', modele: 'GALAXY G-ONE', docs: ['galaxy_cem'] },
+    { id: 'hbar', nom: 'H+ Bar (électrolyseur)', modele: 'YJ-2308', docs: ['hbar_cb'] },
+    { id: 'a9', nom: 'A9 Smart Anion BamaAir (purificateur d\'air)', modele: 'ZMY-A9', docs: ['a9_cb', 'a9_lvd'] }
+  ],
+  // f : début du nom de fichier du « pack » (reconnaissance automatique au dépôt) · a : fichier allégé pour l'envoi par e-mail
+  docs: {
+    p90_cb: { f: 'P90_01', a: 1, t: 'Certificat d\'essai CB (IECEE) n° SG ITS-36760 — THz Tera-P90, modèle P90', o: 'Intertek Testing Services Singapore', d: '2024-09-11', n: 'IEC 60335-2-115:2021 ; IEC 60335-1:2010 + A1:2013 + A2:2016' },
+    p90_set: { f: 'P90_02', t: 'Dossier de certificats P90 (10 pages) : vérifications de conformité Intertek n° 240401106GZU-VOC001 (sécurité électrique) et n° 240311126GZU-VOC001 (compatibilité électromagnétique), certificat CB, rapport d\'essai n° ZSJC2023042607, certificat d\'enregistrement KC (Corée du Sud)', o: 'Intertek ; Guangzhou Zhongyan Testing Technology ; National Radio Research Agency (Corée du Sud)', d: '', n: '' },
+    p90_ctb: { f: 'P90_03', t: 'Rapport d\'essai n° CTB230313044S (131 pages) — THz Tera-P90, modèle P90', o: 'Shenzhen CTB Testing Technology Co., Ltd.', d: '2023-03-23', n: 'IEC 60335-1:2020' },
+    p90p_set: { f: 'P90P_01', t: 'Dossier Tera-P90+ (3 pages) : attestation ECM n° 3N231124.XOSQ44 (procédure volontaire non notifiée, valable jusqu\'au 23 novembre 2028), déclaration de conformité FCC, certificat de brevet de modèle d\'utilité (Chine)', o: 'Ente Certificazione Macchine (Italie) ; BST Testing (Shenzhen)', d: '2023-11-24', n: 'EN 61326-1:2013 ; EN 61010-1:2010/A1:2019 ; EN IEC 61000-3-2 ; EN 61000-3-3' },
+    vw_cb: { f: 'VW_01', a: 1, t: 'Certificat d\'essai CB (IECEE) n° SG ITS-36337 — Vitality Wand, modèle HF020', o: 'Intertek Testing Services Singapore', d: '2024-07-29', n: 'IEC 60335-2-23:2016 + A1:2019 ; IEC 60335-1:2010 + A1:2013 + A2:2016' },
+    vw_lvd: { f: 'VW_02', a: 1, t: 'Vérification de conformité — sécurité électrique (directive basse tension 2014/35/UE)', o: 'Intertek Testing Services Shenzhen Ltd.', d: '2024-07-24', n: 'EN 60335-1 ; EN 60335-2-23 ; EN 62233' },
+    vw_cem: { f: 'VW_03', a: 1, t: 'Vérification de conformité n° 240508039SZN-VOC001 — compatibilité électromagnétique', o: 'Intertek Testing Services Shenzhen Ltd.', d: '2024-07-31', n: 'EN IEC 55014-1:2021 ; EN IEC 61000-3-2 ; EN 61000-3-3 ; EN IEC 55014-2:2021' },
+    vw_set: { f: 'VW_04', t: 'Dossier de certificats Vitality Wand (12 pages) : certificat CB, vérifications de conformité Intertek n° 240508039SZN-VOC001, n° 250718057SZN-VOC001 et n° 250909110SZN-VOC001 (Japon, marquage PSE), rapport d\'essai n° ZSJC2024011803', o: 'Intertek ; Guangzhou Zhongyan Testing Technology', d: '', n: '' },
+    galaxy_cem: { f: 'GALAXY_01', a: 1, t: 'Vérification de conformité — compatibilité électromagnétique (2 pages) — modèle GALAXY G-ONE', o: 'Intertek Testing Services Shenzhen Ltd.', d: '2024-09-18', n: 'EN IEC 55014-1:2021 ; EN IEC 61000-3-2 ; EN 61000-3-3 ; EN IEC 55014-2:2021' },
+    hbar_cb: { f: 'HBAR_01', a: 1, t: 'Certificat d\'essai CB (IECEE) — OlyLife H+ Bar, modèle YJ-2308', o: 'Intertek Testing Services Singapore', d: '2024-08-29', n: 'IEC 60335-2-108:2008 ; IEC 60335-1:2010 + A1:2013 + A2:2016' },
+    a9_cb: { f: 'A9_01', a: 1, t: 'Certificat d\'essai CB (IECEE) — OlyLife A9 Smart Anion BamaAir, modèle ZMY-A9', o: 'Intertek Testing Services Singapore', d: '2024-07-24', n: 'IEC 60335-2-65:2002 + A1:2008 + A2:2015 ; IEC 60335-1:2010 + A1:2013 + A2:2016 ; IEC 62368-1:2014' },
+    a9_lvd: { f: 'A9_02', a: 1, t: 'Vérification de conformité — sécurité électrique (directive basse tension 2014/35/UE) — modèle ZMY-A9', o: 'Intertek Testing Services Shenzhen Ltd.', d: '2024-07-11', n: 'EN 60335-1 ; EN 60335-2-65 ; EN 62233' }
+  }
+};
+var CERT_QUAL = { dist: ['Distributeur indépendant OlyLife', 'Distributrice indépendante OlyLife'], client: ['Client OlyLife', 'Cliente OlyLife'], asso: ['Membre de l\'association Water Life High Tech', 'Membre de l\'association Water Life High Tech'] };
+function certEsc(v) { return String(v === undefined || v === null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function certDateFr(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); if (!m) return String(s || '');
+  var M = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  return (+m[3] === 1 ? '1er' : String(+m[3])) + ' ' + M[+m[2] - 1] + ' ' + m[1];
+}
+function certTxt_(v, n) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 120); }
+// Nettoie les données saisies (mêmes règles dans l'application et sur le serveur)
+function certNorm(d) {
+  d = d || {}; var s = d.sig || {}, de = d.dest || {};
+  var apps = CERT_CAT.apps.filter(function (a) { return (d.apps || []).indexOf(a.id) >= 0; });
+  var permis = {}; apps.forEach(function (a) { a.docs.forEach(function (k) { permis[k] = 1; }); });
+  var docs = (d.docs || []).filter(function (k, i, t) { return permis[k] && t.indexOf(k) === i; });
+  return {
+    sig: { civ: s.civ === 'Mme' ? 'Mme' : s.civ === 'M' ? 'M' : '', nom: certTxt_(s.nom, 80), qual: CERT_QUAL[s.qual] ? s.qual : 'dist', ea: certTxt_(s.ea, 20).toUpperCase(),
+      adresse: certTxt_(s.adresse, 140), ville: certTxt_(s.ville, 60), pays: certTxt_(s.pays, 40), tel: certTxt_(s.tel, 30), email: certTxt_(s.email, 80).toLowerCase() },
+    dest: { nom: certTxt_(de.nom, 120), adresse: certTxt_(de.adresse, 160) },
+    lieu: certTxt_(d.lieu, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '')) ? d.date : '', ref: certTxt_(d.ref, 80),
+    apps: apps.map(function (a) { return a.id; }), docs: docs
+  };
+}
+function certObjet(d) {
+  var apps = CERT_CAT.apps.filter(function (a) { return d.apps.indexOf(a.id) >= 0; }), usine = apps.some(function (a) { return !!a.usine; });
+  return (apps.length > 1 ? 'Appareils' : 'Appareil') + ' OlyLife ' + apps.map(function (a) { return a.nom.replace(/\s*\(.*\)$/, ''); }).join(' / ')
+    + ' – Identification du fabricant' + (usine ? ' et du site de production' : '') + ' – Transmission des certificats';
+}
+// Renvoie le HTML complet (A4) de la lettre — sert à l'aperçu dans l'application et au PDF fabriqué par le serveur
+function certLettre(d) {
+  d = certNorm(d);
+  var s = d.sig, fem = s.civ === 'Mme', q = CERT_QUAL[s.qual][fem ? 1 : 0], ql = q.charAt(0).toLowerCase() + q.slice(1);
+  var apps = CERT_CAT.apps.filter(function (a) { return d.apps.indexOf(a.id) >= 0; }), allege = false;
+  var P = function (t, st) { return '<p style="margin:0 0 9px;text-align:justify;' + (st || '') + '">' + t + '</p>'; };
+  var nomS = certEsc(s.nom || '……………………………');
+  var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + certEsc('Lettre d\'accompagnement — ' + certObjet(d)) + '</title></head>'
+    + '<body style="font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;line-height:1.42;color:#111;margin:0">'
+    + '<div style="max-width:720px;margin:0 auto;padding:6px 4px">';
+  // En-tête : expéditeur (le signataire)
+  h += '<div style="font-size:13.5pt;font-weight:bold">' + nomS + '</div>'
+    + '<div>' + certEsc(q) + (s.ea ? ' – ID membre ' + certEsc(s.ea) : '') + '</div>'
+    + (s.adresse ? '<div>' + certEsc(s.adresse) + '</div>' : '')
+    + ((s.ville || s.pays) ? '<div>' + certEsc([s.ville, s.pays].filter(Boolean).join(', ')) + '</div>' : '')
+    + ((s.tel || s.email) ? '<div>' + [s.tel ? 'Tél. : ' + certEsc(s.tel) : '', s.email ? 'E-mail : ' + certEsc(s.email) : ''].filter(Boolean).join(' &nbsp;·&nbsp; ') + '</div>' : '');
+  // Destinataire, lieu et date
+  h += '<table style="width:100%;border-collapse:collapse;margin:20px 0 16px"><tr><td style="width:42%"></td><td style="text-align:left">'
+    + '<div>À l\'attention de : <b>' + certEsc(d.dest.nom || '……………………………………') + '</b></div>'
+    + (d.dest.adresse ? '<div>' + certEsc(d.dest.adresse) + '</div>' : '')
+    + '<div style="margin-top:8px">' + certEsc(d.lieu || '……………') + ', le ' + certEsc(d.date ? certDateFr(d.date) : '…… / …… / 20……') + '</div></td></tr></table>';
+  h += P('<b>Objet : ' + certEsc(certObjet(d)) + '</b>', 'text-align:left') + (d.ref ? P('Réf. : ' + certEsc(d.ref), 'text-align:left') : '');
+  h += P('Madame, Monsieur,', 'margin-top:12px');
+  h += P('Je soussigné' + (fem ? 'e' : '') + ' ' + nomS + ', ' + certEsc(ql) + (s.ea ? ' (ID membre ' + certEsc(s.ea) + ')' : '')
+    + (s.ville ? ', établi' + (fem ? 'e' : '') + ' à ' + certEsc(s.ville) + (s.pays ? ' (' + certEsc(s.pays) + ')' : '') : '')
+    + ', vous transmets ci-joint les certificats relatifs ' + (apps.length > 1 ? 'aux appareils OlyLife désignés ci-dessous' : 'à l\'appareil OlyLife désigné ci-dessous')
+    + ' et vous communique les informations d\'identification qui y figurent.');
+  apps.forEach(function (a) {
+    var ds = a.docs.filter(function (k) { return d.docs.indexOf(k) >= 0; });
+    var L = function (l, v) { return '<tr><td style="vertical-align:top;padding:3px 8px 3px 0;width:31%;color:#444">' + l + '</td><td style="vertical-align:top;padding:3px 0">' + v + '</td></tr>'; };
+    h += '<div style="border:1px solid #bbb;border-left:4px solid #1B6B3A;padding:8px 12px;margin:10px 0 12px;page-break-inside:avoid">'
+      + '<div style="font-weight:bold;font-size:11.5pt;margin-bottom:4px">' + certEsc(a.nom) + ' — modèle ' + certEsc(a.modele) + '</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:10pt">'
+      + L('Fabricant (titulaire des certificats)', certEsc(CERT_OLYMIDO))
+      + L('Site de production', a.usine ? '<b>' + certEsc(a.usine) + '</b><br><i>Source : ' + certEsc(a.usineSrc) + ', sur lesquels il figure en clair.</i>'
+        : 'Non mentionné sur les copies dont je dispose. Je peux en faire la demande auprès de la société OlyLife.')
+      + L('Documents joints', ds.length ? '<ul style="margin:0;padding-left:16px">' + ds.map(function (k) {
+          var x = CERT_CAT.docs[k]; if (x.a) allege = true;
+          return '<li style="margin:0 0 3px">' + certEsc(x.t) + ' — ' + certEsc(x.o) + (x.d ? ', ' + certEsc(certDateFr(x.d)) : '') + (x.n ? '<br><span style="color:#555">Normes : ' + certEsc(x.n) + '</span>' : '') + '</li>';
+        }).join('') + '</ul>' : 'aucun document joint pour cet appareil')
+      + '</table></div>';
+  });
+  h += P('Les certificats joints sont les documents que la société OlyLife met à la disposition de ses distributeurs ; je les transmets tels que reçus, sans aucune modification de leur contenu'
+    + (allege ? ' (certains fichiers ont seulement été allégés pour permettre leur envoi par e-mail)' : '') + '. Certaines mentions (références, coordonnées du titulaire ou du site de production) y ont été masquées par la société elle-même avant diffusion.');
+  h += P('La présente lettre est une déclaration établie sous ma seule responsabilité. Elle ne se substitue pas aux certificats originaux et n\'engage ni la société OlyLife ni les organismes qui ont délivré ces documents. Si votre procédure requiert des exemplaires complets non masqués, je vous remercie de me l\'indiquer : j\'en ferai la demande auprès de la société OlyLife.');
+  h += P('Je reste à votre disposition pour tout complément d\'information.');
+  h += P('Veuillez agréer, Madame, Monsieur, l\'expression de mes salutations distinguées.');
+  h += '<table style="width:100%;border-collapse:collapse;margin-top:16px;page-break-inside:avoid"><tr><td style="width:50%"></td><td>'
+    + '<div style="font-weight:bold">' + nomS + '</div><div>' + certEsc(q) + (s.ea ? ' – ID ' + certEsc(s.ea) : '') + '</div>'
+    + '<div style="margin-top:10px;color:#555">Signature :</div><div style="height:58px"></div></td></tr></table>';
+  h += '<div style="margin-top:14px;border-top:1px solid #ccc;padding-top:6px;font-size:8pt;color:#666">Lettre établie avec l\'outil de gestion de l\'association Water Life High Tech (association loi 1901 – RNA W751266386), indépendante de la société OlyLife.</div>';
+  return h + '</div></body></html>';
+}
+// Message de l'e-mail d'envoi (texte verrouillé lui aussi)
+function certMailHtml(d) {
+  d = certNorm(d); var s = d.sig, fem = s.civ === 'Mme', q = CERT_QUAL[s.qual][fem ? 1 : 0];
+  var apps = CERT_CAT.apps.filter(function (a) { return d.apps.indexOf(a.id) >= 0; });
+  var P = function (t) { return '<p style="margin:0 0 12px">' + t + '</p>'; };
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#111;max-width:600px">'
+    + P('Madame, Monsieur,')
+    + P('Veuillez trouver ci-joint :')
+    + '<ol style="margin:0 0 12px;padding-left:22px"><li>ma lettre d\'accompagnement, qui indique le nom et l\'adresse du fabricant' + (apps.some(function (a) { return a.usine; }) ? ' ainsi que ceux du site de production' : '') + ' ;</li>'
+    + '<li>' + (d.docs.length > 1 ? 'les ' + d.docs.length + ' documents de certification' : 'le document de certification') + ' ' + (apps.length > 1 ? 'des appareils' : 'de l\'appareil') + ' OlyLife ' + certEsc(apps.map(function (a) { return a.nom.replace(/\s*\(.*\)$/, ''); }).join(', ')) + ', tels que la société OlyLife les fournit, sans modification de leur contenu.</li></ol>'
+    + P('Sur certains de ces documents, des mentions apparaissent masquées ; ma lettre a pour objet de vous communiquer les informations correspondantes. Si votre procédure requiert des exemplaires non masqués, je vous remercie de me l\'indiquer : j\'en ferai la demande auprès de la société OlyLife.')
+    + P('Je reste à votre disposition pour tout complément.')
+    + P('Veuillez agréer, Madame, Monsieur, l\'expression de mes salutations distinguées.')
+    + P('<b>' + certEsc(s.nom) + '</b><br>' + certEsc(q) + (s.ea ? ' – ID ' + certEsc(s.ea) : '') + (s.ville ? '<br>' + certEsc([s.ville, s.pays].filter(Boolean).join(', ')) : '') + (s.tel ? '<br>' + certEsc(s.tel) : '') + (s.email ? '<br>' + certEsc(s.email) : ''))
+    + '<div style="font-size:11px;color:#888;border-top:1px solid #ddd;padding-top:8px;margin-top:16px">Envoyé pour le compte de ' + certEsc(s.nom) + ' depuis l\'outil de gestion de l\'association Water Life High Tech. Pour lui écrire, répondez simplement à cet e-mail.</div></div>';
+}
+// Liste des certificats déposés (l'identifiant Drive n'est transmis qu'aux administrateurs)
+function certPublic_(db, user) {
+  var o = {}, s = (db.config && db.config.certificats) || {};
+  Object.keys(s).forEach(function (k) {
+    if (!CERT_CAT.docs[k] || !s[k] || !s[k].fid) return;
+    o[k] = { t: s[k].taille || 0, le: String(s[k].le || '').slice(0, 10), nom: s[k].nom || '' };
+    if (user && user.role === 'admin') o[k].fid = s[k].fid;
+  });
+  return o;
 }
 var TEM_APPS_ = ['Tera-P90+', 'Tera-P90', 'Vitality Wand', 'Galaxy G1-MAX', 'Galaxy G-One', 'Shaken Massager', 'Frost Age', 'Revitaluxe', 'Bama Air', 'SkyLine', 'SpringWater'];
 function temCle_() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', u = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), s = ''; for (var i = 0; i < 16; i++) s += a.charAt(parseInt(u.substr(i * 2, 2), 16) % a.length); return s; }
