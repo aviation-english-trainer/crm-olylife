@@ -2824,7 +2824,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.85 · 17/12';
+var APP_VERSION='v3.86 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -2851,6 +2851,7 @@ var DROITS_DEF=[
   {k:'importer',l:'Imports (BO OlyLife, fichiers)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'stock',l:'Stock de machines (remises immédiates)',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
   {k:'identifiants',l:'Voir les pièces d\'identité en clair',d:{admin:1,gestionnaire:0,referent:0,comite:0}},
+  {k:'suiviClients',l:'Suivi client de ses filleuls : remercier après la commande, kit de bienvenue, messages du suivi (pas la logistique)',d:{admin:1,gestionnaire:1,referent:1,comite:0}},
   {k:'inscrireOly',l:'Créer le compte OlyLife de ses filleuls (formulaire BO : mot de passe souhaité et pièce d\'identité, consultations tracées)',d:{admin:1,gestionnaire:1,referent:1,comite:0}},
   {k:'formInscription',l:'Formulaire d\'inscription public (QR code / lien)',d:{client:1}},
   {k:'formDecouverte',l:'Formulaire découverte (1 minute)',d:{client:1}},
@@ -11075,7 +11076,7 @@ function fcSteps(c){
 }
 function fcBuild(c){
   var box=document.getElementById('fc-cockpit'),root=document.getElementById('om-b');if(!box||!root)return;
-  var isRef=ROLE()==='referent',acts=[];
+  var isRef=ROLE()==='referent'&&!suiviClient(c),acts=[];   // v3.86 — le référent agit sur ses filleuls
   try{acts=computeActions().filter(function(a){return(a.c._real||a.c).id===c.id;});}catch(e){}
   if(c.rappel&&c.rappel.date){var dr=diffD(c.rappel.date);if(dr!==null&&dr<=3)acts.push({c:c,key:'@rappel',type:'Rappel',label:'⏰ Rappel'+(c.rappel.heure?' à '+c.rappel.heure:'')+(c.rappel.texte?' — '+c.rappel.texte:''),diff:dr});}
   var manque=[];try{manque=resManqueX(c);}catch(e){}
@@ -11870,7 +11871,7 @@ function msgMerci(c,devs){
   return renderTpl(tplText('commande_merci'),v);
 }
 function merciHtml(c){
-  if(!can('messagesGroupe'))return'';
+  if(!can('messagesGroupe')&&!(ROLE()==='referent'&&suiviClient(c)))return'';
   if(!(c.numCommande||(c.produits&&c.produits.length)||c.etape==='Client'))return'';
   var pre=devKeysOf(c),done=c.actions&&c.actions.merci&&c.actions.merci.done;
   var chips=DEV_RX.map(function(d){return'<label class="ochk-row" style="font-size:13px"><input type="checkbox" class="mc-dev" data-k="'+esc(d[0])+'"'+(pre.indexOf(d[0])>=0?' checked':'')+'><span>'+esc(d[0])+'</span></label>';}).join('');
@@ -12223,6 +12224,8 @@ function inscrLead(c){
 // v3.80 — le référent crée aussi le compte OlyLife de ses filleuls (demande reçue par son lien, ou fiche de son équipe)
 function peutInscrire(c){var r=ROLE();if(IS_SUPER()||r==='admin'||r==='gestionnaire')return true;if(r!=='referent'||!can('inscrireOly')||!c)return false;
   var l=inscrLead(c),tg=(USER&&USER.tags)||[];return!!((l&&l.userId===USER.id)||c.createdBy===PARTNER_NOM()||suivisDe(c).indexOf(PARTNER_NOM())>=0||[c.refere].concat(c.ctags||[]).some(function(t){return t&&tg.indexOf(t)>=0;}));}
+// v3.86 — le référent fait le suivi client de SES filleuls (remerciement, premières infos, kit, messages du cockpit)
+function suiviClient(c){if(ROLE()!=='referent')return true;return!!c&&can('suiviClients')&&(estMonContact(c)||peutInscrire(c));}
 function inscrBox(c){
   if(!peutInscrire(c))return'';
   if(c.memberIdOlyLife||c.numCommande)return'';
