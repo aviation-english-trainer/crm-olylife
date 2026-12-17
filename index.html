@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.5 · 17/12';
+var APP_VERSION='v3.88.6 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5593,14 +5593,16 @@ function recoAnimJouer(fin,sonVers){
 }
 function recoVideoMime(son){var l=(son?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4;codecs=avc3,mp4a.40.2','video/mp4;codecs=avc3,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:[]).concat(['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4;codecs=avc3','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']);for(var i=0;i<l.length;i++){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(l[i]))return l[i];}catch(e){}}return'';}
 // v3.88.4 — vidéo MP4 fabriquée image par image (WebCodecs + mp4-muxer, lib/mp4-muxer.js) : MP4 partout, même sur Android ; sinon enregistrement d'écran
+// v3.88.6 — la vidéo commence par l'image finie (≈ 0,3 s) : c'est elle que WhatsApp montre en aperçu
+var RECO_COUV=.3;
 function recoMp4Ok(){return!!(window.VideoEncoder&&window.VideoFrame&&window.OfflineAudioContext);}
 function recoMuxer(){if(window.Mp4Muxer)return Promise.resolve();return new Promise(function(res,rej){var s=document.createElement('script');s.src='lib/mp4-muxer.js?v=522';s.onload=function(){window.Mp4Muxer?res():rej('muxer');};s.onerror=function(){rej('muxer');};document.head.appendChild(s);});}
 function recoVideoMp4(prog){
-  var W=1080,H=1350,FPS=30,D=RECO_ANIM_D+.5,N=Math.round(D*FPS),SR=48000,err=null,vcfg=null,acfg=null,buf=null;
+  var W=1080,H=1350,FPS=30,D=RECO_ANIM_D+.5+RECO_COUV,N=Math.round(D*FPS),SR=48000,err=null,vcfg=null,acfg=null,buf=null;
   var essaiV=function(l){if(!l.length)return Promise.reject('codec');var c={codec:l[0],width:W,height:H,bitrate:6000000,framerate:FPS};return VideoEncoder.isConfigSupported(c).then(function(r){return r.supported?c:essaiV(l.slice(1));},function(){return essaiV(l.slice(1));});};
   var essaiA=function(l){if(!l.length||!window.AudioEncoder||!window.AudioData)return Promise.resolve(null);var c={codec:l[0],sampleRate:SR,numberOfChannels:2,bitrate:128000};return AudioEncoder.isConfigSupported(c).then(function(r){return r.supported?c:essaiA(l.slice(1));},function(){return essaiA(l.slice(1));});};
   return recoMuxer().then(function(){return essaiV(['avc1.640028','avc1.4d0028','avc1.420028','avc1.640032','avc1.42E032']);}).then(function(v){vcfg=v;
-    if(!RECO.son)return null;return essaiA(['mp4a.40.2','opus']).then(function(a){if(!a)throw'son';acfg=a;var oc=new OfflineAudioContext(2,Math.ceil(SR*D),SR);recoSon(oc,oc.destination,0);return oc.startRendering().then(function(b){buf=b;RECO._master=null;});});
+    if(!RECO.son)return null;return essaiA(['mp4a.40.2','opus']).then(function(a){if(!a)throw'son';acfg=a;var oc=new OfflineAudioContext(2,Math.ceil(SR*D),SR);recoSon(oc,oc.destination,RECO_COUV);return oc.startRendering().then(function(b){buf=b;RECO._master=null;});});
   }).then(function(){
     var muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:acfg?{codec:acfg.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:SR}:undefined,fastStart:'in-memory'});
     var ve=new VideoEncoder({output:function(ch,m){muxer.addVideoChunk(ch,m);},error:function(e){err=e;}});ve.configure(vcfg);
@@ -5608,7 +5610,7 @@ function recoVideoMp4(prog){
     return new Promise(function(res,rej){
       (function lot(){
         if(err){rej(err);return;}
-        var fin=Math.min(N,i+6);for(;i<fin;i++){recoRender(cx,Math.min(i/FPS,RECO_ANIM_D));var fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});ve.encode(fr,{keyFrame:i%60===0});fr.close();}
+        var fin=Math.min(N,i+6);for(;i<fin;i++){var tt=i/FPS;recoRender(cx,tt<RECO_COUV?null:Math.min(tt-RECO_COUV,RECO_ANIM_D));var fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});ve.encode(fr,{keyFrame:i%60===0});fr.close();}
         if(prog)prog(Math.round(i/N*90));
         if(i<N){setTimeout(lot,ve.encodeQueueSize>8?30:0);return;}
         ve.flush().then(function(){
@@ -5642,7 +5644,8 @@ function recoVideoRec(){
   rec.ondataavailable=function(e){if(e.data&&e.data.size)ch.push(e.data);};
   rec.onstop=function(){var ty=mt.split(';')[0];recoVideoPrete(new Blob(ch,{type:ty}),ty,!!sonVers);};
   if(st)st.textContent='🎬 Enregistrement de l\'animation… ('+RECO_ANIM_D+' s)';
-  rec.start(250);recoAnimJouer(function(){setTimeout(function(){try{rec.stop();}catch(e){}},400);},sonVers);
+  try{recoRender(cv.getContext('2d'),null);}catch(e){}
+  rec.start(250);setTimeout(function(){recoAnimJouer(function(){setTimeout(function(){try{rec.stop();}catch(e){}},400);},sonVers);},RECO_COUV*1000);
 }
 // Vidéo prête : un bouton « Envoyer » (le partage doit partir d'un toucher, sinon le téléphone le refuse)
 function recoVideoPrete(b,ty,son,dejaEssaye){
@@ -5682,7 +5685,13 @@ function recoVidDl(){var v=RECO._vid;if(!v)return;recoDl(v.b,v.nom);oT('⬇️ V
 function recoVidPartager(){
   var v=RECO._vid;if(!v)return;var t=recoTexte();
   if(navigator.canShare&&navigator.canShare({files:[v.f]})){navigator.share({files:[v.f],text:t}).catch(function(e){if(e&&e.name==='AbortError')return;recoDl(v.b,v.nom);copyTxt(t);});return;}
-  recoDl(v.b,v.nom);copyTxt(t);oT('🎬 Vidéo enregistrée et 📋 message copié : joignez la vidéo dans WhatsApp','s');
+  recoDl(v.b,v.nom);copyTxt(t);
+  // ordinateur : le navigateur ne peut pas déposer la vidéo dans WhatsApp lui-même → on ouvre la conversation, il reste à y glisser la vidéo
+  var p=RECO.pers.find(function(x){return x.cid;}),c=p&&OC.find(function(x){return x.id===p.cid;}),num=c&&String(c.tel||'').replace(/\D/g,'');
+  secuModal('oreco-wa','<div style="font-weight:700;font-size:16px;margin-bottom:6px">🎬 Vidéo enregistrée</div>'
+    +'<div style="font-size:13.5px;line-height:1.55">Ce navigateur ne peut pas la déposer seul dans WhatsApp. En 2 gestes :<ol style="margin:8px 0 0;padding-left:20px"><li>ouvrez la conversation'+(num?' de <b>'+esc(c.prenom||c.nom||'')+'</b> (bouton ci-dessous)':' dans WhatsApp')+' ;</li><li><b>glissez</b> le fichier <b>'+esc(v.nom)+'</b> (dans vos Téléchargements) dans la conversation, ou 📎 → Photos et vidéos.</li></ol><div style="margin-top:8px;color:var(--t2)">📋 Le message de félicitations est copié : collez-le (Ctrl/⌘ + V) en légende.</div></div>'
+    +'<div style="display:flex;gap:8px;margin-top:14px">'+(num?'<button class="ob bwa" style="flex:1;font-weight:700" onclick="window.open(\'https://web.whatsapp.com/send?phone='+num+'\',\'_blank\');var m=document.getElementById(\'oreco-wa\');if(m)m.remove()">💬 Ouvrir WhatsApp</button>':'<button class="ob bwa" style="flex:1;font-weight:700" onclick="window.open(\'https://web.whatsapp.com/\',\'_blank\');var m=document.getElementById(\'oreco-wa\');if(m)m.remove()">💬 Ouvrir WhatsApp</button>')
+    +'<button class="ob bgh" style="flex:1" onclick="var m=document.getElementById(\'oreco-wa\');if(m)m.remove()">OK</button></div>');
 }
 function recoDl(b,nom){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nom;document.body.appendChild(a);a.click();a.remove();}
 function recoProgTxt(){
