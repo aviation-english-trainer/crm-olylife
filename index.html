@@ -1538,7 +1538,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
             <div class="ofg1" id="u-gests-wrap"><label class="ofl">Rattaché au(x) gestionnaire(s) — cochez, puis désignez celui qui apparaît par défaut</label><div id="u-gests" style="display:flex;flex-wrap:wrap;gap:8px"></div><div style="font-size:11px;color:var(--t3);margin-top:4px">Le gestionnaire voit ce référent, ses contacts et ses demandes ; il reçoit aussi ses alertes « nouvelle demande ».</div></div>
             <div class="ofg2" style="gap:10px"><div><label class="ofl">Téléphone / WhatsApp</label><input type="tel" class="ofc" id="u-tel" placeholder="+33 6 00 00 00 00"></div><div><label class="ofl">E-mail (profil)</label><input type="email" class="ofc" id="u-email" placeholder="prenom@gmail.com"></div></div>
             <div class="ofg1"><label class="ofl">Tags référent associés (séparés par des virgules)</label><input type="text" class="ofc" id="u-tags" list="ref-list" placeholder="Sophie"></div>
-            <div class="ofg1" id="u-scope-wrap"><label class="ofl">Périmètre (gestionnaire)</label><select class="ofc" id="u-scope"><option value="equipes">Voit ses contacts, ceux de ses référents et de ses équipes (recommandé)</option><option value="tout">Exception : voit tous les contacts du CRM</option></select></div>
+            <div class="ofg1" id="u-scope-wrap"><label class="ofl">Périmètre (gestionnaire)</label><select class="ofc" id="u-scope"><option value="equipes">Voit ses contacts, ceux de ses référents et de ses équipes (recommandé)</option><option value="tout">Exception : voit tous les contacts du CRM</option></select><label class="ofl" style="margin-top:8px">Autres noms utilisés (ancien nom, nom d'épouse… séparés par des virgules)</label><input type="text" class="ofc" id="u-alias" placeholder="Ex. ancien nom de famille"><div style="font-size:11px;color:var(--t3);margin-top:4px">Les référents rattachés sous l'un de ces noms restent rattachés à ce gestionnaire.</div></div>
             <div class="ofg1"><label class="ofl">Code d'accès</label>
               <div style="display:flex;gap:8px"><input type="text" class="ofc" id="u-code" placeholder="A7K2MN" style="flex:1;font-family:monospace;letter-spacing:2px"><button class="ob bgh" onclick="oGenCode()" type="button">🎲</button></div>
             </div>
@@ -2713,7 +2713,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     if(i%2===0)c.evenements=[{id:'ev_demo1',statut:i%4===0?'inscrit':'invite',profil:i%3===0?'sante':'part',canal:i%5===0?'mail':'wa',par:c.suiviPar,le:d(4),env:{invitation:{le:d(4),par:c.suiviPar,canal:'wa'}}}];
     else if(i%3===0)c.evenements=[{id:'ev_demo2',statut:'invite',profil:'affaires',canal:'wa',par:c.suiviPar,le:d(1)}];
   });
-  var CFGD={evenements:[EV1,EV2],srv:'3.78',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
+  var CFGD={evenements:[EV1,EV2],srv:'3.79',referents:['Julie BERNARD','Marc DUBOIS','Dr Claire LEROY'],suiveurs:['Jean-Charles','Sophie MARTIN','Karim BENALI'],stocks:[],ressources:{},equipe:EQUIPE.map(function(u){return{id:u.id,nom:u.nom,role:u.role,tel:u.tel,tags:u.tags};}),sessionJours:30,secu:{verif:true,pin:false,alertes:true},params:{},essais:[],annonce:null,leadsNew:0};
   var USERS_D=EQUIPE.slice();
   function payload(){
     var cp=function(x){return JSON.parse(JSON.stringify(x));},cfg=cp(CFGD);
@@ -2813,7 +2813,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.78 · 14/12';
+var APP_VERSION='v3.79 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3460,7 +3460,8 @@ function renderUsers(){
         +(isAdm?'<span class="ouser-code">'+esc(u.code||'—')+'</span>':'')
         +(u.tel||u.email?'<span>'+(u.tel?'📱 '+esc(u.tel):'')+(u.tel&&u.email?' · ':'')+(u.email?'✉️ '+esc(u.email):'')+'</span>':'')
         +(hasTag?'<span>🏷 '+esc(u.tags.join(', '))+' · <b>'+nbC+'</b> contact'+(nbC>1?'s':'')+'</span>':'')
-        +(u.role==='gestionnaire'&&u.scope==='tout'?'<span class="obdg bor">périmètre : voit TOUT (exception)</span>':'')+(u.voitComite&&u.role!=='comite'&&!u.comite?'<span class="obdg bgr">👁 comité</span>':'')+((u.role==='referent'||u.role==='comite')&&u.gests&&u.gests.length?'<span class="obdg baq">↳ '+esc(u.gests.join(', '))+'</span>':'')
+        +(u.role==='gestionnaire'&&u.scope==='tout'?'<span class="obdg bor">périmètre : voit TOUT (exception)</span>':'')+(u.voitComite&&u.role!=='comite'&&!u.comite?'<span class="obdg bgr">👁 comité</span>':'')+((u.role==='referent'||u.role==='comite')&&!pend?(function(){var gd=gestsDeRef(u),perdus=(u.gests||[]).filter(function(x){return!USERS.some(function(g){return g.role==='gestionnaire'&&g.actif!==false&&gestEst(g,x);});});
+          return(gd.length?'<span class="obdg baq" title="Reçoivent ses nouvelles demandes et ses alertes">📥 → '+esc(gd.map(function(g){return g.nom;}).join(', '))+'</span>':'<span class="obdg bor" title="Ses demandes n\'arrivent que chez lui/elle et chez l\'administrateur">⚠️ aucun gestionnaire ne reçoit ses demandes</span>')+(perdus.length?'<span class="obdg bor">⚠️ « '+esc(perdus.join(', '))+' » : gestionnaire introuvable</span>':'');})():'')
         +(hasDigest?'<span class="ouser-digest-pill" title="'+esc(u.digestEmail)+'">📧 Résumé à '+esc(u.digestHeure)+' → '+esc(u.digestEmail)+'</span>':'<span style="color:var(--t3)">📭 résumé quotidien non configuré</span>')
         +(pend?'<span class="obdg bor">⏳ En attente d\'approbation'+(u.proposePar?' · proposé par '+esc(u.proposePar):'')+'</span>':(u.actif===false?'<span style="color:#C0392B;font-weight:600">⏸ Désactivé</span>':''))
       +'</div>'
@@ -3561,7 +3562,7 @@ function oUserEdit(i){
   document.getElementById('u-role').value=u.role||'referent';
   document.getElementById('u-tel').value=u.tel||'';document.getElementById('u-email').value=u.email||'';
   document.getElementById('u-scope').value=u.scope==='tout'?'tout':'equipes';document.getElementById('u-comite').checked=!!u.comite;document.getElementById('u-voitcomite').checked=!!u.voitComite;document.getElementById('u-nompublic').checked=u.nomPublic===undefined?u.role!=='comite':!!u.nomPublic;oUserGests(u.gests||(u.proposePar?[u.proposePar]:[]),u.gestDefaut||'');oUserRoleUi();
-  document.getElementById('u-tags').value=(u.tags||[]).join(', ');
+  document.getElementById('u-tags').value=(u.tags||[]).join(', ');var ual=document.getElementById('u-alias');if(ual)ual.value=(u.alias||[]).join(', ');
   document.getElementById('u-code').value=u.code||'';
   document.getElementById('u-actif').checked=u.actif!==false;
   document.getElementById('u-digest-email').value=u.digestEmail||'';
@@ -3573,12 +3574,19 @@ function oUserEdit(i){
   var f=document.getElementById('eq-user-form');f.style.display='block';
   setTimeout(function(){f.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
+// v3.79 — rattachement référent → gestionnaire : même règle que le serveur (nom exact, majuscules/accents, identifiant, anciens noms)
+function gNorm(x){return normStr(x).replace(/[^A-Z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();}
+function gestEst(g,x){x=String(x||'');if(!x||!g)return false;if(x===g.id||x===g.nom)return true;var n=gNorm(x);return!!n&&(n===gNorm(g.nom)||(g.alias||[]).some(function(a){return gNorm(a)===n;}));}
+function gestCanon(x){var g=USERS.filter(function(u){return u.role==='gestionnaire'&&gestEst(u,x);})[0];return g?g.nom:x;}
+function refsDeGest(g){var gt=g.tags||[];return USERS.filter(function(u){if(!u||u.id===g.id||u.role==='admin'||u.role==='gestionnaire'||u.pending)return false;if(u.gests&&u.gests.length)return u.gests.some(function(x){return gestEst(g,x);});if(u.proposePar&&gestEst(g,u.proposePar))return true;return(u.tags||[]).some(function(t){return gt.indexOf(t)>=0;});});}
+function gestsDeRef(u){return USERS.filter(function(g){return g.role==='gestionnaire'&&g.actif!==false&&!g.pending&&refsDeGest(g).some(function(r){return r.id===u.id;});});}
 function oUserGests(sel,def){
   var box=document.getElementById('u-gests');if(!box)return;var me=val('u-nom');
   var gs=USERS.filter(function(u){return u.role==='gestionnaire'&&u.actif!==false&&u.nom!==me;}).map(function(u){return u.nom;});
-  sel=sel||[];if(def===undefined)def=U_GDEF;U_GDEF=def||sel[0]||'';
+  sel=(sel||[]).map(gestCanon);if(def)def=gestCanon(def);var perdus=sel.filter(function(n){return gs.indexOf(n)<0;});
+  if(def===undefined)def=U_GDEF;U_GDEF=def||sel[0]||'';
   box.innerHTML=gs.length?gs.map(function(n){var on=sel.indexOf(n)>=0;
-    return'<div style="display:flex;align-items:center;gap:10px;width:100%"><label class="ochk-row" style="margin:0;flex:1"><input type="checkbox" value="'+esc(n)+'"'+(on?' checked':'')+' onchange="oUserGestsSync()"><span>'+esc(n)+'</span></label><label class="ochk-row" style="margin:0;font-size:12px;'+(on?'':'opacity:.35;pointer-events:none')+'"><input type="radio" name="u-gdef" value="'+esc(n)+'"'+(on&&U_GDEF===n?' checked':'')+' onchange="U_GDEF=this.value"><span>par défaut</span></label></div>';}).join(''):'<span style="font-size:12px;color:var(--t3)">Aucun gestionnaire actif.</span>';
+    return'<div style="display:flex;align-items:center;gap:10px;width:100%"><label class="ochk-row" style="margin:0;flex:1"><input type="checkbox" value="'+esc(n)+'"'+(on?' checked':'')+' onchange="oUserGestsSync()"><span>'+esc(n)+'</span></label><label class="ochk-row" style="margin:0;font-size:12px;'+(on?'':'opacity:.35;pointer-events:none')+'"><input type="radio" name="u-gdef" value="'+esc(n)+'"'+(on&&U_GDEF===n?' checked':'')+' onchange="U_GDEF=this.value"><span>par défaut</span></label></div>';}).join('')+(perdus.length?'<div style="width:100%;font-size:12px;color:#A33;background:#FFF1EE;border:1px solid #F3C3B8;border-radius:10px;padding:8px 10px">⚠️ Rattachement à <b>'+esc(perdus.join(', '))+'</b>, qui ne correspond à aucun gestionnaire actif : ses demandes et alertes n\'arrivent chez aucun gestionnaire. Cochez le bon gestionnaire ci-dessus, puis enregistrez.</div>':''):'<span style="font-size:12px;color:var(--t3)">Aucun gestionnaire actif.</span>';
 }
 var U_GDEF='';
 function oUserGestsSync(){var sel=Array.prototype.map.call(document.querySelectorAll('#u-gests input[type=checkbox]:checked'),function(x){return x.value;});if(sel.indexOf(U_GDEF)<0)U_GDEF=sel[0]||'';oUserGests(sel,U_GDEF);}
@@ -3626,7 +3634,8 @@ function oUserSave(){
     gests:role==='referent'||role==='comite'?Array.prototype.map.call(document.querySelectorAll('#u-gests input[type=checkbox]:checked'),function(x){return x.value;}):[],
     gestDefaut:(role==='referent'||role==='comite')?(U_GDEF||''):'',
     nomPublic:(role==='comite'||document.getElementById('u-comite').checked)?document.getElementById('u-nompublic').checked:true,
-    photo:document.getElementById('u-photo').value||''
+    photo:document.getElementById('u-photo').value||'',
+    alias:role==='gestionnaire'?String(val('u-alias')||'').split(',').map(function(x){return x.trim();}).filter(Boolean).slice(0,8):[]
   };
   var calu=(val('u-cal')||'').trim();
   if(calu&&!/^https:\/\/(www\.)?calendly\.com\/.+/i.test(calu)){oT('Le lien Calendly doit commencer par https://calendly.com/','e');return;}

@@ -339,7 +339,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.78';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
+var SRV_VERSION = '3.79';   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
 var SRV_VERSION_372 = '3.72';   // v3.72 — carte d'invitation personnelle (logo, nom, QR), demandes d'accompagnant depuis le billet
@@ -369,10 +369,16 @@ function refsOfGest_(db, g) {
   var gt = g.tags || [];
   return (db.users || []).filter(function (u) {
     if (!u || u.id === g.id || u.role === 'admin' || u.role === 'gestionnaire' || u.pending) return false;
-    if (u.gests && u.gests.length) return u.gests.indexOf(g.nom) >= 0;
-    if (u.proposePar && u.proposePar === g.nom) return true;
+    if (u.gests && u.gests.length) return u.gests.some(function (x) { return gestEst_(g, x); });   // v3.79 — tolère majuscules, accents, identifiant et anciens noms (ex. nom de jeune fille / d'épouse)
+    if (u.proposePar && gestEst_(g, u.proposePar)) return true;
     return (u.tags || []).some(function (t) { return gt.indexOf(t) >= 0; });
   });
+}
+function gestEst_(g, x) {
+  x = String(x || ''); if (!x || !g) return false;
+  if (x === g.id || x === g.nom) return true;
+  var n = norm_(x); if (!n) return false;
+  return n === norm_(g.nom) || (g.alias || []).some(function (a) { return norm_(a) === n; });
 }
 function gestsOfUser_(db, u) {
   return (db.users || []).filter(function (g) { return g && g.role === 'gestionnaire' && g.actif !== false && !g.pending && refsOfGest_(db, g).some(function (r) { return r.id === u.id; }); });
@@ -402,7 +408,7 @@ function payload_(db, user) {
   };
   if (user.role === 'admin') {
     res.users = (db.users || []).map(function (u) {
-      return { id: u.id, nom: u.nom, role: u.role, tags: u.tags || [], code: u.code, actif: u.actif !== false, tel: u.tel || '', email: u.email || '', photo: u.photo || '', digestEmail: u.digestEmail || '', digestHeure: u.digestHeure || '', calendlyUrl: u.calendlyUrl || '', pending: !!u.pending, proposePar: u.proposePar || '', scope: u.scope === 'tout' ? 'tout' : 'equipes', comite: !!u.comite, voitComite: !!u.voitComite, gests: u.gests || [], nomPublic: nomPublicDe_(u), gestDefaut: u.gestDefaut || '', sessions: (db.sessions || []).filter(function (s) { return s.userId === u.id; }).length };
+      return { id: u.id, nom: u.nom, role: u.role, tags: u.tags || [], code: u.code, actif: u.actif !== false, tel: u.tel || '', email: u.email || '', photo: u.photo || '', digestEmail: u.digestEmail || '', digestHeure: u.digestHeure || '', calendlyUrl: u.calendlyUrl || '', pending: !!u.pending, proposePar: u.proposePar || '', scope: u.scope === 'tout' ? 'tout' : 'equipes', comite: !!u.comite, voitComite: !!u.voitComite, gests: u.gests || [], alias: u.alias || [], nomPublic: nomPublicDe_(u), gestDefaut: u.gestDefaut || '', sessions: (db.sessions || []).filter(function (s) { return s.userId === u.id; }).length };
     });
   } else if (user.role === 'gestionnaire') {
     // Vue équipe en lecture : pas de codes d'accès, pas d'emails — v3.14 : lui-même et ses référents seulement (sauf périmètre « tout »)
@@ -1549,8 +1555,27 @@ function doPost(e) {
           gestDefaut: (u.gests || []).indexOf(u.gestDefaut) >= 0 ? u.gestDefaut : '',     // gestionnaire mis en avant quand il y en a plusieurs
           push: (oldU[u.id] && oldU[u.id].push !== undefined) ? oldU[u.id].push : (u.push !== false),   // v3.20 — préférence push conservée côté serveur
           zoomUrl: /^https:\/\/([a-z0-9-]+\.)?zoom\.(us|com)\//i.test(String(u.zoomUrl || '')) ? u.zoomUrl : '',   // v3.23
-          tz: /^[A-Za-z]+\/[A-Za-z_\-+0-9\/]+$/.test(String(u.tz || '')) ? String(u.tz).slice(0, 48) : ''   // v3.54 — fuseau horaire (heure locale dans les invitations)
+          tz: /^[A-Za-z]+\/[A-Za-z_\-+0-9\/]+$/.test(String(u.tz || '')) ? String(u.tz).slice(0, 48) : '',   // v3.54 — fuseau horaire (heure locale dans les invitations)
+          alias: ((oldU[u.id] && oldU[u.id].alias) || []).concat(Array.isArray(u.alias) ? u.alias : []).filter(function (a, i, t) { return a && t.indexOf(a) === i; }).slice(-8)   // v3.79 — anciens noms
         };
+      });
+      // v3.79 — un accès renommé (ex. Isabelle PERROT → Isabelle DAVID) : l'ancien nom est gardé, et les référents qui lui étaient rattachés le restent
+      db.users.forEach(function (u) {
+        var o = oldU[u.id]; if (!o || !o.nom || o.nom === u.nom) return;
+        if (u.alias.indexOf(o.nom) < 0) u.alias.push(o.nom);
+        db.users.forEach(function (x) {
+          if (x.gests && x.gests.length) x.gests = x.gests.map(function (gn) { return gn === o.nom ? u.nom : gn; }).filter(function (a, i, t) { return t.indexOf(a) === i; });
+          if (x.gestDefaut === o.nom) x.gestDefaut = u.nom;
+          if (x.proposePar === o.nom) x.proposePar = u.nom;
+        });
+        adminLog_(db, user.nom, 'accès renommé', o.nom + ' → ' + u.nom);
+      });
+      // v3.79 — rattachements écrits avec une autre orthographe ou un ancien nom : remis au nom exact du gestionnaire
+      var gsAct = db.users.filter(function (g) { return g.role === 'gestionnaire'; });
+      db.users.forEach(function (x) {
+        if (!x.gests || !x.gests.length) return;
+        x.gests = x.gests.map(function (gn) { var g = gsAct.filter(function (y) { return gestEst_(y, gn); })[0]; return g ? g.nom : gn; }).filter(function (a, i, t) { return t.indexOf(a) === i; });
+        if (x.gestDefaut) { var gd = gsAct.filter(function (y) { return gestEst_(y, x.gestDefaut); })[0]; if (gd) x.gestDefaut = gd.nom; }
       });
       // journal d'administration : créations, suppressions, désactivations, codes, rôles
       var newIds = {};
