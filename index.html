@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.2 · 17/12';
+var APP_VERSION='v3.88.3 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5577,7 +5577,7 @@ function recoAnimJouer(fin,sonVers){
   if(RECO.son){try{var ac=recoAC();if(ac)recoSon(ac,sonVers||ac.destination,ac.currentTime+.03);}catch(e){}}else recoSonStop();
   (function f(now){var t=(now-t0)/1000;recoRender(cx,Math.min(t,RECO_ANIM_D));if(t<RECO_ANIM_D)RECO_RAF=requestAnimationFrame(f);else{RECO_RAF=0;if(fin)fin();}})(t0);
 }
-function recoVideoMime(son){var l=(son?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:[]).concat(['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']);for(var i=0;i<l.length;i++){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(l[i]))return l[i];}catch(e){}}return'';}
+function recoVideoMime(son){var l=(son?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4;codecs=avc3,mp4a.40.2','video/mp4;codecs=avc3,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:[]).concat(['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4;codecs=avc3','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']);for(var i=0;i<l.length;i++){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(l[i]))return l[i];}catch(e){}}return'';}
 function recoVideo(){
   if(!RECO.pers.length){oT('Choisissez d\'abord la personne à féliciter','w');return;}if(!recoVerifie())return;
   var cv=document.getElementById('reco-cv'),st=document.getElementById('reco-vid-st'),ac=RECO.son?recoAC():null,mt=recoVideoMime(!!ac);
