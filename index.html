@@ -1946,6 +1946,8 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       </div>
 
       <div class="adm-pane" id="adm-catalogue">
+        <div class="ocard" style="margin-bottom:14px;border:1.5px dashed var(--gold)"><div class="adm-sec"><h4>📜 Certificats produits</h4><div class="hint">Déposez ici, une seule fois, les PDF du pack de certificats (P90_01…, VW_01…, A9_02…). Ils restent privés dans votre Google Drive et servent à la « lettre d'accompagnement + certificats » que chacun peut envoyer.</div>
+          <button class="ob bgold" style="margin-top:8px" onclick="oCertAdmin()">📤 Déposer / gérer les certificats</button></div></div>
         <div class="ocard" style="margin-bottom:14px">
           <div class="adm-sec"><h4>Produits proposés dans les fiches</h4><div class="hint">Un produit par ligne. Le nom avant la parenthèse sert à reconnaître les commandes importées du BO OlyLife (ex. « Tera-P90+ »).</div>
             <div class="adm-f"><textarea id="adm-produits"></textarea></div></div>
@@ -2826,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88 · 17/12';
+var APP_VERSION='v3.88.1 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5233,6 +5235,7 @@ function oCertFrom(cid){
     +'<button class="ob bgh bfull" style="margin-bottom:8px" onclick="document.getElementById(\'ocertq\').remove();oCertOpen(\''+cid+'\',\'sig\')">✍️ '+n+' <b>signe</b> la lettre (ex. un distributeur à l\'étranger)</button>'
     +'<button class="ob bgh bfull" onclick="document.getElementById(\'ocertq\').remove()">Annuler</button>');
 }
+function oCertAdmin(){oCertOpen();setTimeout(function(){var a=document.getElementById('cert-adm'),m=document.getElementById('ocert');if(a&&m)m.scrollTop=a.offsetTop-10;},80);}
 function certClose(){var m=document.getElementById('ocert');if(m)m.remove();CERTS=null;}
 function certData(){var S=CERTS;return{sig:S.sig,dest:S.dest,lieu:S.lieu,date:S.date,ref:S.ref,apps:S.apps,docs:S.docs};}
 function certSel(){var d=certNorm(certData()),st=certStore(),tot=0,manq=[];d.docs.forEach(function(k){if(st[k])tot+=st[k].t||0;else manq.push(k);});return{d:d,tot:tot,manq:manq};}
@@ -5320,7 +5323,7 @@ function certUi(){
 // ── Administrateur : dépôt des certificats (une fois) dans le Drive, fichiers privés ──
 function certAdminHtml(){
   var st=certStore();
-  return'<div style="background:#fff;border:1px dashed var(--gold);border-radius:14px;padding:14px;margin-top:16px"><div style="font-weight:800;font-size:15px">🛠 Certificats déposés (administrateur)</div>'
+  return'<div id="cert-adm" style="background:#fff;border:1px dashed var(--gold);border-radius:14px;padding:14px;margin-top:16px"><div style="font-weight:800;font-size:15px">🛠 Certificats déposés (administrateur)</div>'
     +'<div class="os-note" style="margin:6px 0 8px">Déposez les fichiers du « pack » (P90_01…, VW_01…, A9_02…) : ils sont reconnus par leur nom et rangés, privés, dans votre Google Drive (dossier « CRM OlyLife — Certificats produits »). Jamais sur le site public.</div>'
     +'<label class="ob bgold" style="cursor:pointer;display:inline-flex">📤 Déposer des fichiers PDF<input type="file" accept="application/pdf,.pdf" multiple style="display:none" onchange="certUpload(this.files);this.value=\'\'"></label> <span id="cert-up-st" style="font-size:12.5px;color:var(--t2)"></span>'
     +Object.keys(CERT_CAT.docs).map(function(k){var dd=CERT_CAT.docs[k],dep=st[k];
