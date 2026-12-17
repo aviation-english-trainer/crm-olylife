@@ -2824,7 +2824,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.84 · 17/12';
+var APP_VERSION='v3.85 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -4975,6 +4975,10 @@ function recoUi(){
       +'<label class="ofl" style="margin-top:14px">5. Explication et prochain cap</label>'
       +'<label class="ochk-row"><input type="checkbox" '+(RECO.expl?'checked':'')+' onchange="RECO.expl=this.checked;recoDraw()"><span>Expliquer le rang : <b>'+RECO.rang+' = '+pvFmt(RECO_PV[RECO.rang])+' PV à gauche et '+pvFmt(RECO_PV[RECO.rang])+' PV à droite</b></span></label>'
       +(RECO.pers.length<2?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="ofl">◀ PV à gauche</label><input class="ofc" inputmode="numeric" value="'+(RECO.pvG?pvFmt(RECO.pvG):'')+'" placeholder="ex. 12 450" oninput="RECO.pvG=pvNum(this.value);recoProgMaj();recoDraw()"></div><div><label class="ofl">PV à droite ▶</label><input class="ofc" inputmode="numeric" value="'+(RECO.pvD?pvFmt(RECO.pvD):'')+'" placeholder="ex. 10 800" oninput="RECO.pvD=pvNum(this.value);recoProgMaj();recoDraw()"></div></div>'
+        +'<div style="margin-top:8px;border:1.5px dashed var(--bd);border-radius:12px;padding:10px 12px;background:#fff"><div style="font-size:12.5px;font-weight:600;margin-bottom:6px">📊 Volumes depuis le BO OlyLife</div>'
+          +'<div style="display:flex;flex-wrap:wrap;gap:6px"><label class="ob bgold bsm" style="cursor:pointer">📷 Capture d\'écran<input type="file" accept="image/*" style="display:none" onchange="recoPvShot(this)"></label><button type="button" class="ob bgh bsm" onclick="recoPvPasteBox()">📋 Coller le texte ou l\'image</button></div>'
+          +'<div id="reco-pv-paste" style="display:none;margin-top:8px"><textarea class="ofc" id="reco-pv-ta" rows="4" placeholder="Collez ici (Ctrl+V / ⌘V) : le texte copié sur le BO (Member ID, Region A, Region B…) ou directement la capture d\'écran" onpaste="recoPvOnPaste(event)"></textarea><button type="button" class="ob bgh bsm" style="margin-top:6px" onclick="recoPvTexte(val(\'reco-pv-ta\'))">🔍 Lire</button></div>'
+          +'<div id="reco-pv-st" style="font-size:12px;color:var(--t2);margin-top:6px"></div></div>'
         +'<div id="reco-prog" style="font-size:12.5px;color:var(--t2);margin-top:6px;line-height:1.5">'+recoProgTxt()+'</div>'
         +'<div style="font-size:11.5px;color:var(--t3);margin-top:4px">'+(RECO.pvLe?'Volumes lus le '+fD(String(RECO.pvLe).slice(0,10))+' depuis une capture du BO. ':'')+'📷 Astuce : faites une capture de l\'écran des volumes du BO OlyLife et collez-la dans <b>Importer</b> : les PV gauche / droite se rangent sur la fiche.</div>'
         +'<label class="ochk-row" style="margin-top:6px"><input type="checkbox" '+(RECO.pvShow?'checked':'')+' onchange="RECO.pvShow=this.checked;recoDraw()"><span>Afficher ses volumes et le prochain cap sur l\'image</span></label>':'')
@@ -5080,6 +5084,20 @@ function recoProgTxt(){
   if(nx){var s=RECO_PV[nx];t+='<br>Prochain cap : <b>'+nx+'</b> — '+pvFmt(s)+' PV de chaque côté : encore <b>'+pvFmt(Math.max(0,s-g))+'</b> à gauche et <b>'+pvFmt(Math.max(0,s-d))+'</b> à droite.';}
   else t+='<br>M7 : le plus haut rang du plan.';return t;
 }
+function recoPvPasteBox(){var b=document.getElementById('reco-pv-paste');if(b){b.style.display='block';var t=document.getElementById('reco-pv-ta');if(t)t.focus();}}
+function recoPvSt(t){var e=document.getElementById('reco-pv-st');if(e)e.innerHTML=t;}
+function recoPvShot(inp){var f=inp.files&&inp.files[0];inp.value='';if(f)recoPvFile(f);}
+function recoPvFile(f){recoPvSt('🔎 Lecture de la capture…');ocrFile(f).then(function(t){recoPvTexte(t,true);}).catch(function(e){recoPvSt('⚠️ Capture illisible ('+esc(String(e&&e.message||e))+') — copiez plutôt le texte du BO et collez-le.');});}
+function recoPvOnPaste(ev){var it=(ev.clipboardData&&ev.clipboardData.items)||[];for(var i=0;i<it.length;i++){if(it[i].type&&it[i].type.indexOf('image')===0){var f=it[i].getAsFile();if(f){ev.preventDefault();recoPvFile(f);return;}}}setTimeout(function(){recoPvTexte(val('reco-pv-ta'));},30);}
+function recoPvTexte(t,ocr){
+  var pv=pvParse(t||'');if(!pv.g&&!pv.d){recoPvSt('⚠️ Aucun volume trouvé'+(ocr?' sur la capture':'')+' : il faut les lignes « Region A » et « Region B » (ou gauche / droite) avec leurs PV.');return;}
+  RECO.pvG=pv.g;RECO.pvD=pv.d;RECO.pvLe=new Date().toISOString();RECO.pvShow=true;
+  var p0=RECO.pers[0],c=p0&&p0.cid?OC.find(function(x){return x.id===p0.cid;}):null,avert='';
+  if(pv.ea&&c&&c.memberIdOlyLife&&!allEAs(c).some(function(e){return String(e).toUpperCase()===pv.ea;}))avert='<br>⚠️ La capture concerne <b>'+esc(pv.ea)+'</b>, pas '+esc(allEAs(c).join(', '))+' : vérifiez qu\'il s\'agit bien de la bonne personne.';
+  if(!RECO.pers.length&&pv.ea){var w=OC.find(function(x){return allEAs(x).some(function(e){return String(e).toUpperCase()===pv.ea;});});if(w)recoAdd({cid:w.id,nom:recoNm(w),prenom:recoPrenom(w),photo:w.photo||''},true);}
+  var r=rangDePV(pv.g,pv.d);if(r&&RANG_ORD(r)>RANG_ORD(RECO.rang))RECO.rang=r;
+  recoUi();recoPvSt('✅ Lu'+(pv.ea?' pour '+esc(pv.ea):'')+' : <b>'+pvFmt(pv.g)+' PV</b> à gauche (Region A) · <b>'+pvFmt(pv.d)+' PV</b> à droite (Region B)'+(r?' — volumes suffisants pour <b>'+r+'</b>':'')+'.'+avert);
+}
 function recoProgMaj(){var e=document.getElementById('reco-prog');if(e)e.innerHTML=recoProgTxt();}
 function recoNomFichier(){return'Reconnaissance '+RECO.rang+' '+RECO.pers.map(function(p){return p.prenom||p.nom;}).join(' et ')+'.jpg';}
 function recoBlob(){var cv=document.getElementById('reco-cv');return new Promise(function(res,rej){try{cv.toBlob(function(b){b?res(b):rej();},'image/jpeg',.92);}catch(e){rej(e);}});}
@@ -5116,6 +5134,14 @@ function recoWa(){
 // ═══ v3.84 — Importer : capture de l'écran des VOLUMES du BO OlyLife (PV gauche / droite) → rangés sur la fiche, prêts pour la reconnaissance ═══
 var PV_IMP=null;
 function pvParse(raw){
+  // v3.85 — écran du BO : « Cumulative Total PV At Welfare Ranking » · Region A (= gauche) / Region B (= droite) ; le 2ᵉ tableau (Newly Added, Carry Over…) est ignoré
+  var RA=/region\s*a\b[^\d\n]*([\d][\d\s.,\u00a0\u202f]*)/i,RB=/region\s*b\b[^\d\n]*([\d][\d\s.,\u00a0\u202f]*)/i,txt=String(raw||''),ic=txt.search(/cumulative|cumul/i);
+  if(/region\s*a/i.test(txt)&&/region\s*b/i.test(txt)){
+    var zone=ic>=0?txt.slice(ic):txt,fin=zone.search(/newly\s*added|carry\s*over|downline/i);if(fin>0)zone=zone.slice(0,fin);
+    var ma=zone.match(RA),mb=zone.match(RB),eaR=(txt.match(/EA\d{5,}/i)||[''])[0].toUpperCase();
+    if(ma||mb){var ga=ma?pvNum(ma[1].trim().split(/\s{2,}|\n/)[0]):0,db=mb?pvNum(mb[1].trim().split(/\s{2,}|\n/)[0]):0,tit=(txt.match(/EA\d{5,}\s+([^\n]{2,30})/i)||['',''])[1].trim();
+      return{ea:eaR,g:ga,d:db,cg:ga?[{v:ga,lbl:'Region A — cumul'}]:[],cd:db?[{v:db,lbl:'Region B — cumul'}]:[],titre:tit};}
+  }
   var L=String(raw||'').split(/\n/),num=/\d{1,3}(?:[ ,.\u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g,out={g:[],d:[]},ea=(String(raw).match(/EA\d{5,}/i)||[''])[0].toUpperCase();
   L.forEach(function(l,i){
     var side=/\b(left|gauche|izquierd\w*|esquerd\w*|kiri|左)/i.test(l)?'g':/\b(right|droite|derech\w*|direit\w*|kanan|右)/i.test(l)?'d':'';if(!side)return;
@@ -5131,7 +5157,7 @@ function pvImpPreview(pv){
   var card=document.getElementById('oimp-prev-card'),prev=document.getElementById('oimp-prev');card.style.display='block';document.getElementById('oimp-go').style.display='none';
   document.getElementById('oimp-prev-ttl').textContent='Volumes PV détectés (BO OlyLife)';
   var chips=function(a,side){var vu={};return a.filter(function(x){if(vu[x.v])return false;vu[x.v]=1;return true;}).slice(0,8).map(function(x){return'<button type="button" class="ob bgh bsm" title="'+esc(x.lbl)+'" onclick="document.getElementById(\'pvi-'+side+'\').value=\''+pvFmt(x.v)+'\';pvImpMaj()">'+pvFmt(x.v)+'</button>';}).join(' ');};
-  prev.innerHTML='<div style="padding:14px 16px;font-size:13px;line-height:1.6">📊 Capture des <b>volumes binaires</b>'+(pv.ea?' du compte <b>'+esc(pv.ea)+'</b>':'')+'. Vérifiez les deux nombres (le cumul de chaque côté), puis enregistrez-les sur la fiche.'
+  prev.innerHTML='<div style="padding:14px 16px;font-size:13px;line-height:1.6">📊 Capture des <b>volumes binaires</b>'+(pv.ea?' du compte <b>'+esc(pv.ea)+'</b>':'')+(pv.titre?' ('+esc(pv.titre)+')':'')+' — <i>Region A = gauche, Region B = droite</i>. Vérifiez les deux nombres (le cumul de chaque côté), puis enregistrez-les sur la fiche.'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div><label class="ofl">◀ PV à gauche</label><input class="ofc" id="pvi-g" inputmode="numeric" value="'+(pv.g?pvFmt(pv.g):'')+'" oninput="pvImpMaj()"><div style="margin-top:4px">'+chips(pv.cg,'g')+'</div></div><div><label class="ofl">PV à droite ▶</label><input class="ofc" id="pvi-d" inputmode="numeric" value="'+(pv.d?pvFmt(pv.d):'')+'" oninput="pvImpMaj()"><div style="margin-top:4px">'+chips(pv.cd,'d')+'</div></div></div>'
     +'<label class="ofl" style="margin-top:10px">Fiche concernée</label><input class="ofc" id="pvi-q" list="pvi-dl" value="'+(who?esc(((who.prenom||'')+' '+(who.nom||'')).trim()+(who.memberIdOlyLife?' — '+who.memberIdOlyLife:'')):'')+'" placeholder="Nom ou ID membre…" oninput="pvImpQui(this.value)"><datalist id="pvi-dl">'+OC.filter(function(c){return c.memberIdOlyLife||c.estPartenaire||c.etape==='Membre';}).slice(0,600).map(function(c){return'<option value="'+esc(((c.prenom||'')+' '+(c.nom||'')).trim()+(c.memberIdOlyLife?' — '+c.memberIdOlyLife:''))+'">';}).join('')+'</datalist>'
     +'<div id="pvi-info" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--navy3);font-size:12.5px"></div>'
@@ -6497,7 +6523,7 @@ function oImpAnalyse(){
   // v3.61 — « E-Wallet Details » : virements reçus (Transfer In) → avance à rembourser ou don
   if(/transfer\s*in/i.test(raw)&&/\(EA\d+\)/i.test(raw)){var wi=walletInParse(raw);if(wi.length){oWalletInPreview(wi);return;}}
   // v3.84 — capture de l'écran des volumes binaires (PV gauche / droite) : à ranger sur la fiche du membre
-  if(/\b(left|gauche)\b/i.test(raw)&&/\b(right|droite)\b/i.test(raw)&&/\b(PV|BV|volume|binary|binaire)\b/i.test(raw)&&!/bonus statement|transfer\s*in/i.test(raw)){var pvx=pvParse(raw);if(pvx.g||pvx.d){pvImpPreview(pvx);return;}}
+  if(((/\b(left|gauche)\b/i.test(raw)&&/\b(right|droite)\b/i.test(raw))||(/region\s*a\b/i.test(raw)&&/region\s*b\b/i.test(raw)))&&/\b(PV|BV|volume|binary|binaire)\b/i.test(raw)&&!/bonus statement|transfer\s*in/i.test(raw)){var pvx=pvParse(raw);if(pvx.g||pvx.d){pvImpPreview(pvx);return;}}
   // v3.33.1 — un relevé « Bonus Statement » n'est pas une liste de contacts : on renvoie vers la fiche du membre
   if(/bonus statement|performance bonus/i.test(raw)){var cr=commParse(raw);if(cr.rows.length){
     var ea=cr.rows[0].ea,who=ea?OC.find(function(c){return String(c.memberIdOlyLife||'').toUpperCase()===ea||(c.comptes||[]).some(function(k){return String(k.memberIdOlyLife||'').toUpperCase()===ea;});}):null;
@@ -12358,6 +12384,13 @@ function ocrLocal(file){
     if(window.Tesseract){go();return;}
     var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=go;sc.onerror=function(){rej('tesseract');};document.head.appendChild(sc);
   });
+}
+// v3.85 — lecture d'une capture (OCR du script Google, sinon dans le navigateur)
+var OCR_LOCAL=false;
+function ocrFile(f){
+  if(OCR_LOCAL)return ocrLocal(f);
+  return imgToJpegB64(f,1800).then(function(b64){return oPostAsync_({op:'ocr',data:b64,mime:'image/jpeg',name:f.name||'capture.jpg'});}).then(function(d){
+    if(d&&d.ok)return d.text||'';if(d&&(d.error==='ocr_service'||d.error==='op')){OCR_LOCAL=true;return ocrLocal(f);}throw new Error((d&&d.error)||'ocr');});
 }
 function oImpShots(input){
   var files=Array.prototype.slice.call(input.files||[]);input.value='';if(!files.length)return;
