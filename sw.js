@@ -1,7 +1,7 @@
 /* Service worker — CRM OlyLife WLHT
    À chaque nouvelle version de index.html : incrémenter VERSION ci-dessous
    (sinon les téléphones gardent l'ancienne version en cache). */
-var VERSION = 'crm-olylife-v3.88.4';
+var VERSION = 'crm-olylife-v3.88.5';
 var SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './qr.js'];
 
 self.addEventListener('install', function (e) {
@@ -11,10 +11,11 @@ self.addEventListener('install', function (e) {
   }).then(function () { return self.skipWaiting(); }));
 });
 
+// v3.88.5 — les caches « owlht2-… » (outil vidéo) ne sont pas effacés à chaque version
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return k !== VERSION && k.indexOf('owlht2-') !== 0; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });

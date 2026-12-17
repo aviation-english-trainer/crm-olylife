@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.4 · 17/12';
+var APP_VERSION='v3.88.5 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5600,7 +5600,7 @@ function recoVideoMp4(prog){
   var essaiV=function(l){if(!l.length)return Promise.reject('codec');var c={codec:l[0],width:W,height:H,bitrate:6000000,framerate:FPS};return VideoEncoder.isConfigSupported(c).then(function(r){return r.supported?c:essaiV(l.slice(1));},function(){return essaiV(l.slice(1));});};
   var essaiA=function(l){if(!l.length||!window.AudioEncoder||!window.AudioData)return Promise.resolve(null);var c={codec:l[0],sampleRate:SR,numberOfChannels:2,bitrate:128000};return AudioEncoder.isConfigSupported(c).then(function(r){return r.supported?c:essaiA(l.slice(1));},function(){return essaiA(l.slice(1));});};
   return recoMuxer().then(function(){return essaiV(['avc1.640028','avc1.4d0028','avc1.420028','avc1.640032','avc1.42E032']);}).then(function(v){vcfg=v;
-    if(!RECO.son)return null;return essaiA(['mp4a.40.2','opus']).then(function(a){if(!a)return null;acfg=a;var oc=new OfflineAudioContext(2,Math.ceil(SR*D),SR);recoSon(oc,oc.destination,0);return oc.startRendering().then(function(b){buf=b;RECO._master=null;});});
+    if(!RECO.son)return null;return essaiA(['mp4a.40.2','opus']).then(function(a){if(!a)throw'son';acfg=a;var oc=new OfflineAudioContext(2,Math.ceil(SR*D),SR);recoSon(oc,oc.destination,0);return oc.startRendering().then(function(b){buf=b;RECO._master=null;});});
   }).then(function(){
     var muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:acfg?{codec:acfg.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:SR}:undefined,fastStart:'in-memory'});
     var ve=new VideoEncoder({output:function(ch,m){muxer.addVideoChunk(ch,m);},error:function(e){err=e;}});ve.configure(vcfg);
@@ -5624,7 +5624,7 @@ function recoVideoMp4(prog){
 function recoVideo(){
   if(!RECO.pers.length){oT('Choisissez d\'abord la personne à féliciter','w');return;}if(!recoVerifie())return;
   var st=document.getElementById('reco-vid-st');RECO._vid=null;
-  if(recoMp4Ok()){
+  if(recoMp4Ok()&&!/Firefox\//.test(navigator.userAgent)&&(!RECO.son||!!window.AudioEncoder)){
     if(st)st.textContent='🎬 Fabrication de la vidéo MP4… 0 %';
     recoVideoMp4(function(p){var s=document.getElementById('reco-vid-st');if(s)s.textContent='🎬 Fabrication de la vidéo MP4… '+p+' %';})
       .then(function(b){recoVideoPrete(b,'video/mp4',b._son);})
@@ -5645,11 +5645,38 @@ function recoVideoRec(){
   rec.start(250);recoAnimJouer(function(){setTimeout(function(){try{rec.stop();}catch(e){}},400);},sonVers);
 }
 // Vidéo prête : un bouton « Envoyer » (le partage doit partir d'un toucher, sinon le téléphone le refuse)
-function recoVideoPrete(b,ty,son){
+function recoVideoPrete(b,ty,son,dejaEssaye){
+  if(ty!=='video/mp4'&&!dejaEssaye){var s0=document.getElementById('reco-vid-st');if(s0)s0.textContent='🔄 Conversion en MP4 (lisible partout)…';
+    recoEnMp4(b,function(t){var s=document.getElementById('reco-vid-st');if(s)s.textContent=t;}).then(function(m){recoVideoPrete(m,'video/mp4',son,true);}).catch(function(e){try{console.log('conversion MP4',e);}catch(x){}recoVideoPrete(b,ty,son,true);});return;}
   var st=document.getElementById('reco-vid-st'),ext=ty==='video/mp4'?'.mp4':'.webm',nom=recoNomFichier().replace(/\.jpg$/,ext);
   RECO._vid={b:b,nom:nom,f:new File([b],nom,{type:ty})};recoNote();recoDraw();
-  if(st)st.innerHTML='✅ Vidéo prête ('+Math.round(b.size/1024)+' Ko, '+ext.slice(1).toUpperCase()+(son?', avec le son':'')+')'+(ext==='.webm'?' — format WEBM : sur iPhone, préférez Safari':'')
+  if(st)st.innerHTML='✅ Vidéo prête ('+Math.round(b.size/1024)+' Ko, '+ext.slice(1).toUpperCase()+(son?', avec le son':'')+')'+(ext==='.webm'?' — la conversion en MP4 n\'a pas pu se faire ici : WhatsApp la recevra comme fichier':'')
     +'<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px"><button class="ob bwa" style="min-height:46px;font-weight:700" onclick="recoVidPartager()">📤 Envoyer la vidéo (WhatsApp…)</button><button class="ob bgh" style="min-height:46px" onclick="recoVidDl()">⬇️ Enregistrer la vidéo</button></div>';
+}
+// v3.88.5 — conversion WEBM → MP4 (H.264 + AAC) dans le navigateur, pour Firefox et les navigateurs sans WebCodecs.
+// ffmpeg.wasm : enveloppe hébergée dans lib/ffmpeg/, cœur (~32 Mo) téléchargé une seule fois depuis jsDelivr puis gardé en cache.
+var RECO_FF=null,RECO_FF_CORE='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
+function recoFFBlob(url,type,suivi){
+  var lire=function(r){if(!r.ok)throw'dl';var tot=+r.headers.get('content-length')||0;if(!r.body||!suivi||!tot)return r.blob();var rd=r.body.getReader(),ch=[],n=0;
+    return(function pas(){return rd.read().then(function(x){if(x.done)return new Blob(ch);ch.push(x.value);n+=x.value.length;suivi(Math.round(n/tot*100));return pas();});})();};
+  var depuisCache=window.caches?caches.open('owlht2-ffmpeg').then(function(c){return c.match(url).then(function(r){if(r)return r.blob();return fetch(url).then(lire).then(function(b){try{c.put(url,new Response(b,{headers:{'Content-Type':type}}));}catch(e){}return b;});});}):fetch(url).then(lire);
+  return depuisCache.then(function(b){return URL.createObjectURL(new Blob([b],{type:type}));});
+}
+function recoFFCharge(info){
+  if(RECO_FF)return Promise.resolve(RECO_FF);
+  var sc=window.FFmpegWASM?Promise.resolve():new Promise(function(res,rej){var s=document.createElement('script');s.src='lib/ffmpeg/ffmpeg.js?v=01215';s.onload=res;s.onerror=function(){rej('ffmpeg');};document.head.appendChild(s);});
+  return sc.then(function(){return Promise.all([recoFFBlob(RECO_FF_CORE+'ffmpeg-core.js','text/javascript'),recoFFBlob(RECO_FF_CORE+'ffmpeg-core.wasm','application/wasm',function(p){info('⬇️ Préparation de l\'outil vidéo (une seule fois, ~32 Mo)… '+p+' %');})]);})
+    .then(function(u){var ff=new FFmpegWASM.FFmpeg();ff.on('progress',function(e){if(RECO_FF_PROG)RECO_FF_PROG(e.progress);});return ff.load({coreURL:u[0],wasmURL:u[1]}).then(function(){RECO_FF=ff;return ff;});});
+}
+var RECO_FF_PROG=null;
+function recoEnMp4(b,info){
+  return recoFFCharge(info).then(function(ff){
+    info('🔄 Conversion en MP4… 0 %');RECO_FF_PROG=function(p){p=Math.max(0,Math.min(1,+p||0));info('🔄 Conversion en MP4… '+Math.round(p*100)+' %');};
+    return b.arrayBuffer().then(function(ab){return ff.writeFile('in.webm',new Uint8Array(ab));})
+      .then(function(){return ff.exec(['-i','in.webm','-r','30','-vf','scale=720:-2','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','out.mp4']);})
+      .then(function(code){if(code!==0)throw'ffmpeg '+code;return ff.readFile('out.mp4');})
+      .then(function(d){RECO_FF_PROG=null;try{ff.deleteFile('in.webm');ff.deleteFile('out.mp4');}catch(e){}if(!d||d.length<1000)throw'vide';return new Blob([d],{type:'video/mp4'});});
+  });
 }
 function recoVidDl(){var v=RECO._vid;if(!v)return;recoDl(v.b,v.nom);oT('⬇️ Vidéo enregistrée dans vos téléchargements','s');}
 function recoVidPartager(){

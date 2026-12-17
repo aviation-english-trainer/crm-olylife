@@ -1,0 +1,2 @@
+@ffmpeg/ffmpeg 0.12.15 (UMD) — MIT License — https://github.com/ffmpegwasm/ffmpeg.wasm
+Le cœur @ffmpeg/core 0.12.10 (FFmpeg, LGPL/GPL selon composants, x264 GPL) est chargé à la demande depuis cdn.jsdelivr.net et n'est pas redistribué ici.
