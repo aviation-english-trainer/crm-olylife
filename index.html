@@ -2828,7 +2828,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.88.3 · 17/12';
+var APP_VERSION='v3.88.4 · 17/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -5061,7 +5061,21 @@ function recoQuiOpts(){
       +'</div>':'');
 }
 function recoNb(n){RECO.nb=n;if(n===1&&RECO.pers.length>1){RECO.pers=RECO.pers.slice(0,1);RECO.duo=false;}recoUi();}
-function recoPhotoDuo(inp){evtCarteRead(inp,1400,function(img){RECO.duoImg=img;RECO.duo=true;recoUi();});}
+function recoPhotoDuo(inp){evtCarteRead(inp,1400,function(img){RECO.duoImg=img;RECO.duo=true;try{recoLocSet(recoDuoCle(),recoImgData(img,900));}catch(e){}recoUi();});}
+// v3.88.4 — les photos ajoutées sont gardées : sur la fiche du CRM (visible sur tous les appareils), sinon sur cet appareil
+function recoImgData(img,max){var k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82);}
+function recoLoc(){try{return JSON.parse(localStorage.getItem('owlht2_reco_ph')||'{}')||{};}catch(e){return{};}}
+function recoLocSet(k,d){var o=recoLoc();delete o[k];o[k]=d;var ks=Object.keys(o);while(ks.length>12){delete o[ks.shift()];}try{localStorage.setItem('owlht2_reco_ph',JSON.stringify(o));}catch(e){try{var o2={};o2[k]=d;localStorage.setItem('owlht2_reco_ph',JSON.stringify(o2));}catch(e2){}}}
+function recoCleNom(p){return'n:'+normStr(p.nom||p.prenom||'');}
+function recoDuoCle(){return'duo:'+RECO.pers.map(function(p){return p.cid||normStr(p.nom);}).sort().join('+');}
+function recoPhotoGardee(p){var c=p.cid&&OC.find(function(x){return x.id===p.cid;});if(c&&c.photoReco)return c.photoReco;return recoLoc()[recoCleNom(p)]||'';}
+function recoGardePhoto(p){
+  if(!p||!p.img)return;var d;try{d=recoImgData(p.img,420);}catch(e){return;}
+  var c=p.cid&&OC.find(function(x){return x.id===p.cid;});
+  if(c){c.photoReco=d;if(!c.photo){try{c.photo=recoImgData(p.img,128);}catch(e){}}oPush([c]);}
+  recoLocSet(recoCleNom(p),d);
+}
+function recoDuoGarde(){var d=recoLoc()[recoDuoCle()];if(!d)return;evtImgUrl(d).then(function(i){if(!i)return;RECO.duoImg=i;RECO.duo=true;if(document.getElementById('oreco'))recoUi();});}
 function recoVoeuTxt(k){var f=RECO_FETES[k];if(!f)return'';return typeof f.v==='function'?f.v():(f.v||'');}
 function recoFete(k){RECO.fete=k;RECO.voeu=true;recoUi();}
 function recoFeteHtml(){
@@ -5431,7 +5445,7 @@ function recoNew(cid,rang){
   if(cid){recoPvDe(cid);var c=OC.find(function(x){return x.id===cid;});if(c){recoAdd({cid:c.id,nom:recoNm(c),prenom:recoPrenom(c),photo:c.photo||''},true);if(!rang)RECO.rang=c.rang&&RECO_RANGS.indexOf(c.rang)>=0?c.rang:'M1';}}
   recoUi();
 }
-function recoAdd(p,silent){if(RECO.pers.length>=2){oT('Deux personnes au maximum sur une image','w');return;}if(RECO.pers.some(function(x){return x.cid&&x.cid===p.cid||x.nom===p.nom;}))return;p.img=null;RECO.pers.push(p);if(RECO.pers.length>1)RECO.nb=2;if(p.photo)evtImgUrl(p.photo).then(function(i){p.img=i;recoDraw();recoPersHtmlMaj();});if(!silent)recoUi();}
+function recoAdd(p,silent){if(RECO.pers.length>=2){oT('Deux personnes au maximum sur une image','w');return;}if(RECO.pers.some(function(x){return x.cid&&x.cid===p.cid||x.nom===p.nom;}))return;p.img=null;var gp=recoPhotoGardee(p);if(gp){p.photo=gp;p.photoGardee=true;}RECO.pers.push(p);if(RECO.pers.length>1){RECO.nb=2;recoDuoGarde();}if(p.photo)evtImgUrl(p.photo).then(function(i){p.img=i;recoDraw();recoPersHtmlMaj();});if(!silent)recoUi();}
 function recoRetire(i){RECO.pers.splice(i,1);if(RECO.pers.length<2)RECO.duo=false;recoUi();}
 function recoCherche(q){
   var b=document.getElementById('reco-sugg');if(!b)return;q=normStr(q||'');if(q.length<2){b.innerHTML='';return;}
@@ -5459,12 +5473,12 @@ function recoPlusOk(){
   if(!pr&&!nm){oT('Indiquez au moins le prénom','w');return;}
   pr=pr?pr.charAt(0).toUpperCase()+pr.slice(1):'';var p={nom:[pr,nm.toUpperCase()].filter(Boolean).join(' '),prenom:pr||nm,photo:''};
   var m=document.getElementById('oreco-plus');if(m)m.remove();
-  recoAdd(p,true);if(RECO_PLUS_IMG){p.img=RECO_PLUS_IMG;p.photoPerso=true;}RECO_PLUS_IMG=null;recoUi();
+  recoAdd(p,true);if(RECO_PLUS_IMG){p.img=RECO_PLUS_IMG;p.photoPerso=true;recoGardePhoto(p);}RECO_PLUS_IMG=null;recoUi();
 }
-function recoPhoto(i,inp){evtCarteRead(inp,900,function(img){var p=RECO.pers[i];if(!p)return;p.img=img;p.photoPerso=true;recoDraw();recoPersHtmlMaj();});}
+function recoPhoto(i,inp){evtCarteRead(inp,900,function(img){var p=RECO.pers[i];if(!p)return;p.img=img;p.photoPerso=true;recoGardePhoto(p);recoDraw();recoPersHtmlMaj();});}
 function recoPersHtmlMaj(){var b=document.getElementById('reco-pers');if(b)b.innerHTML=recoPersHtml();}
 function recoPersHtml(){
-  return RECO.pers.map(function(p,i){return'<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:12px;margin-top:8px;background:#fff"><span class="oav" style="width:42px;height:42px;flex:0 0 42px">'+(p.img?'<img class="avimg" src="'+(p.img.src||'')+'">':esc(ini(p.nom)))+'</span><div style="flex:1;min-width:0"><b>'+esc(p.nom)+'</b><div style="font-size:11.5px;color:var(--t3)">'+(p.photoPerso?'📷 photo ajoutée':p.img?'📷 photo du CRM':'pas de photo — ajoutez-en une')+'</div></div>'
+  return RECO.pers.map(function(p,i){return'<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:12px;margin-top:8px;background:#fff"><span class="oav" style="width:42px;height:42px;flex:0 0 42px">'+(p.img?'<img class="avimg" src="'+(p.img.src||'')+'">':esc(ini(p.nom)))+'</span><div style="flex:1;min-width:0"><b>'+esc(p.nom)+'</b><div style="font-size:11.5px;color:var(--t3)">'+(p.photoPerso?'📷 photo ajoutée — gardée pour la prochaine fois':p.photoGardee&&p.img?'📷 photo gardée (reconnaissance précédente)':p.img?'📷 photo du CRM':'pas de photo — ajoutez-en une')+'</div></div>'
     +'<label class="ob bgh bsm" style="cursor:pointer">📷 '+(p.img?'Changer':'Ajouter')+'<input type="file" accept="image/*" style="display:none" onchange="recoPhoto('+i+',this)"></label><button class="ob bgh bsm" onclick="recoRetire('+i+')">✕</button></div>';}).join('');
 }
 function recoUi(){
@@ -5578,22 +5592,70 @@ function recoAnimJouer(fin,sonVers){
   (function f(now){var t=(now-t0)/1000;recoRender(cx,Math.min(t,RECO_ANIM_D));if(t<RECO_ANIM_D)RECO_RAF=requestAnimationFrame(f);else{RECO_RAF=0;if(fin)fin();}})(t0);
 }
 function recoVideoMime(son){var l=(son?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4;codecs=avc3,mp4a.40.2','video/mp4;codecs=avc3,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:[]).concat(['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4;codecs=avc3','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']);for(var i=0;i<l.length;i++){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported(l[i]))return l[i];}catch(e){}}return'';}
+// v3.88.4 — vidéo MP4 fabriquée image par image (WebCodecs + mp4-muxer, lib/mp4-muxer.js) : MP4 partout, même sur Android ; sinon enregistrement d'écran
+function recoMp4Ok(){return!!(window.VideoEncoder&&window.VideoFrame&&window.OfflineAudioContext);}
+function recoMuxer(){if(window.Mp4Muxer)return Promise.resolve();return new Promise(function(res,rej){var s=document.createElement('script');s.src='lib/mp4-muxer.js?v=522';s.onload=function(){window.Mp4Muxer?res():rej('muxer');};s.onerror=function(){rej('muxer');};document.head.appendChild(s);});}
+function recoVideoMp4(prog){
+  var W=1080,H=1350,FPS=30,D=RECO_ANIM_D+.5,N=Math.round(D*FPS),SR=48000,err=null,vcfg=null,acfg=null,buf=null;
+  var essaiV=function(l){if(!l.length)return Promise.reject('codec');var c={codec:l[0],width:W,height:H,bitrate:6000000,framerate:FPS};return VideoEncoder.isConfigSupported(c).then(function(r){return r.supported?c:essaiV(l.slice(1));},function(){return essaiV(l.slice(1));});};
+  var essaiA=function(l){if(!l.length||!window.AudioEncoder||!window.AudioData)return Promise.resolve(null);var c={codec:l[0],sampleRate:SR,numberOfChannels:2,bitrate:128000};return AudioEncoder.isConfigSupported(c).then(function(r){return r.supported?c:essaiA(l.slice(1));},function(){return essaiA(l.slice(1));});};
+  return recoMuxer().then(function(){return essaiV(['avc1.640028','avc1.4d0028','avc1.420028','avc1.640032','avc1.42E032']);}).then(function(v){vcfg=v;
+    if(!RECO.son)return null;return essaiA(['mp4a.40.2','opus']).then(function(a){if(!a)return null;acfg=a;var oc=new OfflineAudioContext(2,Math.ceil(SR*D),SR);recoSon(oc,oc.destination,0);return oc.startRendering().then(function(b){buf=b;RECO._master=null;});});
+  }).then(function(){
+    var muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:acfg?{codec:acfg.codec==='opus'?'opus':'aac',numberOfChannels:2,sampleRate:SR}:undefined,fastStart:'in-memory'});
+    var ve=new VideoEncoder({output:function(ch,m){muxer.addVideoChunk(ch,m);},error:function(e){err=e;}});ve.configure(vcfg);
+    var cv=document.createElement('canvas');cv.width=W;cv.height=H;var cx=cv.getContext('2d'),i=0;
+    return new Promise(function(res,rej){
+      (function lot(){
+        if(err){rej(err);return;}
+        var fin=Math.min(N,i+6);for(;i<fin;i++){recoRender(cx,Math.min(i/FPS,RECO_ANIM_D));var fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});ve.encode(fr,{keyFrame:i%60===0});fr.close();}
+        if(prog)prog(Math.round(i/N*90));
+        if(i<N){setTimeout(lot,ve.encodeQueueSize>8?30:0);return;}
+        ve.flush().then(function(){
+          if(!acfg||!buf)return;var ae=new AudioEncoder({output:function(ch,m){muxer.addAudioChunk(ch,m);},error:function(e){err=e;}});ae.configure(acfg);
+          var L=buf.getChannelData(0),R2=buf.getChannelData(1),CH=1024;
+          for(var o=0;o<buf.length;o+=CH){var n=Math.min(CH,buf.length-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R2.subarray(o,o+n),n);var ad=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o*1e6/SR),data:d});ae.encode(ad);ad.close();}
+          return ae.flush();
+        }).then(function(){if(err)throw err;muxer.finalize();if(prog)prog(100);var b=new Blob([muxer.target.buffer],{type:'video/mp4'});b._son=!!(acfg&&buf);res(b);}).catch(rej);
+      })();
+    });
+  });
+}
 function recoVideo(){
   if(!RECO.pers.length){oT('Choisissez d\'abord la personne à féliciter','w');return;}if(!recoVerifie())return;
+  var st=document.getElementById('reco-vid-st');RECO._vid=null;
+  if(recoMp4Ok()){
+    if(st)st.textContent='🎬 Fabrication de la vidéo MP4… 0 %';
+    recoVideoMp4(function(p){var s=document.getElementById('reco-vid-st');if(s)s.textContent='🎬 Fabrication de la vidéo MP4… '+p+' %';})
+      .then(function(b){recoVideoPrete(b,'video/mp4',b._son);})
+      .catch(function(e){try{console.log('MP4 direct impossible, enregistrement d\'écran',e);}catch(x){}recoVideoRec();});
+    return;
+  }
+  recoVideoRec();
+}
+function recoVideoRec(){
   var cv=document.getElementById('reco-cv'),st=document.getElementById('reco-vid-st'),ac=RECO.son?recoAC():null,mt=recoVideoMime(!!ac);
   if(!cv.captureStream||!window.MediaRecorder||!mt){oT('Ce navigateur ne sait pas enregistrer de vidéo : utilisez Chrome, Edge ou Safari récent','w');return;}
   var stream=cv.captureStream(30),sonVers=null;
   if(ac&&ac.createMediaStreamDestination){try{var dst=ac.createMediaStreamDestination();sonVers=ac.createGain();sonVers.connect(dst);sonVers.connect(ac.destination);stream=new MediaStream(stream.getVideoTracks().concat(dst.stream.getAudioTracks()));}catch(e){sonVers=null;}}
   var rec;try{rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:5000000});}catch(e){mt=recoVideoMime(false);stream=cv.captureStream(30);sonVers=null;rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:5000000});}var ch=[];
   rec.ondataavailable=function(e){if(e.data&&e.data.size)ch.push(e.data);};
-  rec.onstop=function(){var ty=mt.split(';')[0],ext=ty==='video/mp4'?'.mp4':'.webm',b=new Blob(ch,{type:ty}),nom=recoNomFichier().replace(/\.jpg$/,ext),f=new File([b],nom,{type:ty});
-    if(st)st.innerHTML='✅ Vidéo prête ('+Math.round(b.size/1024)+' Ko, '+ext.slice(1).toUpperCase()+(sonVers?', avec le son':'')+')'+(ext==='.webm'?' — sur iPhone, préférez Safari pour obtenir un MP4 lisible partout':'');
-    recoNote();
-    if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],text:recoTexte()}).catch(function(){recoDl(b,nom);});
-    else{recoDl(b,nom);copyTxt(recoTexte());oT('🎬 Vidéo téléchargée et 📋 message copié : joignez la vidéo dans WhatsApp ou sur vos réseaux','s');}
-    recoDraw();};
+  rec.onstop=function(){var ty=mt.split(';')[0];recoVideoPrete(new Blob(ch,{type:ty}),ty,!!sonVers);};
   if(st)st.textContent='🎬 Enregistrement de l\'animation… ('+RECO_ANIM_D+' s)';
   rec.start(250);recoAnimJouer(function(){setTimeout(function(){try{rec.stop();}catch(e){}},400);},sonVers);
+}
+// Vidéo prête : un bouton « Envoyer » (le partage doit partir d'un toucher, sinon le téléphone le refuse)
+function recoVideoPrete(b,ty,son){
+  var st=document.getElementById('reco-vid-st'),ext=ty==='video/mp4'?'.mp4':'.webm',nom=recoNomFichier().replace(/\.jpg$/,ext);
+  RECO._vid={b:b,nom:nom,f:new File([b],nom,{type:ty})};recoNote();recoDraw();
+  if(st)st.innerHTML='✅ Vidéo prête ('+Math.round(b.size/1024)+' Ko, '+ext.slice(1).toUpperCase()+(son?', avec le son':'')+')'+(ext==='.webm'?' — format WEBM : sur iPhone, préférez Safari':'')
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px"><button class="ob bwa" style="min-height:46px;font-weight:700" onclick="recoVidPartager()">📤 Envoyer la vidéo (WhatsApp…)</button><button class="ob bgh" style="min-height:46px" onclick="recoVidDl()">⬇️ Enregistrer la vidéo</button></div>';
+}
+function recoVidDl(){var v=RECO._vid;if(!v)return;recoDl(v.b,v.nom);oT('⬇️ Vidéo enregistrée dans vos téléchargements','s');}
+function recoVidPartager(){
+  var v=RECO._vid;if(!v)return;var t=recoTexte();
+  if(navigator.canShare&&navigator.canShare({files:[v.f]})){navigator.share({files:[v.f],text:t}).catch(function(e){if(e&&e.name==='AbortError')return;recoDl(v.b,v.nom);copyTxt(t);});return;}
+  recoDl(v.b,v.nom);copyTxt(t);oT('🎬 Vidéo enregistrée et 📋 message copié : joignez la vidéo dans WhatsApp','s');
 }
 function recoDl(b,nom){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nom;document.body.appendChild(a);a.click();a.remove();}
 function recoProgTxt(){
