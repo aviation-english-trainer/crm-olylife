@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.81';   // v3.87 — lettre d'accompagnement + certificats produits (PDF, e-mail au nom du signataire)
+var SRV_VERSION = '3.82';   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
+// (3.81)   // v3.87 — lettre d'accompagnement + certificats produits (PDF, e-mail au nom du signataire)
 // (3.80)   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
 var SRV_VERSION_373 = '3.73';   // v3.73 — invitation d'un(e) ami(e) depuis le billet (fiche + billet + e-mail tout de suite), billet ouvert, carte : fond généré, palette, photo déplaçable, vidéo ronde
@@ -1008,13 +1009,13 @@ function doPost(e) {
       // E-mail d'invitation à l'ami(e)
       var mailOk = false, tu2 = ba.p.ton === 'tu' || (ba.p.ton !== 'vous' && ba.e.ton === 'tu');
       var V2 = function (a, b) { return tu2 ? b : a; };
-      var TH2 = { vert: ['#0F3B22', '#E8F3EC'], dore: ['#7A5A1E', '#FBF3E2'], nuit: ['#141B2D', '#EEF1F8'], aube: ['#B5651D', '#FBEFE6'] }[ba.e.theme2 || 'vert'] || ['#0F3B22', '#E8F3EC'];
+      var TH2 = { vert: ['#0F3B22', '#E8F3EC'], dore: ['#7A5A1E', '#FBF3E2'], nuit: ['#141B2D', '#EEF1F8'], aube: ['#B5651D', '#FBEFE6'] }[evtPour_(ba.e, evtInvUid_(db, ba.e, ba.p)).theme2 || 'vert'] || ['#0F3B22', '#E8F3EC'];
       var quand2 = ''; try { if (/^\d{4}-\d{2}-\d{2}$/.test(ba.e.date || '')) quand2 = Utilities.formatDate(new Date(ba.e.date + 'T12:00:00'), FUSEAU, 'dd/MM/yyyy') + (ba.e.heure ? ' à ' + String(ba.e.heure).replace(':', ' h ') : ''); } catch (qe) {}
       var titre2 = ba.e.titrePublic || ba.e.nom;
       if (aEm && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(aEm)) {
         try {
           var inl2 = {}, img2 = '';
-          var im2 = (ba.e.carte && ba.e.carte.id) ? ba.e.carte : (ba.e.affiche && ba.e.affiche.id) ? ba.e.affiche : null;
+          var baE = evtPour_(ba.e, evtInvUid_(db, ba.e, ba.p)), im2 = (baE.carte && baE.carte.id) ? baE.carte : (baE.affiche && baE.affiche.id) ? baE.affiche : null;   // v3.89 — carte de l'organisateur
           if (im2) { try { inl2.affiche = DriveApp.getFileById(im2.id).getBlob().setName('invitation.jpg'); img2 = '<p style="margin:0 0 18px"><img src="cid:affiche" alt="" style="max-width:100%;width:520px;height:auto;border-radius:12px;display:block"></p>'; } catch (ie3) {} }
           var corps2 = img2 + '<p>Bonjour ' + h_(aPr) + ' 🙂</p><p><b>' + h_(baPr) + '</b> ' + V2('souhaite venir avec vous et vous invite', 'souhaite venir avec toi et t\'invite') + ' :</p>'
             + '<p style="font-size:17px;margin:14px 0"><b>' + h_(titre2) + '</b>' + (quand2 ? '<br>📅 ' + h_(quand2) : '') + (ba.e.format !== 'zoom' && ba.e.lieu ? '<br>📍 ' + h_(ba.e.lieu) : '') + '</p>'
@@ -1051,8 +1052,8 @@ function doPost(e) {
     //    uniquement s'il s'agit bien de la vidéo d'un événement (par son billet t, ou par l'identifiant v d'une vidéo d'événement)
     if (op === 'evtVideoPub') {
       var vpId = '';
-      if (req.t) { var vpB = evtTok_(db, req.t); if (vpB && vpB.e && vpB.e.video && vpB.e.video.id) vpId = vpB.e.video.id; }
-      if (!vpId && req.v) { var vv = String(req.v).replace(/[^\w-]/g, ''); if ((db.config.evenements || []).some(function (x) { return x && x.video && x.video.id === vv; })) vpId = vv; }
+      if (req.t) { var vpB = evtTok_(db, req.t), vpE = vpB && vpB.e ? evtPour_(vpB.e, evtInvUid_(db, vpB.e, vpB.p)) : null; if (vpE && vpE.video && vpE.video.id) vpId = vpE.video.id; }   // v3.89 — vidéo de l'organisateur qui a invité
+      if (!vpId && req.v) { var vv = String(req.v).replace(/[^\w-]/g, ''); if ((db.config.evenements || []).some(function (x) { return x && ((x.video && x.video.id === vv) || Object.keys(x.po || {}).some(function (u) { var q = x.po[u]; return q && q.video && q.video.id === vv; })); })) vpId = vv; }
       if (!vpId) return out_({ ok: false, error: 'video' });
       var vpC = CacheService.getScriptCache(), vpK = 'vp_' + (req.t || req.v), vpN = parseInt(vpC.get(vpK) || '0', 10) + 1; vpC.put(vpK, String(vpN), 3600);
       if (vpN > 40) return out_({ ok: false, error: 'trop' });
@@ -1184,7 +1185,7 @@ function doPost(e) {
     // ── v3.71 — billet d'entrée public : billet.html?t=<code> (rien de confidentiel : prénom, événement) ──
     if (op === 'billet') {
       var bt = evtTok_(db, req.t); if (!bt || !bt.e) return out_({ ok: false, error: 'billet' });
-      var be = bt.e;
+      var be = evtPour_(bt.e, evtInvUid_(db, bt.e, bt.p));   // v3.89 — carte et vidéo de la personne qui a invité
       // v3.73 — première ouverture du billet par l'invité : noté sur sa fiche, la personne qui l'a invité(e) est prévenue
       if (req.vu && !bt.p.ouvertLe && !req.apercu) {
         bt.p.ouvertLe = now_(); var btNom = ((bt.c.prenom || '') + ' ' + (bt.c.nom || '')).trim();
@@ -1202,7 +1203,7 @@ function doPost(e) {
           }
         } catch (bo) { Logger.log('billet ouvert : ' + bo); }
       }
-      return out_({ ok: true, code: bt.p.qr, ouvert: bt.p.ouvertLe || '', nom: String(bt.c.nom || ''), accomp: (bt.p.accomp || []).filter(function (x) { return x.statut !== 'refuse'; }).map(function (x) { return { prenom: x.prenom, statut: x.statut }; }), prenom: String(bt.c.prenom || '').split(/[\s,]+/)[0], titre: be.titrePublic || '', type: be.type || '', date: be.date || '', heure: be.heure || '', lieu: be.format === 'zoom' ? '' : (be.lieu || ''), format: be.format || 'presentiel', annule: !!be.annule, present: bt.p.statut === 'present', image: (be.carte && be.carte.id) ? 'https://drive.google.com/thumbnail?id=' + be.carte.id + '&sz=w800' : (be.affiche && be.affiche.id) ? 'https://drive.google.com/thumbnail?id=' + be.affiche.id + '&sz=w800' : '', video: (be.video && be.video.id) ? { id: be.video.id, src: 'https://drive.google.com/uc?export=download&id=' + be.video.id, poster: (be.vidPoster && be.vidPoster.id) ? 'https://drive.google.com/thumbnail?id=' + be.vidPoster.id + '&sz=w600' : '', rond: be.vidRond !== false } : null, videoLien: be.videoLien || '', orga: be.creePar || '' });
+      return out_({ ok: true, code: bt.p.qr, ouvert: bt.p.ouvertLe || '', nom: String(bt.c.nom || ''), accomp: (bt.p.accomp || []).filter(function (x) { return x.statut !== 'refuse'; }).map(function (x) { return { prenom: x.prenom, statut: x.statut }; }), prenom: String(bt.c.prenom || '').split(/[\s,]+/)[0], titre: be.titrePublic || '', type: be.type || '', date: be.date || '', heure: be.heure || '', lieu: be.format === 'zoom' ? '' : (be.lieu || ''), format: be.format || 'presentiel', annule: !!be.annule, present: bt.p.statut === 'present', image: (be.carte && be.carte.id) ? 'https://drive.google.com/thumbnail?id=' + be.carte.id + '&sz=w800' : (be.affiche && be.affiche.id) ? 'https://drive.google.com/thumbnail?id=' + be.affiche.id + '&sz=w800' : '', video: (be.video && be.video.id) ? { id: be.video.id, src: 'https://drive.google.com/uc?export=download&id=' + be.video.id, poster: (be.vidPoster && be.vidPoster.id) ? 'https://drive.google.com/thumbnail?id=' + be.vidPoster.id + '&sz=w600' : '', rond: be.vidRond !== false } : null, videoLien: be.videoLien || '', orga: be.creePar || '', orgas: [be.creePar].concat((be.orgas || []).map(function (o) { return o && o.nom; })).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 13) });
     }
     if (op === 'consentInfo' || op === 'consent') return handleConsent_(db, req, op);   // v3.20
     if (op === 'offreInfo' || op === 'offreAct') return handleOffre_(db, req, op);   // v3.29
@@ -1833,6 +1834,7 @@ function doPost(e) {
     else if (op === 'evtAffiche') {
       lock.releaseLock();
       var ea = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0];
+      if (ea && req.po && (req.po === user.id || user.role === 'admin' || ea.creeParId === user.id)) ea = evtPour_(ea, String(req.po));   // v3.89 — images de l'espace d'un·e co-organisateur·rice
       var eaImg = ea ? (req.quoi === 'carte' ? ea.carte : req.quoi === 'logo' ? ea.logo : req.quoi === 'fond' ? ea.fond : req.quoi === 'photo' ? ea.photo : req.quoi === 'vignette' ? ea.vidPoster : req.quoi === 'video' ? ea.video : ea.affiche) : null;   // v3.73 — photo de profil, vignette vidéo   // v3.70 — carte, affiche · v3.72 — logo et fond de la carte
       if (!eaImg || !eaImg.id) return out_({ ok: false, error: 'affiche' });
       try { if (req.quoi === 'video' && DriveApp.getFileById(eaImg.id).getSize() > 12 * 1024 * 1024) return out_({ ok: false, error: 'trop_lourd' }); var ab = DriveApp.getFileById(eaImg.id).getBlob(); return out_({ ok: true, data: Utilities.base64Encode(ab.getBytes()), mime: ab.getContentType() || 'image/jpeg' }); }
@@ -1894,7 +1896,7 @@ function doPost(e) {
       return out_({ ok: true, certificats: certPublic_(db, user) });
     }
     else if (op === 'evtMail') {
-      var em = (db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0], mc = contactById_(db, req.contactId);
+      var em = evtPour_((db.config.evenements || []).filter(function (x) { return x.id === req.evtId; })[0], user.id), mc = contactById_(db, req.contactId);   // v3.89 — la vidéo et la carte de celui ou celle qui envoie
       if (!em || !mc || !isVisible_(mc, user)) return out_({ ok: false, error: 'introuvable' });
       var mTo = String(mc.email || '').trim(), mTxt = String(req.texte || '').slice(0, 6000);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mTo)) return out_({ ok: false, error: 'email' });
@@ -2115,7 +2117,7 @@ function doPost(e) {
       var evAMoi = function (x) { return !!x && ((x.creeParId && x.creeParId === user.id) || (!!x.creePar && x.creePar === user.nom)); };
       var evIn = Array.isArray(req.evenements) ? req.evenements : [];
       var S9 = function (v, m) { return String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, m || 120); };
-      var evOld = db.config.evenements || [], evNew = [], evRefus = 0;
+      var evOld = db.config.evenements || [], evNew = [], evRefus = 0, evInRaw = evIn.slice();
       if (!evAdm) {   // les événements des autres restent tels quels (et ne peuvent pas être supprimés)
         evOld.forEach(function (x) { if (!evAMoi(x)) { var inc = evIn.filter(function (y) { return y && y.id === x.id; })[0]; if (!inc || ['nom', 'date', 'heure', 'lieu', 'lien', 'note'].some(function (f) { return String(inc[f] || '') !== String(x[f] || ''); }) || !!inc.clos !== !!x.clos || String(inc.annule || '') !== String(x.annule || '')) evRefus++; } });
         evIn = evIn.filter(function (e) { if (!e || !e.id) return false; var p = evOld.filter(function (x) { return x.id === e.id; })[0]; return !p || evAMoi(p); });
@@ -2124,7 +2126,13 @@ function doPost(e) {
       evIn.forEach(function (e) {
         if (!e || !e.id || !S9(e.nom, 80)) return;
         var prev = evOld.filter(function (x) { return x.id === e.id; })[0] || {};
-        if (!evAdm && prev.id && !evAMoi(prev)) { evNew.push(prev); return; }   // v3.78 — événement d'un autre : inchangé
+        if (!evAdm && prev.id && !evAMoi(prev)) {   // v3.78 — événement d'un autre : inchangé…
+          if (evtEstOrga_(prev, user.id)) {          // v3.89 — …sauf l'espace personnel du co-organisateur (sa vidéo, sa carte, ses réglages)
+            var cpI = evInRaw.filter(function (y) { return y && y.id === prev.id; })[0], cp = {}; Object.keys(prev).forEach(function (k) { cp[k] = prev[k]; });
+            cp.po = evtPoMerge_(prev.po, cpI && cpI.po, user.id, prev.orgas); evNew.push(cp); return;
+          }
+          evNew.push(prev); return;
+        }
         if (!prev.id) { e.creePar = user.nom; e.creeParId = user.id; }          // v3.78 — nouvel événement : l'auteur est celui qui l'enregistre
         evNew.push({ id: S9(e.id, 40), nom: S9(e.nom, 80), type: S9(e.type, 30), date: S9(e.date, 10), heure: S9(e.heure, 5), fin: S9(e.fin, 10), lieu: S9(e.lieu, 160), lien: S9(e.lien, 300), note: S9(e.note, 600), clos: !!e.clos, album: S9(e.album, 300), drive: S9(e.drive || prev.drive, 300),
           annule: S9(e.annule, 30), annuleMotif: S9(e.annuleMotif, 200), termine: S9(e.termine, 30),                          // v3.69 — événement annulé / terminé (bilan fait)
@@ -2141,6 +2149,7 @@ function doPost(e) {
           carte: (e.carte && e.carte.id) ? { id: S9(e.carte.id, 80), url: S9(e.carte.url, 200), name: S9(e.carte.name, 120) } : null,
           affiche: (e.affiche && e.affiche.id) ? { id: S9(e.affiche.id, 80), url: S9(e.affiche.url, 200), name: S9(e.affiche.name, 120) } : null,
           photos: (Array.isArray(e.photos) ? e.photos : []).slice(0, 8).filter(function (ph) { return ph && ph.id; }).map(function (ph) { return { id: S9(ph.id, 80), url: S9(ph.url, 200), name: S9(ph.name, 120) }; }),
+          orgas: evtOrgasSan_(e.orgas), po: evtPoMerge_(prev.po, e.po, user.id, evtOrgasSan_(e.orgas)),   // v3.89 — co-organisateurs et leurs espaces personnels
           creePar: prev.creePar || S9(e.creePar, 80) || user.nom, creeParId: prev.creeParId || S9(e.creeParId, 60) || (prev.id ? '' : user.id), creeLe: prev.creeLe || e.creeLe || now_(), modifPar: user.nom, modifLe: now_() });
       });
       var evDel = evOld.filter(function (x) { return !evNew.some(function (y) { return y.id === x.id; }); }).map(function (x) { return x.nom; });
@@ -2624,6 +2633,48 @@ function envoyerDigests() {
   try { evtMerciAuto_(db, ''); } catch (ma) { Logger.log('merci automatique : ' + ma); }   // v3.71
 }
 // ═══ v3.71 — BILLETS QR, SCAN À L'ACCUEIL, REMERCIEMENT AUTOMATIQUE ═══
+// ── v3.89 — co-organisation : e.orgas (liste) et e.po[uid] (espace personnel d'un·e co-organisateur·rice : vidéo, carte, réglages) ──
+var EVT_PERSO_ = ['video', 'vidPoster', 'vidRond', 'carte', 'cd', 'theme2', 'imgInv', 'logo', 'fond', 'photo', 'ton', 'style'], EVT_SANS_REPLI_ = { video: 1, vidPoster: 1, carte: 1, photo: 1 };
+function evtEstOrga_(e, uid) { return !!(e && uid) && (e.orgas || []).some(function (o) { return o && o.type === 'user' && o.uid === uid; }); }
+// Vue de l'événement telle que la voit l'invité d'un organisateur (sa vidéo, sa carte…)
+function evtPour_(e, uid) {
+  if (!e || !uid || uid === e.creeParId || !evtEstOrga_(e, uid)) return e;
+  var po = (e.po && e.po[uid]) || {}, x = {}; Object.keys(e).forEach(function (k) { x[k] = e[k]; });
+  EVT_PERSO_.forEach(function (k) { var v = po[k]; if (v !== undefined && v !== null && v !== '') x[k] = v; else if (EVT_SANS_REPLI_[k]) x[k] = null; });
+  return x;
+}
+function evtS_(v, m) { return String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, m || 120); }
+function evtFic_(f, nom) { return (f && f.id) ? { id: evtS_(f.id, 80), url: evtS_(f.url, 200), name: nom || evtS_(f.name, 120) } : null; }
+function evtCdSan_(d) {
+  if (!d || typeof d !== 'object') return null; var C = function (v) { v = String(v || ''); return /^#[0-9a-fA-F]{6}$/.test(v) ? v : ''; }, N = function (v, a, b, df) { v = Number(v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : df; };
+  var im = d.img || {}, lg = d.lg || {}; return { c1: C(d.c1), c2: C(d.c2), tx: C(d.tx), ac: C(d.ac), gen: evtS_(d.gen, 12), seed: N(d.seed, 0, 99999, 1), soft: !!d.soft, img: { x: N(im.x, 0, 1, .84), y: N(im.y, 0, 1, .1), w: N(im.w, .06, .9, .2), forme: evtS_(im.forme, 8) }, lg: { x: N(lg.x, 0, 1, .5), y: N(lg.y, 0, 1, .1), w: N(lg.w, .06, .9, .36), forme: evtS_(lg.forme, 8) } };
+}
+function evtPersoSan_(x) {
+  x = x || {}; var o = {};
+  if ('video' in x) o.video = evtFic_(x.video); if ('vidPoster' in x) o.vidPoster = evtFic_(x.vidPoster, 'vignette'); if ('carte' in x) o.carte = evtFic_(x.carte);
+  if ('fond' in x) o.fond = evtFic_(x.fond, 'fond'); if ('photo' in x) o.photo = evtFic_(x.photo, 'photo'); if ('logo' in x) o.logo = x.logo === 'wlht' ? 'wlht' : evtFic_(x.logo, 'logo');
+  if ('cd' in x) o.cd = evtCdSan_(x.cd); if ('vidRond' in x) o.vidRond = x.vidRond !== false;
+  ['theme2', 'imgInv', 'ton', 'style'].forEach(function (k) { if (k in x) o[k] = evtS_(x[k], 12); });
+  return o;
+}
+function evtOrgasSan_(l) {
+  return (Array.isArray(l) ? l : []).slice(0, 12).filter(function (o) { return o && evtS_(o.nom, 80) && /^(user|contact|ext)$/.test(o.type); }).map(function (o) {
+    return { k: evtS_(o.k, 40), type: o.type, uid: o.type === 'user' ? evtS_(o.uid, 60) : '', cid: o.type === 'contact' ? evtS_(o.cid, 60) : '', nom: evtS_(o.nom, 80), tel: evtS_(o.tel, 30), email: evtS_(o.email, 80) };
+  });
+}
+// Espaces personnels : chacun ne remplace que le sien (les autres restent tels qu'enregistrés par leur titulaire)
+function evtPoMerge_(prevPo, incPo, uid, orgas) {
+  var r = {}, ok = {}; (orgas || []).forEach(function (o) { if (o.type === 'user' && o.uid) ok[o.uid] = 1; });
+  Object.keys(prevPo || {}).forEach(function (u) { if (ok[u]) r[u] = prevPo[u]; });
+  if (uid && ok[uid] && incPo && incPo[uid]) r[uid] = evtPersoSan_(incPo[uid]);
+  return r;
+}
+// Qui a invité cette personne (identifiant de l'utilisateur)
+function evtInvUid_(db, e, p) {
+  if (p && p.parId) return p.parId;
+  var n = p && ((p.env && p.env.invitation && p.env.invitation.par) || p.par); if (!n) return (e && e.creeParId) || '';
+  var u = (db.users || []).filter(function (x) { return x.nom === n; })[0]; return u ? u.id : ((e && e.creeParId) || '');
+}
 function evtTok_(db, t) {
   t = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (t.length < 6) return null;
   var cs = db.contacts || [];
@@ -2800,6 +2851,7 @@ function evtMergeServeur_(old, nw) {
     if (o.accomp && o.accomp.length) { p.accomp = p.accomp || []; o.accomp.forEach(function (a) { var pa = p.accomp.filter(function (x) { return x.id === a.id; })[0]; if (!pa) p.accomp.push(a); else if (a.statut === 'ajoute' && pa.statut === 'demande') { pa.statut = 'ajoute'; pa.cid = a.cid; } }); }
     if (o.ouvertLe && !p.ouvertLe) p.ouvertLe = o.ouvertLe;   // v3.73 — billet ouvert par l'invité
     if (o.accompDe && !p.accompDe) p.accompDe = o.accompDe;   // v3.72 — demandes d'accompagnant reçues par le serveur
+    if (o.parId && !p.parId) p.parId = o.parId;               // v3.89 — organisateur qui a invité (ne se perd pas)
   });
 }
 function evtFin_(e) {
@@ -2828,7 +2880,7 @@ function evtMerciAuto_(db, seulId) {
       var tu = p.ton === 'tu' || (p.ton !== 'vous' && (e.ton === 'tu' || (!e.ton && c.registre && c.registre !== 'pro')));
       var V = function (a, b) { return tu ? b : a; }, pr = String(c.prenom || '').split(/[\s,]+/)[0];
       if (pr && pr === pr.toUpperCase()) pr = pr.charAt(0) + pr.slice(1).toLowerCase();
-      var TH = { vert: ['#0F3B22', '#E8F3EC'], dore: ['#7A5A1E', '#FBF3E2'], nuit: ['#141B2D', '#EEF1F8'], aube: ['#B5651D', '#FBEFE6'] }[e.theme2 || 'vert'] || ['#0F3B22', '#E8F3EC'];
+      var TH = { vert: ['#0F3B22', '#E8F3EC'], dore: ['#7A5A1E', '#FBF3E2'], nuit: ['#141B2D', '#EEF1F8'], aube: ['#B5651D', '#FBEFE6'] }[evtPour_(e, inv.id).theme2 || 'vert'] || ['#0F3B22', '#E8F3EC'];
       var corps = '<p>Bonjour ' + h_(pr) + ' 🙏</p><p>Merci d\'être venu(e) ! J\'espère que ce moment ' + V('vous a plu', 't\'a plu') + '.</p>'
         + '<p>' + V('Pour aller plus loin, j\'ai préparé pour vous une page personnelle : choisissez ce qui vous intéresse, je vous envoie les informations qui vous correspondent.', 'Pour aller plus loin, je t\'ai préparé une page personnelle : choisis ce qui t\'intéresse, je t\'envoie les informations qui te correspondent.') + '</p>'
         + '<p style="text-align:center;margin:22px 0"><a href="' + lien + '" style="background:' + TH[0] + ';color:#fff;text-decoration:none;padding:13px 22px;border-radius:12px;font-weight:bold;display:inline-block">🌱 ' + V('Recevoir mes informations', 'Recevoir mes informations') + '</a></p>'
