@@ -243,7 +243,7 @@ function findUser_(db, code) {
     var rd = {};
     try { rd = JSON.parse(PropertiesService.getScriptProperties().getProperty('root_digest') || '{}'); } catch (e) {}
     var rp = (db.config && db.config.rootProfile) || {};   // v3.5 — photo / tél / email de l'admin principal
-    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
+    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
   }
   var users = db.users || [];
   for (var i = 0; i < users.length; i++) {
@@ -339,7 +339,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.82';   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
+var SRV_VERSION = '3.83';   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
+// (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
 // (3.81)   // v3.87 — lettre d'accompagnement + certificats produits (PDF, e-mail au nom du signataire)
 // (3.80)   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
 var SRV_VERSION_375 = '3.75';   // v3.75 — devis Côte d'Ivoire (FCFA, transitaire, espèces) transmis à la page de l'offre
@@ -415,13 +416,13 @@ function payload_(db, user) {
   contacts = contacts.map(function (c) { if (!c.pieceId) return c; var cc = {}; for (var k in c) cc[k] = c[k]; cc.pieceId = maskId_(c.pieceId); return cc; });
   var res = {
     ok: true,
-    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
+    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
     config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), certificats: certPublic_(db, user), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
   if (user.role === 'admin') {
     res.users = (db.users || []).map(function (u) {
-      return { id: u.id, nom: u.nom, role: u.role, tags: u.tags || [], code: u.code, actif: u.actif !== false, tel: u.tel || '', email: u.email || '', photo: u.photo || '', digestEmail: u.digestEmail || '', digestHeure: u.digestHeure || '', calendlyUrl: u.calendlyUrl || '', pending: !!u.pending, proposePar: u.proposePar || '', scope: u.scope === 'tout' ? 'tout' : 'equipes', comite: !!u.comite, voitComite: !!u.voitComite, gests: u.gests || [], alias: u.alias || [], nomPublic: nomPublicDe_(u), gestDefaut: u.gestDefaut || '', sessions: (db.sessions || []).filter(function (s) { return s.userId === u.id; }).length };
+      return { id: u.id, nom: u.nom, role: u.role, tags: u.tags || [], code: u.code, actif: u.actif !== false, tel: u.tel || '', email: u.email || '', photo: u.photo || '', digestEmail: u.digestEmail || '', digestHeure: u.digestHeure || '', calendlyUrl: u.calendlyUrl || '', zoomUrl: u.zoomUrl || '', meetUrl: u.meetUrl || '', pending: !!u.pending, proposePar: u.proposePar || '', scope: u.scope === 'tout' ? 'tout' : 'equipes', comite: !!u.comite, voitComite: !!u.voitComite, gests: u.gests || [], alias: u.alias || [], nomPublic: nomPublicDe_(u), gestDefaut: u.gestDefaut || '', sessions: (db.sessions || []).filter(function (s) { return s.userId === u.id; }).length };
     });
   } else if (user.role === 'gestionnaire') {
     // Vue équipe en lecture : pas de codes d'accès, pas d'emails — v3.14 : lui-même et ses référents seulement (sauf périmètre « tout »)
@@ -1567,7 +1568,8 @@ function doPost(e) {
           nomPublic: u.nomPublic === undefined ? (u.role !== 'comite') : !!u.nomPublic,   // v3.38 — son nom peut-il apparaître sur les propositions et pages publiques ?
           gestDefaut: (u.gests || []).indexOf(u.gestDefaut) >= 0 ? u.gestDefaut : '',     // gestionnaire mis en avant quand il y en a plusieurs
           push: (oldU[u.id] && oldU[u.id].push !== undefined) ? oldU[u.id].push : (u.push !== false),   // v3.20 — préférence push conservée côté serveur
-          zoomUrl: /^https:\/\/([a-z0-9-]+\.)?zoom\.(us|com)\//i.test(String(u.zoomUrl || '')) ? u.zoomUrl : '',   // v3.23
+          zoomUrl: u.zoomUrl === undefined ? ((oldU[u.id] && oldU[u.id].zoomUrl) || '') : (/^https:\/\/([a-z0-9-]+\.)?zoom\.(us|com)\//i.test(String(u.zoomUrl || '')) ? u.zoomUrl : ''),   // v3.23 (v3.90 : conservé s'il n'est pas transmis)
+          meetUrl: u.meetUrl === undefined ? ((oldU[u.id] && oldU[u.id].meetUrl) || '') : (/^https:\/\/meet\.google\.com\/[a-z0-9-]+/i.test(String(u.meetUrl || '')) ? String(u.meetUrl).slice(0, 120) : ''),   // v3.90 — lien Google Meet personnel
           tz: /^[A-Za-z]+\/[A-Za-z_\-+0-9\/]+$/.test(String(u.tz || '')) ? String(u.tz).slice(0, 48) : '',   // v3.54 — fuseau horaire (heure locale dans les invitations)
           alias: ((oldU[u.id] && oldU[u.id].alias) || []).concat(Array.isArray(u.alias) ? u.alias : []).filter(function (a, i, t) { return a && t.indexOf(a) === i; }).slice(-8)   // v3.79 — anciens noms
         };
@@ -1690,6 +1692,7 @@ function doPost(e) {
       var pf = { photo: String(req.photo || '').slice(0, 60000), tel: req.tel || '', email: req.email || '' };
       var calOk = /^https:\/\/(www\.)?calendly\.com\//i.test(String(req.calendlyUrl || ''));
       var zoomOk = /^https:\/\/([a-z0-9-]+\.)?zoom\.(us|com)\//i.test(String(req.zoomUrl || ''));   // v3.23
+      var meetOk = /^https:\/\/meet\.google\.com\/[a-z0-9-]+/i.test(String(req.meetUrl || ''));   // v3.90 — Google Meet
       var eaOk = (String(req.memberId || '').toUpperCase().match(/^(EA|AF)\d{4,}$/) || [])[0] || '', rangOk = /^P[1-5] - /.test(String(req.rang || '')) ? String(req.rang).slice(0, 30) : '';   // v3.29
       var tzOk = /^[A-Za-z]+\/[A-Za-z_\-+0-9\/]+$/.test(String(req.tz || '')) ? String(req.tz).slice(0, 48) : '';   // v3.54 — fuseau horaire personnel
       if (req.push !== undefined && user.id !== 'root') { for (var pu2 = 0; pu2 < db.users.length; pu2++) if (db.users[pu2].id === user.id) db.users[pu2].push = !!req.push; }   // v3.20 — préférence notifications push
@@ -1697,11 +1700,12 @@ function doPost(e) {
         db.config.rootProfile = pf;
         if (req.calendlyUrl !== undefined) { var rdc = {}; try { rdc = JSON.parse(PropertiesService.getScriptProperties().getProperty('root_digest') || '{}'); } catch (e) {} rdc.cal = calOk ? req.calendlyUrl : ''; PropertiesService.getScriptProperties().setProperty('root_digest', JSON.stringify(rdc)); }   // v3.19
         if (req.zoomUrl !== undefined) db.config.rootProfile.zoomUrl = zoomOk ? req.zoomUrl : '';   // v3.23
+        if (req.meetUrl !== undefined) db.config.rootProfile.meetUrl = meetOk ? String(req.meetUrl).slice(0, 120) : '';   // v3.90
         if (req.memberId !== undefined) { db.config.rootProfile.memberId = eaOk; db.config.rootProfile.rang = rangOk; }   // v3.29
         if (req.tz !== undefined) db.config.rootProfile.tz = tzOk;   // v3.54
       } else {
         for (var pi = 0; pi < db.users.length; pi++) {
-          if (db.users[pi].id === user.id) { db.users[pi].photo = pf.photo; db.users[pi].tel = pf.tel; db.users[pi].email = pf.email; if (pf.email && !db.users[pi].digestEmail) db.users[pi].digestEmail = pf.email; if (req.calendlyUrl !== undefined) db.users[pi].calendlyUrl = calOk ? req.calendlyUrl : ''; if (req.zoomUrl !== undefined) db.users[pi].zoomUrl = zoomOk ? req.zoomUrl : ''; if (req.memberId !== undefined) { db.users[pi].memberId = eaOk; db.users[pi].rang = rangOk; } if (req.tz !== undefined) db.users[pi].tz = tzOk; }   // v3.6 / v3.19 / v3.29 / v3.54 — e-mail → résumé quotidien ; lien Calendly personnel
+          if (db.users[pi].id === user.id) { db.users[pi].photo = pf.photo; db.users[pi].tel = pf.tel; db.users[pi].email = pf.email; if (pf.email && !db.users[pi].digestEmail) db.users[pi].digestEmail = pf.email; if (req.calendlyUrl !== undefined) db.users[pi].calendlyUrl = calOk ? req.calendlyUrl : ''; if (req.zoomUrl !== undefined) db.users[pi].zoomUrl = zoomOk ? req.zoomUrl : ''; if (req.meetUrl !== undefined) db.users[pi].meetUrl = meetOk ? String(req.meetUrl).slice(0, 120) : ''; if (req.memberId !== undefined) { db.users[pi].memberId = eaOk; db.users[pi].rang = rangOk; } if (req.tz !== undefined) db.users[pi].tz = tzOk; }   // v3.6 / v3.19 / v3.29 / v3.54 — e-mail → résumé quotidien ; lien Calendly personnel
         }
       }
     }
