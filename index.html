@@ -2834,7 +2834,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.90 · 20/12';
+var APP_VERSION='v3.91 · 21/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -4673,13 +4673,53 @@ function jrnHtml(c){
   var canE=jrnCanEdit(c),canJ=can('journal');
   return j.map(function(e){
     var mine=e.auteur===PARTNER_NOM();
-    var btns=(canE||(mine&&canJ))?'<div class="jrn-acts"><button type="button" title="Modifier cette observation" onclick="oJrnEdit(\''+c.id+'\',\''+e.id+'\')">✏️</button><button type="button" title="Supprimer cette observation" onclick="oJrnDel(\''+c.id+'\',\''+e.id+'\')">🗑</button></div>'
-      :(ROLE()==='referent'&&mine?'<div class="jrn-acts"><button type="button" title="Demander une correction au gestionnaire" onclick="oReqModif(\''+c.id+'\')">📨</button></div>':'');
+    var rep=jrnPeutRepondre(c,e)?'<button type="button" title="Répondre à cette action" onclick="oJrnRep(\''+c.id+'\',\''+e.id+'\')">↩️</button>':'';
+    var btns=(canE||(mine&&canJ))?'<div class="jrn-acts">'+rep+'<button type="button" title="Modifier cette observation" onclick="oJrnEdit(\''+c.id+'\',\''+e.id+'\')">✏️</button><button type="button" title="Supprimer cette observation" onclick="oJrnDel(\''+c.id+'\',\''+e.id+'\')">🗑</button></div>'
+      :(ROLE()==='referent'&&mine?'<div class="jrn-acts">'+rep+'<button type="button" title="Demander une correction au gestionnaire" onclick="oReqModif(\''+c.id+'\')">📨</button></div>':(rep?'<div class="jrn-acts">'+rep+'</div>':''));
     return'<div class="jrn-it"><div class="jrn-ic">'+(JRN_IC[e.type]||'•')+'</div><div style="flex:1;min-width:0">'
       +'<div class="jrn-dt">'+fDTfull(e.ts)+' · <span class="jrn-au">'+esc(e.auteur)+'</span>'+(e.role?' <span style="opacity:.7">('+roleLabel(e.role)+')</span>':'')+(e.editLe?' <span style="opacity:.7">· modifié le '+fDT(e.editLe)+(e.editPar?' par '+esc(e.editPar):'')+'</span>':'')
       +(e.pend?'<span class="jrn-pend w">⏳ en attente de réseau</span>':(e.syncLe?'<span class="jrn-pend ok">✅ synchronisé '+fDT(e.syncLe)+'</span>':''))+'</div>'
-      +'<div class="jrn-tx">'+esc(e.texte)+'</div></div>'+btns+'</div>';
+      +'<div class="jrn-tx">'+esc(e.texte)+'</div>'+jrnRepsHtml(c,e)+'</div>'+btns+'</div>';
   }).join('');
+}
+// ── v3.91 — répondre à une action du journal (demande de modification, question…) ──
+// e.reps = [{id, ts, auteur, role, texte}] · e.traite = {le, par} pour une demande réglée
+function jrnEstDemande(e){return/^📨 Demande de modification/.test((e&&e.texte)||'');}
+function jrnPeutRepondre(c,e){if(!c||!e||e.type==='systeme')return false;var me=PARTNER_NOM();return canEditContact(c)||e.auteur===me||suivisDe(c).indexOf(me)>=0||(e.reps||[]).some(function(r){return r.auteur===me;});}
+function jrnRepsHtml(c,e){
+  var r=(e.reps||[]).slice().sort(function(a,b){return String(a.ts).localeCompare(String(b.ts));}),dem=jrnEstDemande(e),h='';
+  if(dem)h+='<div style="margin-top:6px">'+(e.traite?'<span class="obdg bgr">✅ Demande traitée'+(e.traite.par?' par '+esc(e.traite.par):'')+' · '+fDTfull(e.traite.le)+'</span>':'<span class="obdg bor">⏳ En attente de réponse'+(suivisDe(c).length?' de '+esc(suivisDe(c).join(', ')):'')+'</span>')+'</div>';
+  if(r.length)h+='<div style="margin-top:8px;border-left:3px solid var(--aqua,#2B8A8A);padding-left:10px;display:grid;gap:6px">'+r.map(function(x){
+    return'<div style="background:rgba(43,138,138,.06);border-radius:10px;padding:7px 10px"><div class="jrn-dt">↩️ '+fDTfull(x.ts)+' · <span class="jrn-au">'+esc(x.auteur)+'</span>'+(x.role?' <span style="opacity:.7">('+roleLabel(x.role)+')</span>':'')+'</div><div class="jrn-tx" style="white-space:pre-wrap">'+esc(x.texte)+'</div></div>';}).join('')+'</div>';
+  return h;
+}
+function jrnFlat(c){var out=[];(c.journal||[]).forEach(function(e){out.push(e);(e.reps||[]).forEach(function(r){out.push({id:r.id,ts:r.ts,auteur:r.auteur,role:r.role,type:'note',texte:'↩️ Réponse de '+r.auteur+' à « '+String(e.texte||'').replace(/^📨 /,'').slice(0,70)+(String(e.texte||'').length>70?'…':'')+' » : '+r.texte,_rep:1});});});return out;}
+function oJrnRep(cid,eid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;var e=(c.journal||[]).find(function(x){return x.id===eid;});if(!e)return;
+  if(!jrnPeutRepondre(c,e)){oT('Réponse réservée au gestionnaire de la fiche et à l\'auteur de l\'action','w');return;}
+  var me=PARTNER_NOM(),dest=e.auteur!==me?[e.auteur]:suivisDe(c).filter(function(n){return n!==me;}),u0=(USERS||[]).find(function(u){return u.nom===dest[0];}),dem=jrnEstDemande(e);
+  secuModal('ojrnrep','<div style="font-weight:700;font-size:16px;margin-bottom:6px">↩️ Répondre</div>'
+    +'<div style="font-size:12px;color:var(--t2);background:var(--bg2,#F3F7F4);border-radius:10px;padding:8px 10px;margin-bottom:10px"><b>'+esc(e.auteur)+'</b> · '+fDTfull(e.ts)+'<br>'+esc(e.texte).slice(0,400)+'</div>'
+    +'<textarea class="ofc" id="jr-tx" rows="4" placeholder="Votre réponse…" style="width:100%"></textarea>'
+    +(dem&&canEditContact(c)?'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" id="jr-ok" '+(e.traite?'checked':'')+'><span>✅ Demande traitée (modification faite)</span></label>':'')
+    +(u0&&u0.tel?'<label class="ochk-row" style="margin-top:6px"><input type="checkbox" id="jr-wa" checked><span>📲 Prévenir '+esc(u0.nom)+' sur WhatsApp</span></label>':'')
+    +'<div style="font-size:11.5px;color:var(--t3);margin-top:8px">La réponse est ajoutée sous l\'action, avec la date, l\'heure et votre nom'+(dest.length?' ; '+esc(dest.join(', '))+' la verra dans ses notifications':'')+'.</div>'
+    +'<div style="display:flex;gap:8px;margin-top:12px"><button class="ob bgh" style="flex:1" onclick="var m=document.getElementById(\'ojrnrep\');if(m)m.remove()">Annuler</button><button class="ob bgold" style="flex:2;font-weight:700" onclick="oJrnRepOk(\''+cid+'\',\''+eid+'\')">↩️ Envoyer la réponse</button></div>');
+  setTimeout(function(){var x=document.getElementById('jr-tx');if(x)x.focus();},60);
+}
+function oJrnRepOk(cid,eid){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;var e=(c.journal||[]).find(function(x){return x.id===eid;});if(!e)return;
+  var tx=String((document.getElementById('jr-tx')||{}).value||'').trim(),ok=document.getElementById('jr-ok'),wa=document.getElementById('jr-wa');
+  if(!tx&&!(ok&&ok.checked&&!e.traite)){oT('Écrivez votre réponse','w');return;}
+  var me=PARTNER_NOM(),now=new Date().toISOString();
+  if(!tx&&ok&&ok.checked)tx='Demande traitée ✅';
+  e.reps=(e.reps||[]).concat([{id:'r_'+Date.now()+'_'+Math.floor(Math.random()*1000),ts:now,auteur:me||'—',role:ROLE(),texte:tx.slice(0,2000)}]);
+  if(ok){if(ok.checked&&!e.traite){e.traite={le:now,par:me};delete e.traiteRetire;}else if(!ok.checked&&e.traite){delete e.traite;e.traiteRetire=now;}}
+  c.lastActivity=now;oPush([c]);
+  var dest=e.auteur!==me?[e.auteur]:suivisDe(c).filter(function(n){return n!==me;}),u0=(USERS||[]).find(function(u){return u.nom===dest[0];});
+  if(wa&&wa.checked&&u0&&u0.tel)window.open(mkWA(u0.tel,'Bonjour '+u0.nom.split(' ')[0]+' 👋\nRéponse sur la fiche CRM de '+((c.prenom||'')+' '+(c.nom||'')).trim()+' :\n« '+tx+' »\n'+me+'\nhttps://crm.team-waterlifehightech.com/'),'_blank');
+  var m=document.getElementById('ojrnrep');if(m)m.remove();
+  oT('↩️ Réponse ajoutée au journal','s');if(document.getElementById('omo').classList.contains('on'))oOpenF(cid);oRefresh();
 }
 // v3.22.1 — correction d'une observation : admin partout, gestionnaire sur ses fiches attribuées, chacun sur ses propres entrées (sauf référent → demande)
 function jrnCanEdit(c){return canEditContact(c);}
@@ -4889,7 +4929,7 @@ function mesNotifs(){
   var seen=notifSeenTs(),me=PARTNER_NOM(),out=[];
   OC.forEach(function(c){
     if(!c.journal||!contactMeConcerne(c))return;
-    c.journal.forEach(function(e){if(e.auteur!==me&&e.ts>seen)out.push({c:c,e:e});});
+    jrnFlat(c).forEach(function(e){if(e.auteur!==me&&e.ts>seen)out.push({c:c,e:e});});
   });
   return out.sort(function(a,b){return b.e.ts.localeCompare(a.e.ts);});
 }
@@ -7711,7 +7751,7 @@ function renderDay(sc,ev){
 function activityGroups(sinceIso,limit){
   var seen=notifSeenTs(),me=PARTNER_NOM(),g=[];
   scopeContacts().forEach(function(c){
-    var es=(c.journal||[]).filter(function(e){return e.ts>=sinceIso;});
+    var es=jrnFlat(c).filter(function(e){return e.ts>=sinceIso;});
     if(!es.length)return;
     es=es.slice().sort(function(a,b){return a.ts.localeCompare(b.ts);});
     g.push({c:c,es:es,last:es[es.length-1].ts,unread:es.filter(function(e){return e.auteur!==me&&e.ts>seen;}).length});

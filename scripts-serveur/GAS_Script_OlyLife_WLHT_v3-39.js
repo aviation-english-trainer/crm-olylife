@@ -198,7 +198,13 @@ function collabMerge_(old, nc) {
     var del = {}; (old.jrnDel || []).concat(nc.jrnDel || []).forEach(function (id) { if (id) del[id] = 1; });
     var byId = {}, order = [], kid = function (e) { return e.id || ('t_' + (e.ts || '') + '_' + String(e.texte || '').slice(0, 40)); };
     (old.journal || []).forEach(function (e) { if (!e) return; var id = kid(e); if (del[id]) return; if (!byId[id]) order.push(id); byId[id] = e; });
-    (nc.journal || []).forEach(function (e) { if (!e) return; var id = kid(e); if (del[id]) return; if (!byId[id]) order.push(id); byId[id] = e; });
+    (nc.journal || []).forEach(function (e) {
+      if (!e) return; var id = kid(e); if (del[id]) return; if (!byId[id]) order.push(id);
+      var o = byId[id];   // v3.91 — réponses aux actions : on additionne celles des deux côtés (une copie périmée n'efface jamais une réponse)
+      if (o && (o.reps || e.reps)) { var rs = {}, rl = []; (o.reps || []).concat(e.reps || []).forEach(function (r) { if (r && r.id && !rs[r.id]) { rs[r.id] = 1; rl.push(r); } }); e.reps = rl.sort(function (x, y) { return String(x.ts || '').localeCompare(String(y.ts || '')); }).slice(-50); }
+      if (o && o.traite && !e.traite && !e.traiteRetire) e.traite = o.traite;
+      byId[id] = e;
+    });
     if (order.length || nc.journal) nc.journal = order.map(function (id) { return byId[id]; }).sort(function (x, y) { return String(x.ts || '').localeCompare(String(y.ts || '')); });
     var dk = Object.keys(del); if (dk.length) nc.jrnDel = dk.slice(-200);
     if (old.actions || nc.actions) nc.actions = actMerge_(old.actions, nc.actions);
@@ -339,7 +345,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.83';   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
+var SRV_VERSION = '3.84';   // v3.91 — réponses aux actions du journal (fusion sans perte)
+// (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
 // (3.81)   // v3.87 — lettre d'accompagnement + certificats produits (PDF, e-mail au nom du signataire)
 // (3.80)   // v3.76 — recueil de témoignages par lien personnel (écrit, vocal, vidéo)
