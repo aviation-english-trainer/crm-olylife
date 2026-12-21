@@ -249,7 +249,7 @@ function findUser_(db, code) {
     var rd = {};
     try { rd = JSON.parse(PropertiesService.getScriptProperties().getProperty('root_digest') || '{}'); } catch (e) {}
     var rp = (db.config && db.config.rootProfile) || {};   // v3.5 — photo / tél / email de l'admin principal
-    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
+    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', sig: rp.sig || null, sigQr: rp.sigQr || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
   }
   var users = db.users || [];
   for (var i = 0; i < users.length; i++) {
@@ -345,7 +345,8 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.84';   // v3.91 — réponses aux actions du journal (fusion sans perte)
+var SRV_VERSION = '3.85';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
+// (3.84)   // v3.91 — réponses aux actions du journal (fusion sans perte)
 // (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
 // (3.81)   // v3.87 — lettre d'accompagnement + certificats produits (PDF, e-mail au nom du signataire)
@@ -423,9 +424,9 @@ function payload_(db, user) {
   contacts = contacts.map(function (c) { if (!c.pieceId) return c; var cc = {}; for (var k in c) cc[k] = c[k]; cc.pieceId = maskId_(c.pieceId); return cc; });
   var res = {
     ok: true,
-    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
+    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', sig: user.sig || null, sigQr: user.sigQr || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
-    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), certificats: certPublic_(db, user), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
+    config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), superNom: ADMIN_NOM, certificats: certPublic_(db, user), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
   if (user.role === 'admin') {
     res.users = (db.users || []).map(function (u) {
@@ -848,6 +849,36 @@ var APPAREIL_JOURS = 90;        // un appareil reconnu qui ne s'est pas connect�
 var SECU_SEUIL_SUPPR = 10;      // suppressions en une fois (ou 20 dans l'heure) → alerte
 var SECU_SEUIL_EXPORT = 50;     // fiches exportées en une fois → alerte
 function secu_(db) { var s = (db.config && db.config.secu) || {}; return { verif: !!s.verif, pin: !!s.pin, alertes: s.alertes !== false }; }
+// ── v3.93 — signature des e-mails envoyés au nom d'un utilisateur : photo de profil, coordonnées, liens, QR code ──
+function sigSan_(s) {
+  s = s || {}; var S = function (v, m) { return String(v || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, m); };
+  return { qual: S(s.qual, 120), tel: S(s.tel, 30), email: S(s.email, 80), photo: s.photo !== false, qr: s.qr !== false, qrUrl: /^https:\/\//.test(String(s.qrUrl || '')) ? S(s.qrUrl, 400) : '', qrLbl: S(s.qrLbl, 60),
+    liens: (Array.isArray(s.liens) ? s.liens : []).filter(function (l) { return l && /^https:\/\//.test(String(l.u || '')); }).slice(0, 8).map(function (l) { return { l: S(l.l, 60), u: S(l.u, 500) }; }),
+    mailOn: s.mailOn !== false, waOn: s.waOn !== false, waTxt: S(s.waTxt, 1500) };
+}
+function sigBlob_(d, nom) { var m = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(d || '')); if (!m) return null; try { return Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nom); } catch (e) { return null; } }
+// Renvoie { html, inline } ; html vide si l'utilisateur a désactivé sa signature e-mail
+function sigMail_(db, u) {
+  if (!u) return { html: '', inline: {} };
+  if (u.id === 'root') { var rp = (db.config && db.config.rootProfile) || {}; u = { id: 'root', nom: u.nom, photo: rp.photo || u.photo, tel: rp.tel || u.tel, email: rp.email || u.email, sig: rp.sig || u.sig, sigQr: rp.sigQr || u.sigQr, digestEmail: u.digestEmail }; }
+  var s = u.sig || {}; if (s.mailOn === false) return { html: '', inline: {} };
+  var esc = function (v) { return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var inline = {}, ph = s.photo !== false ? sigBlob_(u.photo, 'photo.jpg') : null, qr = s.qr !== false ? sigBlob_(u.sigQr, 'qr.png') : null;
+  if (ph) inline.sigph = ph; if (qr) inline.sigqr = qr;
+  var tel = s.tel || u.tel || '', mail = s.email || userMail_(u), wa = String(tel).replace(/\D/g, '');
+  var liens = (s.liens || []).map(function (l) { return '<a href="' + esc(l.u) + '" style="color:#126A3C;text-decoration:none;font-weight:bold">' + esc(l.l) + '</a>'; }).join(' &nbsp;·&nbsp; ');
+  var html = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:22px;border-top:2px solid #C9A84C;padding-top:12px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#1E2A22"><tr>'
+    + (ph ? '<td valign="top" style="padding:12px 14px 0 0"><img src="cid:sigph" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:36px;border:2px solid #C9A84C"></td>' : '')
+    + '<td valign="top" style="padding-top:12px"><div style="font-size:15px;font-weight:bold;color:#0F3B22">' + esc(u.nom) + '</div>'
+    + '<div style="color:#8C6D1F">' + esc(s.qual || 'Membre de l\'association Water Life High Tech') + '</div>'
+    + '<div style="margin-top:4px">' + (tel ? '📞 <a href="tel:' + esc(tel) + '" style="color:#1E2A22;text-decoration:none">' + esc(tel) + '</a>' : '') + (wa.length > 7 ? ' &nbsp;·&nbsp; <a href="https://wa.me/' + wa + '" style="color:#128C7E;text-decoration:none;font-weight:bold">WhatsApp</a>' : '') + (mail ? '<br>✉️ <a href="mailto:' + esc(mail) + '" style="color:#1E2A22;text-decoration:none">' + esc(mail) + '</a>' : '') + '</div>'
+    + (liens ? '<div style="margin-top:6px;font-size:12.5px">' + liens + '</div>' : '')
+    + '<div style="margin-top:6px;font-size:11px;color:#888">Water Life High Tech — association loi 1901, indépendante de la société OlyLife</div></td>'
+    + (qr ? '<td valign="top" align="center" style="padding:12px 0 0 16px"><img src="cid:sigqr" width="88" height="88" alt="QR code" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">' + esc(s.qrLbl || 'Scannez-moi') + '</div></td>' : '')
+    + '</tr></table>';
+  return { html: html, inline: inline };
+}
+function sigJoin_(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
 function userMail_(u) { return String((u && (u.id === 'root' ? (u.digestEmail || MON_EMAIL) : (u.email || u.digestEmail))) || '').trim(); }
 function maskMail_(m) { m = String(m || ''); var p = m.split('@'); if (p.length < 2) return ''; return p[0].slice(0, 2) + '•••@' + p[1]; }
 function appareils_(db) {
@@ -1343,7 +1374,8 @@ function doPost(e) {
       cache2.put(ck2, String(nm), 86400);
       if (nm > 60) return out_({ ok: false, error: 'quota' });
       try {
-        MailApp.sendEmail({ to: to, subject: String(req.subject || 'OlyLife — Water Life High Tech').slice(0, 200), htmlBody: String(req.html || ''), body: String(req.text || ''), name: String(req.fromName || user.nom || 'Water Life High Tech').slice(0, 80), replyTo: (user.email || user.digestEmail || MON_EMAIL) });
+        var sgS = req.sansSig ? { html: '', inline: {} } : sigMail_(db, user);   // v3.93 — signature (photo, liens, QR)
+        MailApp.sendEmail({ to: to, subject: String(req.subject || 'OlyLife — Water Life High Tech').slice(0, 200), htmlBody: String(req.html || '') + sgS.html, inlineImages: sgS.inline, body: String(req.text || ''), name: String(req.fromName || user.nom || 'Water Life High Tech').slice(0, 80), replyTo: (user.email || user.digestEmail || MON_EMAIL) });
         return out_({ ok: true, reste: MailApp.getRemainingDailyQuota() });
       } catch (me) { return out_({ ok: false, error: 'mail: ' + String(me && me.message ? me.message : me) }); }
     }
@@ -1678,7 +1710,8 @@ function doPost(e) {
         + '<p style="font-size:12px;color:#7F9186">Vendeur : OlyLife — commande et règlement exclusivement sur le back-office OlyLife, en dollars US. Les produits OlyLife sont des appareils de bien-être, pas des dispositifs médicaux. Supports Team WLHT, distincts des communications officielles OlyLife.</p>';
       var sent = { client: false, copie: false };
       if (oc.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(oc.email) && req.auClient !== false) {
-        MailApp.sendEmail({ to: oc.email, subject: '💶 Votre proposition OlyLife n° ' + (oo.num || '') + ' — ' + moi, htmlBody: avMailShell_('Votre proposition OlyLife', 'De la part de ' + moi.replace(/</g, '&lt;') + ' · Water Life High Tech', '#126A3C', corpsC), name: moi + ' · Water Life High Tech', replyTo: monMail }); sent.client = true;
+        var sgO = sigMail_(db, user);   // v3.93
+        MailApp.sendEmail({ to: oc.email, subject: '💶 Votre proposition OlyLife n° ' + (oo.num || '') + ' — ' + moi, inlineImages: sgO.inline, htmlBody: avMailShell_('Votre proposition OlyLife', 'De la part de ' + moi.replace(/</g, '&lt;') + ' · Water Life High Tech', '#126A3C', corpsC + sgO.html), name: moi + ' · Water Life High Tech', replyTo: monMail }); sent.client = true;
       }
       if (monMail) {
         var corpsM = '<p>Copie de la proposition n° <b>' + (oo.num || '') + '</b> ' + (sent.client ? 'envoyée par e-mail à' : 'préparée pour') + ' <b>' + ((oc.prenom || '') + ' ' + (oc.nom || '')).replace(/</g, '&lt;') + '</b>' + (oc.email ? ' (' + oc.email + ')' : ' — <i>pas d\'adresse e-mail sur la fiche : elle n\'a pas reçu l\'e-mail, seulement le lien par son canal</i>') + '.</p>'
@@ -1693,6 +1726,12 @@ function doPost(e) {
       oc.lastActivity = now_();
       saveDB_(db);
       return out_({ ok: true, client: sent.client, copie: sent.copie });
+    }
+    else if (op === 'saveSig') {   // v3.93 — signature e-mail / WhatsApp de l'utilisateur
+      var sg = sigSan_(req.sig), sq = /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(String(req.sigQr || '')) && String(req.sigQr).length < 40000 ? String(req.sigQr) : '';
+      if (user.id === 'root') { db.config.rootProfile = db.config.rootProfile || {}; db.config.rootProfile.sig = sg; db.config.rootProfile.sigQr = sq; }
+      else { var su = (db.users || []).filter(function (x) { return x.id === user.id; })[0]; if (!su) return out_({ ok: false, error: 'user' }); su.sig = sg; su.sigQr = sq; }
+      saveDB_(db); return out_({ ok: true, sig: sg });
     }
     else if (op === 'saveMyProfile') {
       // v3.5 — chaque utilisateur met à jour sa photo, son téléphone et son email
@@ -1878,6 +1917,7 @@ function doPost(e) {
       var ccMail = { to: ccTo, replyTo: ccRe.test(cd.sig.email) ? cd.sig.email : (userMail_(user) || MON_EMAIL), name: cd.sig.nom,
         subject: 'OlyLife ' + ccApps.join(' / ') + ' – Lettre d\'accompagnement et certificats – ' + cd.sig.nom, htmlBody: certMailHtml(cd), attachments: ccAtt };
       if (req.copie && ccRe.test(cd.sig.email) && cd.sig.email !== ccTo) ccMail.cc = cd.sig.email;
+      if (cd.sig.nom === user.nom) { var sgC = sigMail_(db, user); if (sgC.html) { ccMail.htmlBody += sgC.html; ccMail.inlineImages = sgC.inline; } }   // v3.93
       try { MailApp.sendEmail(ccMail); } catch (cse) { return out_({ ok: false, error: 'envoi' }); }
       ccC.put(ccK, String(ccNb + 1), 86400);
       var ccNow = now_(), ccTxt = '📜 Lettre d\'accompagnement + ' + cd.docs.length + ' certificat(s) ' + ccApps.join(', ') + ' envoyés à ' + (cd.dest.nom ? cd.dest.nom + ' (' + maskMail_(ccTo) + ')' : maskMail_(ccTo)) + ' au nom de ' + cd.sig.nom + (cd.sig.nom !== user.nom ? ' — par ' + user.nom : '');
@@ -1936,11 +1976,11 @@ function doPost(e) {
       // v3.70 — « trame de fond » : cadre coloré aux couleurs choisies (tableaux + couleurs pleines : rendu fiable dans Gmail, Outlook, Apple Mail)
       var mBody = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + TH[1] + ';padding:24px 0"><tr><td align="center" style="padding:24px 12px">'
         + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border-top:6px solid ' + TH[0] + '"><tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222">'
-        + mImg + '<div>' + mHtml + '</div></td></tr></table>'
+        + mImg + '<div>' + mHtml + '</div>' + sigMail_(db, user).html + '</td></tr></table>'
         + '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#888;margin-top:12px">Message envoyé par ' + h_(user.nom) + ' · répondez simplement à cet e-mail</div></td></tr></table>';
       try {
         MailApp.sendEmail({ to: mTo, replyTo: mRep, name: user.nom + ' — Water Life High Tech', subject: String(req.sujet || em.nom).slice(0, 140), body: mTxt,
-          htmlBody: mBody, inlineImages: mInline });
+          htmlBody: mBody, inlineImages: sigJoin_(mInline, sigMail_(db, user).inline) });
       } catch (se5) { return out_({ ok: false, error: 'envoi' }); }
       mCache.put(mKey, String(mNb + 1), 21600);
       return out_({ ok: true, a: maskMail_(mTo), reponse: maskMail_(mRep) });
@@ -2895,10 +2935,11 @@ function evtMerciAuto_(db, seulId) {
       var corps = '<p>Bonjour ' + h_(pr) + ' 🙏</p><p>Merci d\'être venu(e) ! J\'espère que ce moment ' + V('vous a plu', 't\'a plu') + '.</p>'
         + '<p>' + V('Pour aller plus loin, j\'ai préparé pour vous une page personnelle : choisissez ce qui vous intéresse, je vous envoie les informations qui vous correspondent.', 'Pour aller plus loin, je t\'ai préparé une page personnelle : choisis ce qui t\'intéresse, je t\'envoie les informations qui te correspondent.') + '</p>'
         + '<p style="text-align:center;margin:22px 0"><a href="' + lien + '" style="background:' + TH[0] + ';color:#fff;text-decoration:none;padding:13px 22px;border-radius:12px;font-weight:bold;display:inline-block">🌱 ' + V('Recevoir mes informations', 'Recevoir mes informations') + '</a></p>'
-        + '<p>' + V('Une question ? Répondez simplement à cet e-mail.', 'Une question ? Réponds simplement à cet e-mail.') + '</p><p>' + h_(inv.nom) + (inv.tel ? ' · ' + h_(inv.tel) : '') + '</p>';
+        + '<p>' + V('Une question ? Répondez simplement à cet e-mail.', 'Une question ? Réponds simplement à cet e-mail.') + '</p>';
+      var sgM = sigMail_(db, inv); corps += sgM.html || ('<p>' + h_(inv.nom) + (inv.tel ? ' · ' + h_(inv.tel) : '') + '</p>');   // v3.93 — signature de l'invitant
       var html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + TH[1] + '"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;border-top:6px solid ' + TH[0] + '"><tr><td style="padding:22px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222">' + corps + '</td></tr></table></td></tr></table>';
       try {
-        MailApp.sendEmail({ to: em, replyTo: userMail_(inv) || MON_EMAIL, name: inv.nom + ' — Water Life High Tech', subject: 'Merci d\'être venu(e) 🙏', htmlBody: html,
+        MailApp.sendEmail({ to: em, replyTo: userMail_(inv) || MON_EMAIL, name: inv.nom + ' — Water Life High Tech', subject: 'Merci d\'être venu(e) 🙏', htmlBody: html, inlineImages: sgM.inline,
           body: 'Bonjour ' + pr + ',\n\nMerci d\'être venu(e) ! ' + V('Votre page personnelle : ', 'Ta page personnelle : ') + lien + '\n\n' + inv.nom });
       } catch (se) { Logger.log('merci auto : ' + se); return; }
       p.env.merci = { le: now_(), par: 'envoi automatique', canal: 'mail' };

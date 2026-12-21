@@ -2417,6 +2417,8 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <input type="url" class="ofc" id="oprof-meet" placeholder="https://meet.google.com/abc-defg-hij">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="ob bgh bsm" onclick="oVisioGuide('meet')">ℹ️ Créer mon lien Google Meet</button><button type="button" class="ob bgh bsm" onclick="window.open('https://meet.google.com/','_blank')">↗ meet.google.com</button></div>
       <div style="font-size:11.5px;color:var(--t2);margin-top:6px;line-height:1.5">Renseignez l'un, l'autre ou les deux : la fiche de chaque client affiche <b>🎥 Zoom</b> et/ou <b>🟢 Meet</b> selon les liens que vous avez donnés.</div>
+      <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">✍️ Ma signature e-mail & WhatsApp</div>
+      <button type="button" class="ob bgold" style="width:100%" onclick="oSigOpen()">✍️ Créer / modifier ma signature (photo, liens, QR code)</button>
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">🌍 Mon fuseau horaire</div>
       <select class="ofc" id="oprof-tz" onchange="oProfTzSave()"></select>
       <div id="oprof-tz-st" style="font-size:11.5px;line-height:1.5;margin-top:6px;color:var(--t2)"></div>
@@ -2836,7 +2838,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.92 · 21/12';
+var APP_VERSION='v3.93 · 21/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3624,6 +3626,8 @@ function gestsDeRef(u){return USERS.filter(function(g){return g.role==='gestionn
 function oUserGests(sel,def){
   var box=document.getElementById('u-gests');if(!box)return;var me=val('u-nom');
   var gs=USERS.filter(function(u){return u.role==='gestionnaire'&&u.actif!==false&&u.nom!==me;}).map(function(u){return u.nom;});
+  // v3.93 — l'admin et le super-admin peuvent aussi suivre un référent (ils reçoivent déjà toutes les demandes)
+  var sup=(CFG&&CFG.superNom)||(IS_SUPER()&&USER.nom)||'';USERS.filter(function(u){return u.role==='admin'&&u.actif!==false&&u.nom!==me;}).forEach(function(u){if(gs.indexOf(u.nom)<0)gs.push(u.nom);});if(sup&&sup!==me&&gs.indexOf(sup)<0)gs.push(sup);
   sel=(sel||[]).map(gestCanon);if(def)def=gestCanon(def);var perdus=sel.filter(function(n){return gs.indexOf(n)<0;});
   if(def===undefined)def=U_GDEF;U_GDEF=def||sel[0]||'';
   box.innerHTML=gs.length?gs.map(function(n){var on=sel.indexOf(n)>=0;
@@ -3801,6 +3805,7 @@ var TONES=['pro','chaleureux','equipe'];
 var TONE_LABEL={pro:'💼 Pro',chaleureux:'🤝 Chaleureux',equipe:'⚡ Équipe'};
 
 function sign(lang,tone){
+  if(lang!=='en'&&USER&&USER.sig&&USER.sig.waOn!==false&&USER.sig.waTxt)return'\n\n'+USER.sig.waTxt;   // v3.93 — ma signature WhatsApp
   var nom=PARTNER_NOM()||(lang==='en'?'The WLHT Team':'L\'équipe WLHT');
   if(tone==='chaleureux')return'\n\n'+nom+' 😊';
   if(tone==='equipe')return'\n\n'+nom+' — WLHT';
@@ -12561,6 +12566,72 @@ function oCalNudge(){
   b.classList.toggle('hide',!ok);
 }
 function oCalNudgeLater(){try{localStorage.setItem('owlht2_calnudge',String(Date.now()+7*86400000));}catch(e){}oCalNudge();oT('Je vous le rappellerai dans 7 jours','i');}
+// ── v3.93 — Ma signature : e-mail (photo de profil, coordonnées, liens des tunnels, QR code) et WhatsApp ──
+// La signature e-mail s'ajoute aux e-mails envoyés par le CRM à votre nom (invitations, remerciements, offres, certificats, e-mails du CRM).
+var SIG_ED=null;
+function sigLiensDispo(){
+  var l=[],d=decouverteUrl(),r=rdvUrl(),add=function(k,lb,u,def){if(u&&/^https:\/\//.test(u))l.push({k:k,l:lb,u:u,def:!!def});};
+  add('dec','🌱 Ma page découverte',d,1);add('rdv','📅 Prendre rendez-vous',r,1);
+  if(DECOUV.parcours)add('parcours','🎬 Découvrir OlyLife (6 vidéos)',tunnelUrl(DECOUV.parcours.slug,null),1);
+  ['Tera-P90+','Vitality Wand','Shaken Massager','Galaxy G1-MAX','Financement'].forEach(function(k){var x=DECOUV[k];if(x)add(k,x.l.replace(/\s*\(.*\)\s*$/,''),tunnelUrl(x.slug,null));});
+  if(DECOUV.certifs)add('certifs','📜 Certificats',tunnelUrl(DECOUV.certifs.slug,null));
+  add('app','🔗 App Tunnels',TUNNELS_URL);add('zoom','🎥 Ma salle Zoom',USER&&USER.zoomUrl);add('meet','🟢 Mon Google Meet',USER&&USER.meetUrl);
+  return l;
+}
+function sigDefaut(){var L=sigLiensDispo();return{qual:'Membre de l\'association Water Life High Tech',tel:(USER&&USER.tel)||'',email:(USER&&USER.email)||'',photo:true,qr:true,qrUrl:(L[0]||{}).u||'',qrLbl:'Scannez-moi',liens:L.filter(function(x){return x.def;}).map(function(x){return{l:x.l,u:x.u};}),mailOn:true,waOn:true,waTxt:''};}
+function sigWaGen(s){var t=['—',(USER&&USER.nom||'')+(s.qual?' · '+s.qual:'')];if(s.tel)t.push('📞 '+s.tel);(s.liens||[]).slice(0,4).forEach(function(x){t.push(x.l+' : '+x.u);});return t.join('\n');}
+function sigQrPng(url){try{if(!url||typeof qrcode!=='function')return'';var q=qrcode(0,'M');q.addData(url);q.make();var n=q.getModuleCount(),cell=Math.max(4,Math.floor(232/n)),m=cell*2,S=n*cell+m*2,c=document.createElement('canvas');c.width=c.height=S;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,S,S);x.fillStyle='#0F3B22';for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(m+k*cell,m+r*cell,cell,cell);return c.toDataURL('image/png');}catch(e){return'';}}
+// Même rendu que le serveur (aperçu) — les images sont ici en data: ; dans l'e-mail, elles sont jointes au message
+function sigHtml(s,qr){
+  var ph=s.photo!==false&&USER&&USER.photo?USER.photo:'',tel=s.tel||'',wa=String(tel).replace(/\D/g,''),mail=s.email||'';
+  return'<table role="presentation" cellpadding="0" cellspacing="0" style="border-top:2px solid #C9A84C;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#1E2A22"><tr>'
+    +(ph?'<td valign="top" style="padding:12px 14px 0 0"><img src="'+esc(ph)+'" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:36px;border:2px solid #C9A84C;object-fit:cover"></td>':'')
+    +'<td valign="top" style="padding-top:12px"><div style="font-size:15px;font-weight:bold;color:#0F3B22">'+esc((USER&&USER.nom)||'')+'</div><div style="color:#8C6D1F">'+esc(s.qual||'Membre de l\'association Water Life High Tech')+'</div>'
+    +'<div style="margin-top:4px">'+(tel?'📞 '+esc(tel):'')+(wa.length>7?' &nbsp;·&nbsp; <span style="color:#128C7E;font-weight:bold">WhatsApp</span>':'')+(mail?'<br>✉️ '+esc(mail):'')+'</div>'
+    +((s.liens||[]).length?'<div style="margin-top:6px;font-size:12.5px">'+s.liens.map(function(x){return'<a href="'+esc(x.u)+'" target="_blank" rel="noopener" style="color:#126A3C;text-decoration:none;font-weight:bold">'+esc(x.l)+'</a>';}).join(' &nbsp;·&nbsp; ')+'</div>':'')
+    +'<div style="margin-top:6px;font-size:11px;color:#888">Water Life High Tech — association loi 1901, indépendante de la société OlyLife</div></td>'
+    +(s.qr!==false&&qr?'<td valign="top" align="center" style="padding:12px 0 0 16px"><img src="'+qr+'" width="88" height="88" alt="QR" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">'+esc(s.qrLbl||'Scannez-moi')+'</div></td>':'')
+    +'</tr></table>';
+}
+function oSigOpen(){
+  var s=Object.assign(sigDefaut(),(USER&&USER.sig)||{});s.liens=(s.liens||[]).slice();if(!s.waTxt)s.waTxt=sigWaGen(s);SIG_ED=s;
+  var m=document.getElementById('osig');if(m)m.remove();m=document.createElement('div');m.id='osig';m.style.cssText='position:fixed;inset:0;z-index:2150;background:var(--navy);overflow:auto';document.body.appendChild(m);sigUi();
+}
+function sigUi(){
+  var s=SIG_ED,m=document.getElementById('osig');if(!s||!m)return;var dispo=sigLiensDispo(),qr=s.qr!==false?sigQrPng(s.qrUrl):'';
+  var on=function(u){return s.liens.some(function(x){return x.u===u;});};
+  var card=function(t,b){return'<div style="background:#fff;border:1px solid var(--bd);border-radius:14px;padding:14px;margin-top:12px"><div style="font-weight:800;font-size:15px;margin-bottom:8px">'+t+'</div>'+b+'</div>';};
+  var inp=function(k,ph){return'<input class="ofc" value="'+esc(s[k]||'')+'" placeholder="'+esc(ph)+'" oninput="SIG_ED.'+k+'=this.value;sigPrev()" style="width:100%;margin-top:4px">';};
+  var h='<div style="max-width:760px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))">'
+    +'<div style="display:flex;align-items:center;gap:8px"><b style="font-family:\'Cormorant Garamond\',serif;font-size:24px;color:var(--gold)">✍️ Ma signature</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osig\').remove()">✕ Fermer</button></div>'
+    +'<div class="os-note">Votre signature s\'ajoute aux <b>e-mails envoyés par le CRM à votre nom</b> (invitations, remerciements, offres, certificats…) : photo de profil, coordonnées, liens de vos tunnels et QR code. Votre signature WhatsApp termine vos messages pré-remplis.</div>'
+    +card('📇 Coordonnées','<div style="font-size:12px;color:var(--t2)">Qualité affichée sous votre nom</div>'+inp('qual','Membre de l\'association Water Life High Tech')
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><div style="font-size:12px;color:var(--t2)">Téléphone / WhatsApp</div>'+inp('tel','+33…')+'</div><div><div style="font-size:12px;color:var(--t2)">E-mail</div>'+inp('email','vous@exemple.com')+'</div></div>'
+      +'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" '+(s.photo!==false?'checked':'')+' onchange="SIG_ED.photo=this.checked;sigPrev()"><span>📸 Ma photo de profil du CRM'+(USER&&USER.photo?'':' — <b>aucune photo pour l\'instant</b> (ajoutez-la dans Mon profil)')+'</span></label>')
+    +card('🔗 Liens de mes tunnels',dispo.map(function(x,i){return'<label class="ochk-row" style="margin-top:4px"><input type="checkbox" '+(on(x.u)?'checked':'')+' onchange="sigLien('+i+',this.checked)"><span>'+esc(x.l)+' <span style="font-size:11px;color:var(--t3);word-break:break-all">'+esc(x.u.length>70?x.u.slice(0,70)+'…':x.u)+'</span></span></label>';}).join('')
+      +'<div style="font-size:11.5px;color:var(--t3);margin-top:6px">Les liens portent votre nom et votre WhatsApp : les personnes qui les ouvrent arrivent chez vous.</div>')
+    +card('📲 QR code','<label class="ochk-row"><input type="checkbox" '+(s.qr!==false?'checked':'')+' onchange="SIG_ED.qr=this.checked;sigUi()"><span>Ajouter un QR code à ma signature e-mail</span></label>'
+      +(s.qr!==false?'<div style="font-size:12px;color:var(--t2);margin-top:6px">Le QR code ouvre :</div><select class="ofc" style="width:100%;margin-top:4px" onchange="SIG_ED.qrUrl=this.value;sigUi()">'+dispo.map(function(x){return'<option value="'+esc(x.u)+'"'+(s.qrUrl===x.u?' selected':'')+'>'+esc(x.l)+'</option>';}).join('')+'</select>'
+        +'<div style="font-size:12px;color:var(--t2);margin-top:6px">Texte sous le QR code</div>'+inp('qrLbl','Scannez-moi')
+        +(qr?'<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><img src="'+qr+'" alt="QR" style="width:88px;height:88px;border:1px solid var(--bd);border-radius:8px"><button class="ob bgh bsm" onclick="sigQrDl()">⬇️ Télécharger mon QR code</button></div>':''):''))
+    +card('✉️ Aperçu de la signature e-mail','<div id="sig-prev" style="background:#fff;border:1px dashed var(--bd);border-radius:10px;padding:4px 14px 14px;overflow:auto"></div>'
+      +'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" '+(s.mailOn!==false?'checked':'')+' onchange="SIG_ED.mailOn=this.checked"><span>Ajouter cette signature aux e-mails envoyés par le CRM à mon nom</span></label>')
+    +card('💬 Signature WhatsApp','<textarea class="ofc" id="sig-wa" rows="6" oninput="SIG_ED.waTxt=this.value" style="width:100%;font-size:13px">'+esc(s.waTxt||'')+'</textarea>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ob bgh bsm" onclick="SIG_ED.waTxt=sigWaGen(SIG_ED);document.getElementById(\'sig-wa\').value=SIG_ED.waTxt">↻ Recréer à partir des liens cochés</button><button class="ob bgh bsm" onclick="copyTxt(SIG_ED.waTxt||\'\')">📋 Copier</button></div>'
+      +'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" '+(s.waOn!==false?'checked':'')+' onchange="SIG_ED.waOn=this.checked"><span>Terminer mes messages pré-remplis par cette signature</span></label>')
+    +'<button class="ob bgold bfull" style="min-height:48px;font-weight:700;margin-top:14px" onclick="sigSave()">💾 Enregistrer ma signature</button></div>';
+  var sc=m.scrollTop;m.innerHTML=h;m.scrollTop=sc;sigPrev();
+}
+function sigPrev(){var b=document.getElementById('sig-prev');if(b&&SIG_ED)b.innerHTML=sigHtml(SIG_ED,SIG_ED.qr!==false?sigQrPng(SIG_ED.qrUrl):'');}
+function sigLien(i,on){var x=sigLiensDispo()[i];if(!x)return;var s=SIG_ED;s.liens=s.liens.filter(function(y){return y.u!==x.u;});if(on)s.liens.push({l:x.l,u:x.u});sigPrev();}
+function sigQrDl(){var d=sigQrPng(SIG_ED&&SIG_ED.qrUrl);if(!d)return;var a=document.createElement('a');a.href=d;a.download='QR code — '+((USER&&USER.nom)||'WLHT')+'.png';document.body.appendChild(a);a.click();a.remove();}
+function sigSave(){
+  var s=SIG_ED;if(!s)return;var q=s.qr!==false?sigQrPng(s.qrUrl):'';
+  oPostAsync_({op:'saveSig',sig:s,sigQr:q}).then(function(d){
+    if(d&&d.ok){USER.sig=d.sig||s;USER.sigQr=q;oSaveCache();oT('✍️ Signature enregistrée','s');var m=document.getElementById('osig');if(m)m.remove();return;}
+    oT(d&&d.error==='op'?'Le script serveur 3.85 est nécessaire — déployez la nouvelle version':'Enregistrement impossible ('+((d&&d.error)||'?')+')','e');
+  }).catch(function(){oT('Hors ligne — réessayez','e');});
+}
 // v3.92 — guides « créer mon Zoom / mon lien Google Meet » (comme pour Calendly)
 function oVisioGuide(k){
   var old=document.getElementById('ovisguide');if(old)old.remove();var z=k!=='meet';
