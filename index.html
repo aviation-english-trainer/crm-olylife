@@ -2838,7 +2838,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.94 · 21/12';
+var APP_VERSION='v3.95 · 21/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -12917,6 +12917,7 @@ function sendVia(canal,num,text,email){
 function oSendSheet(url){
   var p=sendParse(url);if(!p){sendOpen(url);return;}
   var rc=sendContactFor(p.num),rText=relaisApply(rc,p.text),rOn=rText!==p.text,rOrig=p.text;p.text=rText;   // v3.94 — relais
+  var sgOk=sigWaDispo(),sgOn=sgOk&&sigWaApply(p.text)!==p.text;if(sgOn)p.text=sigWaApply(p.text);   // v3.95 — ma signature WhatsApp
   var pref=sendPref();if(pref){if(rOn&&rc){relaisNote(rc);oPush([rc]);}sendVia(pref,p.num,p.text,sendEmailFor(p.num));sendLogContact(sendContactFor(p.num),pref,p.text);return;}
   var email=sendEmailFor(p.num),att=sendAttachOpts(p.num,p.text);
   var old=document.getElementById('osend');if(old)old.remove();
@@ -12925,12 +12926,25 @@ function oSendSheet(url){
   m.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;width:100%;max-width:520px;max-height:88vh;overflow:auto">'
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">Envoyer le message</b><span style="font-size:12px;color:var(--t3)">'+(p.num?'→ +'+esc(p.num):'')+'</span><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osend\').remove()">✕</button></div>'
     +'<div class="snd-prev">'+esc(p.text)+'</div>'
-    +(rOn?'<label class="ochk-row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" checked onchange="sendRelaisToggle(this.checked)"><span>🤝 Me présenter comme relais de <b>'+esc(relaisDe(rc).prenom)+'</b> (« je remplace '+esc(relaisDe(rc).prenom)+'… »)</span></label>':'')
+    +(sgOn?'<label class="ochk-row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" checked onchange="sendOpt(\'sig\',this.checked)"><span>✍️ Terminer par ma signature (liens, coordonnées)</span></label>':(!sgOk&&ROLE()!=='comite'?'<div style="margin-top:8px;font-size:12px"><a style="color:var(--gold);cursor:pointer;font-weight:600" onclick="document.getElementById(\'osend\').remove();oSigOpen()">✍️ Créer ma signature (photo, liens de mes tunnels, QR code)</a></div>':''))
+    +(rOn?'<label class="ochk-row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" checked onchange="sendOpt(\'relais\',this.checked)"><span>🤝 Me présenter comme relais de <b>'+esc(relaisDe(rc).prenom)+'</b> (« je remplace '+esc(relaisDe(rc).prenom)+'… »)</span></label>':'')
     +(att.length?'<div class="snd-att" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><span style="font-size:11px;color:var(--t3);align-self:center">📎 Joindre :</span>'+att.map(function(o){return'<button type="button" class="ofilter-chip" data-k="'+o.k+'" onclick="sendAttachToggle(\''+o.k+'\')">'+o.l+'</button>';}).join('')+'</div>':'')
     +'<div class="snd-grid">'+B('wa','💬','WhatsApp','wa')+B('tg','✈️','Telegram')+B('signal','🔒','Signal')+B('sms','📱','SMS')+B('mail','✉️',email?'E-mail':'E-mail (sans adresse)')+B('copy','📋','Copier')+(navigator.share?B('share','📤','Partager…'):'')+'</div>'
     +'<label class="ochk-row" style="margin-top:12px;font-size:12px"><input type="checkbox" id="snd-remember"><span>Toujours utiliser ce canal sans me demander (modifiable dans Mon profil)</span></label>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:6px">Telegram : le message est pré-rempli, il reste à choisir le destinataire dans la liste. Signal n\'accepte pas de message pré-rempli : le texte est copié, il suffit de le coller.</div></div>';
-  m._p=p;m._email=email;m._att=att;m._base=p.text;m._relais=rOn?{on:rText,off:rOrig,c:rc,actif:true}:null;document.body.appendChild(m);
+  m._p=p;m._email=email;m._att=att;m._base=p.text;m._relais=rOn?{on:rText,off:rOrig,c:rc,actif:true}:null;m._raw=rOrig;m._opt={relais:rOn,sig:sgOn};m._rc=rc;document.body.appendChild(m);
+}
+// v3.95 — options de la fenêtre d'envoi : relais et signature, recalculés depuis le texte d'origine
+function sendOpt(k,on){var m=document.getElementById('osend');if(!m||!m._opt)return;m._opt[k]=on;if(k==='relais'&&m._relais)m._relais.actif=on;
+  var x=m._raw;if(m._opt.relais)x=relaisApply(m._rc,x);if(m._opt.sig)x=sigWaApply(x);m._base=x;
+  var on2=m._on||{},extra=(m._att||[]).filter(function(o){return on2[o.k];}).map(function(o){return o.t;}).join('\n');m._p.text=x+(extra?'\n\n'+extra:'');var pv=m.querySelector('.snd-prev');if(pv)pv.textContent=m._p.text;}
+function sigWaDispo(){return!!(USER&&USER.sig&&USER.sig.waOn!==false&&String(USER.sig.waTxt||'').trim());}
+// Ajoute ma signature WhatsApp à la fin ; remplace la petite ligne de signature du modèle (« Jean-Charles — Admin · 📞 … », « Jean-Charles 😊 »…)
+function sigWaApply(text){
+  if(!sigWaDispo()||!text)return text;var sg=String(USER.sig.waTxt).trim();if(text.indexOf(sg)>=0)return text;
+  var me=PARTNER_NOM()||'',l=String(text).replace(/\s+$/,'').split('\n'),last=l[l.length-1]||'';
+  if(me&&last.indexOf(me)>=0&&last.length<140)l.pop();
+  return l.join('\n').replace(/\s+$/,'')+'\n\n'+sg;
 }
 function sendRelaisToggle(on){var m=document.getElementById('osend');if(!m||!m._relais)return;var R=m._relais;R.actif=on;var cur=m._p.text,from=on?R.off:R.on,to=on?R.on:R.off;m._p.text=cur.indexOf(from)===0?to+cur.slice(from.length):to;m._base=m._p.text;var pv=m.querySelector('.snd-prev');if(pv)pv.textContent=m._p.text;}
 function sendGo(canal){var m=document.getElementById('osend');if(!m)return;var p=m._p,email=m._email;if(m._relais&&m._relais.actif&&canal!=='copy'){try{relaisNote(m._relais.c);oPush([m._relais.c]);}catch(e){}}var rem=document.getElementById('snd-remember');if(rem&&rem.checked)sendPrefSet(canal);m.remove();sendVia(canal,p.num,p.text,email);if(canal!=='copy'&&canal!=='share')sendLogContact(sendContactFor(p.num),canal,p.text);}
