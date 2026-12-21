@@ -2838,7 +2838,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.93 · 21/12';
+var APP_VERSION='v3.94 · 21/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3898,6 +3898,9 @@ var MSG_DEFAULTS={};
     Object.keys(M).forEach(function(k){MSG_DEFAULTS['reco_'+k]={g:G,l:'Félicitations — passage au rang '+k.toUpperCase(),vars:V,t:M[k]};});})();
   MSG_DEFAULTS.temoignage_relais={g:'Client',l:'Lien relais : la personne recueille elle-même des témoignages autour d\'elle',vars:['prenom','lienRelais','moi'],
     t:'Bonjour {prenom} 🙂\n\nMerci pour {v:votre|ton} aide ! Voici {v:votre|ton} lien pour recueillir le témoignage des personnes que {v:vous accompagnez|tu accompagnes} avec leur appareil OlyLife :\n\n👉 {lienRelais}\n\n{v:Vous indiquez|Tu indiques} simplement son prénom et son téléphone : elle reçoit son lien personnel pour témoigner par écrit, en message vocal ou en vidéo. Elle choisit elle-même comment son prénom apparaît et où son témoignage peut être partagé.\n\nMerci du fond du cœur 💚\n{moi}'};
+  // v3.94 — un autre gestionnaire écrit à un client suivi par un collègue : il se présente comme son relais
+  MSG_DEFAULTS.relais_gestionnaire={g:'Client',l:'Relais : je remplace le gestionnaire actuel (ajouté automatiquement au début des messages)',vars:['gestionnaire','moi'],
+    t:'Je remplace {gestionnaire} pour {v:vous accompagner|t\'accompagner}. {gestionnaire} est informé(e) de tout ce que nous faisons ensemble : comme {gestionnaire}, je suis partenaire et membre de la Team Water Life High Tech.'};
   MSG_DEFAULTS.temoignage_demande={g:'Client',l:'Demande de témoignage (lien personnel : écrit, vocal ou vidéo)',vars:['prenom','lienRecueil','moi'],
     t:'Bonjour {prenom} 🙂\n\n{v:Votre|Ton} expérience compte beaucoup pour nous ! {v:Accepteriez-vous|Accepterais-tu} de la partager en quelques mots ? Un petit texte, un message vocal ou une courte vidéo : comme {v:vous le préférez|tu préfères}, en 2 minutes, depuis {v:votre|ton} téléphone.\n\n👉 {lienRecueil}\n\n{v:Vous choisissez|Tu choisis} comment {v:votre|ton} prénom apparaît (ou en anonyme), et rien n\'est publié sans {v:votre|ton} accord.\n\nMerci du fond du cœur 💚\n{moi}'};
   // v3.30 — invitation Zoom (salle personnelle du gestionnaire, tous canaux)
@@ -8860,12 +8863,12 @@ function oEvtInvSend(eid,cid,step,txt){
   var canal=evtCanalDe(c,p),num=String(c.tel||'').replace(/\D/g,''),perso=!!txt;
   if(canal==='mail'){
     if(!c.email){oT('Pas d\'e-mail sur cette fiche — choisissez un autre canal sur sa ligne','w');return;}
-    var avecAff=evtImgOf(e)!=='aucune'&&(step==='invitation'||step==='confirm'||step==='veille'),tm=perso?txt:evtMsgText(e,c,p,step);
+    var avecAff=evtImgOf(e)!=='aucune'&&(step==='invitation'||step==='confirm'||step==='veille'),tm=relaisApply(c,perso?txt:evtMsgText(e,c,p,step)),tmR=relaisDe(c);
     var parMailto=function(){location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent(e.nom)+'&body='+encodeURIComponent(perso?txt:evtMsgText(e,c,p,step));evtInvMark(eid,cid,step,canal);};
     if(srvNum()<3069||window.EVT_MAIL_OFF){parMailto();return;}
     oT('✉️ Envoi de l\'e-mail à '+(prenom1(c)||c.nom)+'…','i');
     var goMail=function(b64){oPostAsync_({op:'evtMail',evtId:eid,contactId:cid,texte:tm,sujet:evtSujet(e,c,evtPart(c,eid),step),affiche:avecAff,image:evtImgOf(e),theme:e.theme2||'vert',imgData:b64||'',video:step==='invitation',t:(evtPart(c,eid)||{}).qr||''}).then(function(d){
-      if(d&&d.ok){oT('✅ E-mail envoyé à '+(evtPrenom(c)||c.nom)+(avecAff?' avec l\'image':'')+' — sa réponse arrivera sur '+(d.reponse||'votre e-mail'),'s');evtInvMark(eid,cid,step,canal);return;}
+      if(d&&d.ok){if(tmR){relaisNote(c);oPush([c]);}oT('✅ E-mail envoyé à '+(evtPrenom(c)||c.nom)+(avecAff?' avec l\'image':'')+' — sa réponse arrivera sur '+(d.reponse||'votre e-mail'),'s');evtInvMark(eid,cid,step,canal);return;}
       if(d&&d.error==='quota'){window.EVT_MAIL_OFF=1;oT('Quota d\'e-mails du jour atteint — le message s\'ouvre dans votre messagerie','w');}
       parMailto();
     }).catch(parMailto);};
@@ -12791,9 +12794,10 @@ function oKitMailSend(cid,ck){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;c=ordView(c,ck);
   var btn=event&&event.target;if(btn){btn.disabled=true;btn.textContent='Envoi…';}
   var html=kitEmailHtml(c),fr=document.getElementById('km-prev'),text=fr&&fr.contentDocument?fr.contentDocument.body.innerText:'';
+  var kR=relaisDe(c);if(kR){html=html.replace('</p>','</p><p>'+esc(relaisPhrase(c,kR))+'</p>');text=relaisApply(c,text);}   // v3.94 — relais
   oPostAsync_({op:'sendMail',to:c.email,subject:val('km-subj'),html:html,text:text,fromName:PARTNER_NOM()}).then(function(d){
     if(!d.ok){if(btn){btn.disabled=false;btn.textContent='📨 Envoyer l\'e-mail';}oT(d.error==='op'?'Script Google à mettre à jour (v3.10) pour envoyer des e-mails':d.error==='quota'?'Quota d\'e-mails atteint pour aujourd\'hui':'Échec : '+(d.error||'?'),'e');return;}
-    c.actions=c.actions||{};c.actions.bienvenueMail={done:true,doneAt:new Date().toISOString(),par:PARTNER_NOM()};
+    c.actions=c.actions||{};c.actions.bienvenueMail={done:true,doneAt:new Date().toISOString(),par:PARTNER_NOM()};if(kR)relaisNote(c);
     jrnAdd(c,'fait','✉️ E-mail de bienvenue (kit de démarrage) envoyé à '+c.email);oPush([c]);
     var m=document.querySelector('div[style*="z-index:2100"],div[style*="z-index: 2100"]');if(m)m.remove();
     emojiBurst(['✉️','🎉']);oT('✉️ E-mail envoyé'+(typeof d.reste==='number'?' ('+d.reste+' restants aujourd\'hui)':''),'s');oRefresh();if(document.getElementById('omo').classList.contains('on'))oOpenF(cid);
@@ -12883,6 +12887,23 @@ function sendAttachOpts(num,text){
   return out.filter(function(o){if(!o.t)return false;var u=(o.t.match(/https?:\/\/\S+/)||[])[0];return!(u&&text.indexOf(u.split('&')[0])>=0);});
 }
 function sendAttachToggle(k){var m=document.getElementById('osend');if(!m)return;var opt=(m._att||[]).find(function(o){return o.k===k;});if(!opt)return;var on=m._on=m._on||{};on[k]=!on[k];var extra=(m._att||[]).filter(function(o){return on[o.k];}).map(function(o){return o.t;}).join('\n');m._p.text=m._base+(extra?'\n\n'+extra:'');m.querySelector('.snd-prev').textContent=m._p.text;m.querySelectorAll('.snd-att button').forEach(function(b){b.classList.toggle('on',!!on[b.getAttribute('data-k')]);});}
+// ── v3.94 — relais entre gestionnaires : « je remplace {prénom du gestionnaire actuel} » dans tous les messages ──
+// S'applique quand un gestionnaire (ou l'admin) écrit à un client suivi par un autre gestionnaire. Annoncé jusqu'au premier envoi, puis plus répété.
+function relaisDe(c){
+  if(!c||!USER)return null;var r=ROLE();if(r!=='gestionnaire'&&r!=='admin')return null;
+  var me=PARTNER_NOM(),sv=suivisDe(c).filter(function(n){return n&&n!==me;});if(!sv.length)return null;
+  if(suivisDe(c).indexOf(me)>=0&&!(c.relais&&c.relais.par===me))return null;   // je suis déjà gestionnaire de la fiche : pas de relais
+  if(c.relais&&c.relais.par===me&&c.relais.annonceLe)return null;              // déjà annoncé à cette personne
+  var actuel=(c.suiviPar&&c.suiviPar!==me&&sv.indexOf(c.suiviPar)>=0)?c.suiviPar:sv[0];
+  return{nom:actuel,prenom:String(actuel).trim().split(/\s+/)[0]};
+}
+function relaisPhrase(c,R){var tu=!!(c&&c.registre&&c.registre!=='pro');return renderTpl(evtV(tplText('relais_gestionnaire'),tu),{gestionnaire:R.prenom,moi:PARTNER_NOM()});}
+function relaisApply(c,text){
+  var R=relaisDe(c);if(!R||!text)return text;var ph=relaisPhrase(c,R);if(text.indexOf(ph)>=0||/Je remplace /.test(text))return text;
+  var m=String(text).match(/^([^\n]*(?:Bonjour|Bonsoir|Hello|Salut|Coucou|Cher|Chère)[^\n]*\n)(\n?)/i);
+  return m?m[1]+'\n'+ph+'\n'+(m[2]?'\n':'')+text.slice(m[0].length):ph+'\n\n'+text;
+}
+function relaisNote(c){var R=relaisDe(c);if(!R)return;c.relais={de:R.nom,par:PARTNER_NOM(),annonceLe:new Date().toISOString()};jrnAdd(c,'note','🤝 '+PARTNER_NOM()+' s\'est présenté(e) comme relais de '+R.nom+' (le message le précise)');}
 function sendVia(canal,num,text,email){
   var plus=num?'+'+num:'';
   if(canal==='wa'){sendOpen('https://wa.me/'+num+'?text='+encodeURIComponent(text));}
@@ -12895,7 +12916,8 @@ function sendVia(canal,num,text,email){
 }
 function oSendSheet(url){
   var p=sendParse(url);if(!p){sendOpen(url);return;}
-  var pref=sendPref();if(pref){sendVia(pref,p.num,p.text,sendEmailFor(p.num));sendLogContact(sendContactFor(p.num),pref,p.text);return;}
+  var rc=sendContactFor(p.num),rText=relaisApply(rc,p.text),rOn=rText!==p.text,rOrig=p.text;p.text=rText;   // v3.94 — relais
+  var pref=sendPref();if(pref){if(rOn&&rc){relaisNote(rc);oPush([rc]);}sendVia(pref,p.num,p.text,sendEmailFor(p.num));sendLogContact(sendContactFor(p.num),pref,p.text);return;}
   var email=sendEmailFor(p.num),att=sendAttachOpts(p.num,p.text);
   var old=document.getElementById('osend');if(old)old.remove();
   var m=document.createElement('div');m.id='osend';m.style.cssText='position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:0';m.onclick=function(e){if(e.target===m)m.remove();};
@@ -12903,13 +12925,15 @@ function oSendSheet(url){
   m.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;width:100%;max-width:520px;max-height:88vh;overflow:auto">'
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">Envoyer le message</b><span style="font-size:12px;color:var(--t3)">'+(p.num?'→ +'+esc(p.num):'')+'</span><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osend\').remove()">✕</button></div>'
     +'<div class="snd-prev">'+esc(p.text)+'</div>'
+    +(rOn?'<label class="ochk-row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" checked onchange="sendRelaisToggle(this.checked)"><span>🤝 Me présenter comme relais de <b>'+esc(relaisDe(rc).prenom)+'</b> (« je remplace '+esc(relaisDe(rc).prenom)+'… »)</span></label>':'')
     +(att.length?'<div class="snd-att" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><span style="font-size:11px;color:var(--t3);align-self:center">📎 Joindre :</span>'+att.map(function(o){return'<button type="button" class="ofilter-chip" data-k="'+o.k+'" onclick="sendAttachToggle(\''+o.k+'\')">'+o.l+'</button>';}).join('')+'</div>':'')
     +'<div class="snd-grid">'+B('wa','💬','WhatsApp','wa')+B('tg','✈️','Telegram')+B('signal','🔒','Signal')+B('sms','📱','SMS')+B('mail','✉️',email?'E-mail':'E-mail (sans adresse)')+B('copy','📋','Copier')+(navigator.share?B('share','📤','Partager…'):'')+'</div>'
     +'<label class="ochk-row" style="margin-top:12px;font-size:12px"><input type="checkbox" id="snd-remember"><span>Toujours utiliser ce canal sans me demander (modifiable dans Mon profil)</span></label>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:6px">Telegram : le message est pré-rempli, il reste à choisir le destinataire dans la liste. Signal n\'accepte pas de message pré-rempli : le texte est copié, il suffit de le coller.</div></div>';
-  m._p=p;m._email=email;m._att=att;m._base=p.text;document.body.appendChild(m);
+  m._p=p;m._email=email;m._att=att;m._base=p.text;m._relais=rOn?{on:rText,off:rOrig,c:rc,actif:true}:null;document.body.appendChild(m);
 }
-function sendGo(canal){var m=document.getElementById('osend');if(!m)return;var p=m._p,email=m._email;var rem=document.getElementById('snd-remember');if(rem&&rem.checked)sendPrefSet(canal);m.remove();sendVia(canal,p.num,p.text,email);if(canal!=='copy'&&canal!=='share')sendLogContact(sendContactFor(p.num),canal,p.text);}
+function sendRelaisToggle(on){var m=document.getElementById('osend');if(!m||!m._relais)return;var R=m._relais;R.actif=on;var cur=m._p.text,from=on?R.off:R.on,to=on?R.on:R.off;m._p.text=cur.indexOf(from)===0?to+cur.slice(from.length):to;m._base=m._p.text;var pv=m.querySelector('.snd-prev');if(pv)pv.textContent=m._p.text;}
+function sendGo(canal){var m=document.getElementById('osend');if(!m)return;var p=m._p,email=m._email;if(m._relais&&m._relais.actif&&canal!=='copy'){try{relaisNote(m._relais.c);oPush([m._relais.c]);}catch(e){}}var rem=document.getElementById('snd-remember');if(rem&&rem.checked)sendPrefSet(canal);m.remove();sendVia(canal,p.num,p.text,email);if(canal!=='copy'&&canal!=='share')sendLogContact(sendContactFor(p.num),canal,p.text);}
 function sendEmailFor(num){if(!num)return'';var t9=String(num).slice(-9);var c=OC.find(function(x){return x.tel&&tel9(x.tel)===t9&&x.email;});if(c)return c.email;var u=USERS.find(function(x){return x.tel&&tel9(x.tel)===t9&&x.email;});return u?u.email:'';}
 // interception : window.open(...) vers wa.me avec texte, et liens <a href="https://wa.me/…?text=…">
 (function(){
