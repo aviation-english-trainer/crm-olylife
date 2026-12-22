@@ -2420,6 +2420,9 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">✍️ Ma signature e-mail & WhatsApp</div>
       <button type="button" class="ob bgold" style="width:100%" onclick="oSigOpen()">✍️ Créer / modifier ma signature (photo, liens, QR code)</button>
       <div id="oprof-sig-st" style="margin-top:8px"></div>
+      <div style="font-size:12.5px;font-weight:700;margin-top:12px">📧 Copies de mes e-mails préparés</div>
+      <label class="ochk-row" style="margin-top:4px"><input type="checkbox" id="cc-parrain" onchange="ccPrefSet('parrain',this.checked)"><span>Mettre en copie le <b>parrain / la marraine</b> du contact (« Référé par »)</span></label>
+      <label class="ochk-row" style="margin-top:2px"><input type="checkbox" id="cc-gest" onchange="ccPrefSet('gest',this.checked)"><span>Mettre en copie les <b>gestionnaires</b> du contact</span></label>
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">🌍 Mon fuseau horaire</div>
       <select class="ofc" id="oprof-tz" onchange="oProfTzSave()"></select>
       <div id="oprof-tz-st" style="font-size:11.5px;line-height:1.5;margin-top:6px;color:var(--t2)"></div>
@@ -2839,7 +2842,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.96 · 21/12';
+var APP_VERSION='v3.97 · 22/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -3766,16 +3769,30 @@ function olySvcWA(key,text){return'https://wa.me/'+OLY_SVC[key].wa+'?text='+enco
 function olySvcMail(key,subject,body,cc){return'mailto:'+OLY_SVC[key].email+'?'+(cc&&cc.length?'cc='+cc.map(encodeURIComponent).join(',')+'&':'')+'subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);}
 // v3.24 — relance logistique : e-mail avec le client et son/ses gestionnaire(s) en copie ; WhatsApp au service + message au client
 function emailDeNom(nom){if(!nom)return'';if(USER&&USER.nom===nom)return USER.email||USER.digestEmail||'';var u=USERS.find(function(x){return x.nom===nom;});if(u&&(u.email||u.digestEmail))return u.email||u.digestEmail;var e=((CFG&&CFG.equipe)||[]).find(function(x){return x.nom===nom;});return(e&&e.email)||'';}
-function logiCc(c){var out=[];var add=function(e){e=String(e||'').trim().toLowerCase();if(e&&/@/.test(e)&&out.indexOf(e)<0)out.push(e);};add(c.email);var g=suivisDe(c);if(!g.length&&USER)g=[USER.nom];g.forEach(function(n){add(emailDeNom(n));});return out;}
+function logiCc(c){var out=[];var add=function(e){e=String(e||'').trim().toLowerCase();if(e&&/@/.test(e)&&out.indexOf(e)<0)out.push(e);};add(c.email);var g=suivisDe(c);if(!g.length&&USER)g=[USER.nom];g.forEach(function(n){add(emailDeNom(n));});if(ccPrefs().parrain)add(emailDeNom(parrainNomDe(c)));return out;}
+// v3.97 — copies automatiques des e-mails préparés : parrain / marraine (« Référé par ») et gestionnaires du contact
+function parrainNomDe(c){var r=String((c&&c.refere)||'').trim();if(!r)return'';var u=USERS.find(function(x){return x.nom===r;})||userOfTag(r);return u?u.nom:r;}
+function ccPrefs(){try{var p=JSON.parse(localStorage.getItem('owlht_ccpref')||'{}');return{parrain:p.parrain!==false,gest:p.gest!==false};}catch(e){return{parrain:true,gest:true};}}
+function ccPrefSet(k,on){var p=ccPrefs();p[k]=!!on;try{localStorage.setItem('owlht_ccpref',JSON.stringify(p));}catch(e){}}
+// Adresses à mettre en copie d'un e-mail au sujet de c ; « sauf » = adresses déjà destinataires ; moi exclu (le message part de ma messagerie)
+function ccContact(c,sauf,avecMoi){
+  var out=[],ex=(sauf||[]).map(function(e){return String(e||'').trim().toLowerCase();}),moi=String(USER?(emailDeNom(USER.nom)||USER.email||''):'').toLowerCase(),P=ccPrefs();
+  var add=function(e){e=String(e||'').trim().toLowerCase();if(e&&/@/.test(e)&&out.indexOf(e)<0&&ex.indexOf(e)<0&&(avecMoi||e!==moi))out.push(e);};
+  if(!c)return out;if(P.gest)suivisDe(c).forEach(function(n){add(emailDeNom(n));});if(P.parrain)add(emailDeNom(parrainNomDe(c)));
+  return out;
+}
+function mailtoCc(to,subject,body,cc){return'mailto:'+encodeURIComponent(to||'')+'?'+(cc&&cc.length?'cc='+cc.map(encodeURIComponent).join(',')+'&':'')+'subject='+encodeURIComponent(subject||'')+'&body='+encodeURIComponent(body||'');}
+function ccToast(cc){return cc&&cc.length?' — en copie : '+cc.join(', '):'';}
 function logiTexts(c){
   var base='commande OlyLife n°'+(c.numCommande||'')+' (Member ID '+(c.memberIdOlyLife||'')+(c.prenom||c.nom?' — '+(c.nom||'')+' '+(c.prenom||''):'')+')';
-  return{wa:'Bonjour, je vous contacte au sujet de la '+base+' : le suivi n\'est toujours pas disponible. Merci de votre retour.',
-    subj:'Suivi commande OlyLife n°'+(c.numCommande||''),
-    body:'Bonjour,\n\nMerci de me communiquer le statut d\'expédition de la '+base+'.\nLe client et son gestionnaire sont en copie de ce message.\n\nCordialement,\n'+(PARTNER_NOM()||'')};
+  return{wa:'Hello, I am contacting you about OlyLife order no. '+(c.numCommande||'')+' (Member ID '+(c.memberIdOlyLife||'')+') : the tracking is still not available. Thank you for your reply.\n\n🇫🇷 Bonjour, je vous contacte au sujet de la '+base+' : le suivi n\'est toujours pas disponible. Merci de votre retour.',
+    subj:'Order tracking / Suivi commande OlyLife n°'+(c.numCommande||''),
+    body:'Hello,\n\nCould you please let me know the shipping status of OlyLife order no. '+(c.numCommande||'')+' (Member ID '+(c.memberIdOlyLife||'')+(c.prenom||c.nom?' — '+(c.nom||'')+' '+(c.prenom||''):'')+')?\nThe customer, their manager and their sponsor are copied on this message.\n\nBest regards,\n'+(PARTNER_NOM()||'')
+      +'\n\n— — — — — — — — — —\n🇫🇷 Version française\n\nBonjour,\n\nMerci de me communiquer le statut d\'expédition de la '+base+'.\nLe client, son gestionnaire et son parrain sont en copie de ce message.\n\nCordialement,\n'+(PARTNER_NOM()||'')};
 }
 function oLogiMail(cid,ck){
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;c=ordView(c,ck);var t=logiTexts(c),cc=logiCc(c);
-  location.href=olySvcMail('logistics',t.subj,t.body,cc);
+  location.href=olySvcMail('logistics',t.subj,sigWaApply(t.body),cc);
   jrnAdd(c,'fait','📨 Logistique OlyLife relancée par e-mail'+(cc.length?' (copie : '+cc.join(', ')+')':''));oPush([c]);
   oT('✉️ E-mail prêt'+(cc.length?' — en copie : '+cc.join(', '):' (aucune adresse de copie connue)'),'s');
 }
@@ -8865,10 +8882,10 @@ function oEvtInvSend(eid,cid,step,txt){
   if(canal==='mail'){
     if(!c.email){oT('Pas d\'e-mail sur cette fiche — choisissez un autre canal sur sa ligne','w');return;}
     var avecAff=evtImgOf(e)!=='aucune'&&(step==='invitation'||step==='confirm'||step==='veille'),tm=relaisApply(c,perso?txt:evtMsgText(e,c,p,step)),tmR=relaisDe(c);
-    var parMailto=function(){location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent(e.nom)+'&body='+encodeURIComponent(perso?txt:evtMsgText(e,c,p,step));evtInvMark(eid,cid,step,canal);};
+    var parMailto=function(){location.href=mailtoCc(c.email,e.nom,sigWaApply(perso?txt:evtMsgText(e,c,p,step)),ccContact(c,[c.email]));evtInvMark(eid,cid,step,canal);};
     if(srvNum()<3069||window.EVT_MAIL_OFF){parMailto();return;}
     oT('✉️ Envoi de l\'e-mail à '+(prenom1(c)||c.nom)+'…','i');
-    var goMail=function(b64){oPostAsync_({op:'evtMail',evtId:eid,contactId:cid,texte:tm,sujet:evtSujet(e,c,evtPart(c,eid),step),affiche:avecAff,image:evtImgOf(e),theme:e.theme2||'vert',imgData:b64||'',video:step==='invitation',t:(evtPart(c,eid)||{}).qr||''}).then(function(d){
+    var goMail=function(b64){oPostAsync_({op:'evtMail',evtId:eid,contactId:cid,texte:tm,sujet:evtSujet(e,c,evtPart(c,eid),step),affiche:avecAff,image:evtImgOf(e),theme:e.theme2||'vert',imgData:b64||'',video:step==='invitation',t:(evtPart(c,eid)||{}).qr||'',cc:ccContact(c,[c.email])}).then(function(d){
       if(d&&d.ok){if(tmR){relaisNote(c);oPush([c]);}oT('✅ E-mail envoyé à '+(evtPrenom(c)||c.nom)+(avecAff?' avec l\'image':'')+' — sa réponse arrivera sur '+(d.reponse||'votre e-mail'),'s');evtInvMark(eid,cid,step,canal);return;}
       if(d&&d.error==='quota'){window.EVT_MAIL_OFF=1;oT('Quota d\'e-mails du jour atteint — le message s\'ouvre dans votre messagerie','w');}
       parMailto();
@@ -9166,7 +9183,7 @@ function oEvtBillet(eid,cid,note){
   var e=evtVue(eid),c=OC.find(function(x){return x.id===cid;});if(!e||!c)return;var p=evtInvTouch(c,eid);if(!p)return;if(!p.qr){p.qr=evtQrNew();}
   var tu=evtTon(e,c,p)==='tu',txt=renderTpl(evtV('Bonjour {prenom} 🎟\n\n'+(note?evtV(note,tu)+'\n':'')+'{v:Voici votre|Voici ton} billet d\'entrée pour {quoi}, {quand} :\n{billet}\n\n{v:Il vous suffit|Il te suffit} de le montrer à l\'accueil (code {code}). À très vite !\n{moi}',tu),{prenom:evtPrenom(c),quoi:evtQuoi(e),quand:evtQuand(e),billet:evtBilletUrl(p),code:evtQrFmt(p.qr),moi:PARTNER_NOM()});
   var canal=evtCanalDe(c,p),num=String(c.tel||'').replace(/\D/g,'');
-  if(canal==='mail'){if(!c.email){oT('Pas d\'e-mail sur cette fiche','w');return;}location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Votre billet d\'entrée')+'&body='+encodeURIComponent(txt);}
+  if(canal==='mail'){if(!c.email){oT('Pas d\'e-mail sur cette fiche','w');return;}location.href=mailtoCc(c.email,'Votre billet d\'entrée',sigWaApply(txt),ccContact(c,[c.email]));}
   else if(canal==='autre'){sendCopy(txt,'📋 Billet copié — collez-le dans la conversation');}
   else{if(!num){oT('Pas de téléphone sur cette fiche','w');return;}sendVia(canal,num,txt,c.email);}
   p.billetLe=new Date().toISOString();jrnAdd(c,'note','🎟 Billet d\'entrée « '+e.nom+' » envoyé');oPush([c]);setTimeout(oEvtInvRender,300);
@@ -9475,7 +9492,7 @@ function oCalSend(kind){
   var titre=t.l.replace(/^[^A-Za-zÀ-ÿ]+/,'');
   var msg='Bonjour'+(prenom?' '+prenom:'')+',\n\nComme convenu, voici le lien pour réserver notre échange « '+titre+' » ('+t.d+') au moment qui vous convient le mieux :\n'+url+'\n\nÀ très vite,\n'+(PARTNER_NOM()||'L\'équipe WLHT');
   if(kind==='wa'&&c){window.open(mkWA(c.tel,msg),'_blank');}
-  else if(kind==='email'&&c){location.href='mailto:'+c.email+'?subject='+encodeURIComponent('Votre rendez-vous — '+titre)+'&body='+encodeURIComponent(sigWaApply(relaisApply(c,msg)));}
+  else if(kind==='email'&&c){var cc=ccContact(c,[c.email]);location.href=mailtoCc(c.email,'Votre rendez-vous — '+titre,sigWaApply(relaisApply(c,msg)),cc);}
   else{var ok=function(){oT('📋 Lien copié','s');};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(ok,function(){prompt('Lien de réservation :',url);});else prompt('Lien de réservation :',url);}
   if(c&&kind!=='copy'){jrnAdd(c,'rdv','Lien de RDV envoyé par '+(kind==='wa'?'WhatsApp':'email')+' — '+titre);oPush([c]);oT('Lien envoyé — la réservation remontera automatiquement dans la fiche','s');oRefresh();}
   oCalClose();
@@ -12154,7 +12171,7 @@ function oOffreSend(cid,oid){
 function oOffreMail(cid,oid,dejaMail){
   // v3.38.1 — e-mail automatique : la personne reçoit l'offre (si e-mail), l'émetteur reçoit toujours une copie
   var c=OC.find(function(x){return x.id===cid;});if(!c)return;
-  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'offreMail',token:TOKEN,cid:cid,oid:oid,auClient:!dejaMail})}).then(function(r){return r.json();}).then(function(d){
+  fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'offreMail',token:TOKEN,cid:cid,oid:oid,auClient:!dejaMail,cc:ccContact(c,[c.email])})}).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.ok){oT('✉️ E-mail de l\'offre non envoyé ('+(d&&d.error||'réseau')+')','w');return;}
     oT(d.client?'✉️ Offre envoyée par e-mail à '+(c.email||'')+' · copie dans votre boîte':'✉️ Copie de l\'offre dans votre boîte'+(c.email?'':' (pas d\'e-mail sur la fiche)'),'s');
     var o=(c.offres||[]).find(function(x){return x.id===oid;});if(o){o.envois=o.envois||[];o.envois.push({ts:new Date().toISOString(),canal:'mail',par:PARTNER_NOM(),auto:true});}
@@ -12576,11 +12593,11 @@ function sigEtatHtml(){
   if(!s)return'<div style="font-size:12.5px;color:var(--t2);background:#FFF7E0;border:1px solid #F1DFA0;border-radius:10px;padding:8px 10px">Aucune signature enregistrée pour l\'instant.</div>';
   var ok=function(b){return b!==false?'<b style="color:#1B6B3A">activée</b>':'<b style="color:#B5651D">désactivée</b>';};
   return'<div style="font-size:12.5px;color:var(--t2);background:#EEF7F1;border:1px solid #CFE6D7;border-radius:10px;padding:8px 10px;line-height:1.55">✅ <b>Signature enregistrée</b> — e-mails envoyés par le CRM : '+ok(s.mailOn)+' · messages (WhatsApp, e-mail…) : '+ok(s.waOn)
-    +'<br>'+((s.liens||[]).length)+' lien(s)'+(s.qr!==false&&s.qrUrl?' · QR code':'')+(s.photo!==false&&USER.photo?' · photo':'')
+    +'<br>'+(function(n){return n.tels.length+' téléphone(s) · '+n.emails.length+' e-mail(s) · ';}(sigNorm(s)))+((s.liens||[]).length)+' lien(s)'+(s.qr!==false&&s.qrUrl?' · QR code':'')+(sigPhotoDe(sigNorm(s))?' · photo':'')+(s.slogan?' · slogan':'')+(s.idOn&&s.idNum?' · n° '+esc(s.idNum):'')
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="ob bgh bsm" onclick="sigCopierHtml()">📋 Copier pour Thunderbird / Gmail</button><button type="button" class="ob bgh bsm" onclick="sigFichierHtml()">⬇️ Fichier signature (.html)</button></div></div>';
 }
 function sigEtatMaj(){var b=document.getElementById('oprof-sig-st');if(b)b.innerHTML=sigEtatHtml();}
-function sigHtmlComplet(){var s=Object.assign(sigDefaut(),(USER&&USER.sig)||{});return sigHtml(s,s.qr!==false?(USER.sigQr||sigQrPng(s.qrUrl)):'');}
+function sigHtmlComplet(){var s=sigNorm((USER&&USER.sig)||{});return sigHtml(s,s.qr!==false?(USER.sigQr||sigQrPng(s.qrUrl)):'');}
 function sigCopierHtml(){
   var h=sigHtmlComplet(),txt=(USER.sig&&USER.sig.waTxt)||'';
   try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]).then(function(){oT('📋 Signature copiée avec photo et QR code — collez-la dans les réglages de signature de votre messagerie','s');},function(){sigFichierHtml();});return;}}catch(e){}
@@ -12592,8 +12609,8 @@ function oMailFiche(cid){
   var tu=!!(c.registre&&c.registre!=='pro'),pr=prenom1?prenom1(c):(c.prenom||'');
   var body=relaisApply(c,'Bonjour '+(pr||'')+(tu?' 🙂':',')+'\n\n\n\n');
   body=body.replace(/\s+$/,'')+'\n\n\n\n'+(sigWaDispo()?String(USER.sig.waTxt).trim():sign('fr','pro').replace(/^\n+/,''));   // de la place pour écrire, puis la signature
-  location.href='mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('OlyLife — Water Life High Tech')+'&body='+encodeURIComponent(body);
-  try{jrnAdd(c,'note','✉️ E-mail ouvert dans la messagerie');oPush([c]);}catch(e){}
+  var cc=ccContact(c,[c.email]);location.href=mailtoCc(c.email,'OlyLife — Water Life High Tech',body,cc);if(cc.length)oT('✉️ E-mail prêt'+ccToast(cc),'s');
+  try{jrnAdd(c,'note','✉️ E-mail ouvert dans la messagerie'+(cc.length?' (copie : '+cc.join(', ')+')':''));oPush([c]);}catch(e){}
 }
 // ── v3.93 — Ma signature : e-mail (photo de profil, coordonnées, liens des tunnels, QR code) et WhatsApp ──
 // La signature e-mail s'ajoute aux e-mails envoyés par le CRM à votre nom (invitations, remerciements, offres, certificats, e-mails du CRM).
@@ -12607,23 +12624,48 @@ function sigLiensDispo(){
   add('app','🔗 App Tunnels',TUNNELS_URL);add('zoom','🎥 Ma salle Zoom',USER&&USER.zoomUrl);add('meet','🟢 Mon Google Meet',USER&&USER.meetUrl);
   return l;
 }
-function sigDefaut(){var L=sigLiensDispo();return{qual:'Membre de l\'association Water Life High Tech',tel:(USER&&USER.tel)||'',email:(USER&&USER.email)||'',photo:true,qr:true,qrUrl:(L[0]||{}).u||'',qrLbl:'Scannez-moi',liens:L.filter(function(x){return x.def;}).map(function(x){return{l:x.l,u:x.u};}),mailOn:true,waOn:true,waTxt:''};}
-function sigWaGen(s){var t=['—',(USER&&USER.nom||'')+(s.qual?' · '+s.qual:'')];if(s.tel)t.push('📞 '+s.tel);(s.liens||[]).slice(0,4).forEach(function(x){t.push(x.l+' : '+x.u);});return t.join('\n');}
+var SIG_SLOGAN='Groupe d\'Entraide et de Partage pour une Énergie de Vie Augmentée';
+function sigMonId(){return String((USER&&(USER.memberId||USER.memberIdOlyLife))||'').trim();}
+function sigDefaut(){var L=sigLiensDispo();return{qual:'Membre de l\'association Water Life High Tech',tel:(USER&&USER.tel)||'',email:(USER&&USER.email)||'',tels:USER&&USER.tel?[{v:USER.tel,l:'',wa:true}]:[],emails:USER&&USER.email?[{v:USER.email,l:''}]:[],idOn:false,idNum:sigMonId(),slogan:true,photo:true,photoMode:'profil',photoAlt:'',qr:true,qrUrl:(L[0]||{}).u||'',qrLbl:'Scannez-moi',liens:L.filter(function(x){return x.def;}).map(function(x){return{l:x.l,u:x.u};}),mailOn:true,waOn:true,waTxt:''};}
+// v3.97 — anciennes signatures (un seul téléphone, un seul e-mail) → listes
+function sigNorm(s){var raw=s||{};s=Object.assign(sigDefaut(),raw);
+  if(USER&&USER.sig&&raw===USER.sig||Object.keys(raw).length){if(!Array.isArray(raw.tels))s.tels=raw.tel?[{v:raw.tel,l:'',wa:true}]:s.tels;if(!Array.isArray(raw.emails))s.emails=raw.email?[{v:raw.email,l:''}]:s.emails;}
+  s.tels=s.tels.map(function(x){return{v:String(x.v||''),l:String(x.l||''),wa:x.wa!==false};});s.emails=s.emails.map(function(x){return{v:String(x.v||''),l:String(x.l||'')};});
+  if(!s.photoMode)s.photoMode=s.photo===false?'aucune':'profil';if(s.photoMode==='autre'&&!s.photoAlt)s.photoMode='profil';
+  if(s.idNum==null||s.idNum==='')s.idNum=sigMonId();delete s._telsVu;delete s._mailsVu;return s;}
+function sigPhotoDe(s){if(!s||s.photoMode==='aucune'||s.photo===false)return'';if(s.photoMode==='autre'&&s.photoAlt)return s.photoAlt;return(USER&&USER.photo)||'';}
+// Téléphones et e-mails déjà connus du CRM (profil, fiche membre) — proposés en un clic
+function sigConnus(){
+  var T=[],M=[],addT=function(v,l){v=String(v||'').trim();if(v&&!T.some(function(x){return tel9(x.v)===tel9(v);}))T.push({v:v,l:l});},addM=function(v,l){v=String(v||'').trim().toLowerCase();if(/@/.test(v)&&!M.some(function(x){return x.v===v;}))M.push({v:v,l:l});};
+  if(USER){addT(USER.tel,'Mon profil');addM(USER.email,'Mon profil');addM(USER.digestEmail,'E-mail du résumé');}
+  var mid=sigMonId().toUpperCase(),moi=mid?OC.find(function(c){return String(c.memberIdOlyLife||'').toUpperCase()===mid;}):null;
+  if(moi){addT(moi.tel,'Ma fiche membre');(moi.tels||[]).forEach(function(x){addT(x&&x.v||x,'Ma fiche membre');});addM(moi.email,'Ma fiche membre');(moi.comptes||[]).forEach(function(k){addM(k&&k.email,'Compte OlyLife '+(k.memberIdOlyLife||''));});}
+  return{tels:T,emails:M};
+}
+function sigWaGen(s){s=sigNorm(s);var t=['—',(USER&&USER.nom||'')+(s.qual?' · '+s.qual:'')];if(s.slogan)t.push('🌿 '+SIG_SLOGAN);
+  s.tels.filter(function(x){return x.v;}).forEach(function(x){t.push('📞 '+x.v+(x.l?' ('+x.l+')':''));});
+  s.emails.filter(function(x){return x.v;}).forEach(function(x){t.push('✉️ '+x.v+(x.l?' ('+x.l+')':''));});
+  if(s.idOn&&s.idNum)t.push('🆔 N° distributeur OlyLife : '+s.idNum);
+  (s.liens||[]).slice(0,4).forEach(function(x){t.push(x.l+' : '+x.u);});return t.join('\n');}
 function sigQrPng(url){try{if(!url||typeof qrcode!=='function')return'';var q=qrcode(0,'M');q.addData(url);q.make();var n=q.getModuleCount(),cell=Math.max(4,Math.floor(232/n)),m=cell*2,S=n*cell+m*2,c=document.createElement('canvas');c.width=c.height=S;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,S,S);x.fillStyle='#0F3B22';for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(m+k*cell,m+r*cell,cell,cell);return c.toDataURL('image/png');}catch(e){return'';}}
 // Même rendu que le serveur (aperçu) — les images sont ici en data: ; dans l'e-mail, elles sont jointes au message
 function sigHtml(s,qr){
-  var ph=s.photo!==false&&USER&&USER.photo?USER.photo:'',tel=s.tel||'',wa=String(tel).replace(/\D/g,''),mail=s.email||'';
+  s=sigNorm(s);var ph=sigPhotoDe(s),nom=(USER&&USER.nom)||'';
+  var lig=function(h){return'<div style="margin-top:2px">'+h+'</div>';};
+  var tels=s.tels.filter(function(x){return x.v;}).map(function(x){var wa=String(x.v).replace(/\D/g,'');return lig('📞 '+esc(x.v)+(x.l?' <span style="color:#888">('+esc(x.l)+')</span>':'')+(x.wa&&wa.length>7?' &nbsp;·&nbsp; <span style="color:#128C7E;font-weight:bold">WhatsApp</span>':''));}).join('');
+  var mails=s.emails.filter(function(x){return x.v;}).map(function(x){return lig('✉️ '+esc(x.v)+(x.l?' <span style="color:#888">('+esc(x.l)+')</span>':''));}).join('');
   return'<table role="presentation" cellpadding="0" cellspacing="0" style="border-top:2px solid #C9A84C;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#1E2A22"><tr>'
-    +(ph?'<td valign="top" style="padding:12px 14px 0 0"><img src="'+esc(ph)+'" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:36px;border:2px solid #C9A84C;object-fit:cover"></td>':'')
-    +'<td valign="top" style="padding-top:12px"><div style="font-size:15px;font-weight:bold;color:#0F3B22">'+esc((USER&&USER.nom)||'')+'</div><div style="color:#8C6D1F">'+esc(s.qual||'Membre de l\'association Water Life High Tech')+'</div>'
-    +'<div style="margin-top:4px">'+(tel?'📞 '+esc(tel):'')+(wa.length>7?' &nbsp;·&nbsp; <span style="color:#128C7E;font-weight:bold">WhatsApp</span>':'')+(mail?'<br>✉️ '+esc(mail):'')+'</div>'
+    +(ph?'<td valign="middle" align="center" style="padding:12px 16px 0 0;vertical-align:middle"><img src="'+esc(ph)+'" width="80" height="80" alt="" style="display:block;margin:0 auto;width:80px;height:80px;border-radius:40px;border:2px solid #C9A84C;object-fit:cover"></td>':'')
+    +'<td valign="middle" style="padding-top:12px;vertical-align:middle"><div style="font-size:15px;font-weight:bold;color:#0F3B22">'+esc(nom)+'</div><div style="color:#8C6D1F">'+esc(s.qual||'Membre de l\'association Water Life High Tech')+'</div>'
+    +(s.slogan?'<div style="color:#126A3C;font-style:italic;font-size:12px">'+esc(SIG_SLOGAN)+'</div>':'')
+    +'<div style="margin-top:4px">'+tels+mails+(s.idOn&&s.idNum?lig('🆔 N° distributeur OlyLife : <b>'+esc(s.idNum)+'</b>'):'')+'</div>'
     +((s.liens||[]).length?'<div style="margin-top:6px;font-size:12.5px">'+s.liens.map(function(x){return'<a href="'+esc(x.u)+'" target="_blank" rel="noopener" style="color:#126A3C;text-decoration:none;font-weight:bold">'+esc(x.l)+'</a>';}).join(' &nbsp;·&nbsp; ')+'</div>':'')
     +'<div style="margin-top:6px;font-size:11px;color:#888">Water Life High Tech — association loi 1901, indépendante de la société OlyLife</div></td>'
-    +(s.qr!==false&&qr?'<td valign="top" align="center" style="padding:12px 0 0 16px"><img src="'+qr+'" width="88" height="88" alt="QR" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">'+esc(s.qrLbl||'Scannez-moi')+'</div></td>':'')
+    +(s.qr!==false&&qr?'<td valign="middle" align="center" style="padding:12px 0 0 16px;vertical-align:middle"><img src="'+qr+'" width="88" height="88" alt="QR" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">'+esc(s.qrLbl||'Scannez-moi')+'</div></td>':'')
     +'</tr></table>';
 }
 function oSigOpen(){
-  var s=Object.assign(sigDefaut(),(USER&&USER.sig)||{});s.liens=(s.liens||[]).slice();if(!s.waTxt)s.waTxt=sigWaGen(s);SIG_ED=s;
+  var s=sigNorm(JSON.parse(JSON.stringify((USER&&USER.sig)||{})));s.liens=(s.liens||[]).slice();if(!s.waTxt)s.waTxt=sigWaGen(s);SIG_ED=s;
   var m=document.getElementById('osig');if(m)m.remove();m=document.createElement('div');m.id='osig';m.style.cssText='position:fixed;inset:0;z-index:2150;background:var(--navy);overflow:auto';document.body.appendChild(m);sigUi();
 }
 function sigUi(){
@@ -12635,8 +12677,15 @@ function sigUi(){
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-family:\'Cormorant Garamond\',serif;font-size:24px;color:var(--gold)">✍️ Ma signature</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osig\').remove()">✕ Fermer</button></div>'
     +'<div class="os-note">Votre signature s\'ajoute aux <b>e-mails envoyés par le CRM à votre nom</b> (invitations, remerciements, offres, certificats…) : photo de profil, coordonnées, liens de vos tunnels et QR code. Votre signature WhatsApp termine vos messages pré-remplis.</div>'
     +card('📇 Coordonnées','<div style="font-size:12px;color:var(--t2)">Qualité affichée sous votre nom</div>'+inp('qual','Membre de l\'association Water Life High Tech')
-      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><div style="font-size:12px;color:var(--t2)">Téléphone / WhatsApp</div>'+inp('tel','+33…')+'</div><div><div style="font-size:12px;color:var(--t2)">E-mail</div>'+inp('email','vous@exemple.com')+'</div></div>'
-      +'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" '+(s.photo!==false?'checked':'')+' onchange="SIG_ED.photo=this.checked;sigPrev()"><span>📸 Ma photo de profil du CRM'+(USER&&USER.photo?'':' — <b>aucune photo pour l\'instant</b> (ajoutez-la dans Mon profil)')+'</span></label>')
+      +'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" '+(s.slogan?'checked':'')+' onchange="SIG_ED.slogan=this.checked;sigPrev()"><span>🌿 Ajouter le slogan : <i>'+esc(SIG_SLOGAN)+'</i></span></label>'
+      +'<label class="ochk-row" style="margin-top:4px"><input type="checkbox" '+(s.idOn?'checked':'')+' onchange="SIG_ED.idOn=this.checked;sigUi()"><span>🆔 Afficher mon n° de distributeur OlyLife</span></label>'
+      +(s.idOn?'<input class="ofc" value="'+esc(s.idNum||'')+'" placeholder="EA…" oninput="SIG_ED.idNum=this.value.trim().toUpperCase();sigPrev()" style="width:100%;margin-top:4px">':''))
+    +card('📞 Téléphones',sigListeUi('tels'))
+    +card('✉️ Adresses e-mail',sigListeUi('emails'))
+    +card('📸 Photo','<div style="display:flex;gap:6px;flex-wrap:wrap">'+[['profil','Photo de mon profil'],['autre','Une autre photo'],['aucune','Sans photo']].map(function(o){return'<label class="ochk-row" style="margin:0"><input type="radio" name="sig-ph" '+(s.photoMode===o[0]?'checked':'')+' onchange="sigPhotoMode(\''+o[0]+'\')"><span>'+o[1]+'</span></label>';}).join('')+'</div>'
+      +(s.photoMode==='profil'&&!(USER&&USER.photo)?'<div style="font-size:12px;color:#B5651D;margin-top:6px">Aucune photo de profil pour l\'instant — ajoutez-la dans Mon profil, ou choisissez « Une autre photo ».</div>':'')
+      +(s.photoMode==='autre'?'<div style="display:flex;align-items:center;gap:10px;margin-top:8px">'+(s.photoAlt?'<img src="'+s.photoAlt+'" alt="" style="width:64px;height:64px;border-radius:32px;object-fit:cover;border:2px solid #C9A84C">':'')+'<label class="ob bgh bsm" style="cursor:pointer">📷 '+(s.photoAlt?'Changer de photo':'Choisir une photo')+'<input type="file" accept="image/*" style="display:none" onchange="sigPhotoFile(this)"></label></div>':'')
+      +'<div style="font-size:11.5px;color:var(--t3);margin-top:6px">La photo est centrée à gauche de la signature, à la hauteur du texte.</div>')
     +card('🔗 Liens de mes tunnels',dispo.map(function(x,i){return'<label class="ochk-row" style="margin-top:4px"><input type="checkbox" '+(on(x.u)?'checked':'')+' onchange="sigLien('+i+',this.checked)"><span>'+esc(x.l)+' <span style="font-size:11px;color:var(--t3);word-break:break-all">'+esc(x.u.length>70?x.u.slice(0,70)+'…':x.u)+'</span></span></label>';}).join('')
       +'<div style="font-size:11.5px;color:var(--t3);margin-top:6px">Les liens portent votre nom et votre WhatsApp : les personnes qui les ouvrent arrivent chez vous.</div>')
     +card('📲 QR code','<label class="ochk-row"><input type="checkbox" '+(s.qr!==false?'checked':'')+' onchange="SIG_ED.qr=this.checked;sigUi()"><span>Ajouter un QR code à ma signature e-mail</span></label>'
@@ -12651,13 +12700,31 @@ function sigUi(){
     +'<button class="ob bgold bfull" style="min-height:48px;font-weight:700;margin-top:14px" onclick="sigSave()">💾 Enregistrer ma signature</button></div>';
   var sc=m.scrollTop;m.innerHTML=h;m.scrollTop=sc;sigPrev();
 }
+function sigListeUi(k){
+  var s=SIG_ED,L=s[k],isT=k==='tels',con=sigConnus()[k].filter(function(x){return!L.some(function(y){return isT?tel9(y.v)===tel9(x.v):String(y.v).toLowerCase()===x.v;});});
+  var h=L.map(function(x,i){return'<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><input class="ofc" style="flex:2;min-width:150px" value="'+esc(x.v)+'" placeholder="'+(isT?'+33 6…':'vous@exemple.com')+'" oninput="SIG_ED.'+k+'['+i+'].v=this.value;sigPrev()">'
+    +'<input class="ofc" style="flex:1;min-width:100px" value="'+esc(x.l)+'" placeholder="'+(isT?'ex. France, Côte d\'Ivoire':'ex. Pro, Perso')+'" oninput="SIG_ED.'+k+'['+i+'].l=this.value;sigPrev()">'
+    +(isT?'<label class="ochk-row" style="margin:0;font-size:12px"><input type="checkbox" '+(x.wa?'checked':'')+' onchange="SIG_ED.tels['+i+'].wa=this.checked;sigPrev()"><span>WhatsApp</span></label>':'')
+    +(i>0?'<button type="button" class="ob bgh bsm" title="Monter" onclick="sigListeMv(\''+k+'\','+i+')">↑</button>':'')
+    +'<button type="button" class="ob bgh bsm" title="Retirer" onclick="sigListeDel(\''+k+'\','+i+')">✕</button></div>';}).join('');
+  if(!L.length)h='<div style="font-size:12px;color:var(--t3)">Aucun '+(isT?'téléphone':'e-mail')+' dans la signature.</div>';
+  h+=(con.length?'<div style="font-size:12px;color:var(--t2);margin-top:8px">Déjà dans le CRM :</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+con.map(function(x){return'<button type="button" class="ob bgh bsm" onclick="sigListeAdd(\''+k+'\',\''+esc(x.v).replace(/'/g,'')+'\')">➕ '+esc(x.v)+' <span style="color:var(--t3);font-size:11px">· '+esc(x.l)+'</span></button>';}).join('')+'</div>':'')
+    +'<button type="button" class="ob bgh bsm" style="margin-top:8px" onclick="sigListeAdd(\''+k+'\',\'\')">➕ Ajouter un autre '+(isT?'numéro':'e-mail')+'</button>';
+  return h;
+}
+function sigListeAdd(k,v){var s=SIG_ED;if(k==='tels'){s.tels.push({v:v,l:'',wa:true});s._telsVu=1;}else{s.emails.push({v:v,l:''});s._mailsVu=1;}sigUi();}
+function sigListeDel(k,i){SIG_ED[k].splice(i,1);if(k==='tels')SIG_ED._telsVu=1;else SIG_ED._mailsVu=1;sigUi();}
+function sigListeMv(k,i){var L=SIG_ED[k];if(i<1)return;var x=L[i];L[i]=L[i-1];L[i-1]=x;sigUi();}
+function sigPhotoMode(m){SIG_ED.photoMode=m;SIG_ED.photo=m!=='aucune';sigUi();}
+function sigPhotoFile(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var S=200,c=document.createElement('canvas');c.width=c.height=S;var x=c.getContext('2d'),m=Math.min(im.width,im.height);x.fillStyle='#fff';x.fillRect(0,0,S,S);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);SIG_ED.photoAlt=c.toDataURL('image/jpeg',.85);SIG_ED.photoMode='autre';SIG_ED.photo=true;sigUi();};im.onerror=function(){oT('Image illisible','e');};im.src=r.result;};r.readAsDataURL(f);}
 function sigPrev(){var b=document.getElementById('sig-prev');if(b&&SIG_ED)b.innerHTML=sigHtml(SIG_ED,SIG_ED.qr!==false?sigQrPng(SIG_ED.qrUrl):'');}
 function sigLien(i,on){var x=sigLiensDispo()[i];if(!x)return;var s=SIG_ED;s.liens=s.liens.filter(function(y){return y.u!==x.u;});if(on)s.liens.push({l:x.l,u:x.u});sigPrev();}
 function sigQrDl(){var d=sigQrPng(SIG_ED&&SIG_ED.qrUrl);if(!d)return;var a=document.createElement('a');a.href=d;a.download='QR code — '+((USER&&USER.nom)||'WLHT')+'.png';document.body.appendChild(a);a.click();a.remove();}
 function sigSave(){
   var s=SIG_ED;if(!s)return;var q=s.qr!==false?sigQrPng(s.qrUrl):'';
+  s.tels=s.tels.filter(function(x){return String(x.v||'').trim();});s.emails=s.emails.filter(function(x){return String(x.v||'').trim();});s.tel=(s.tels[0]||{}).v||'';s.email=(s.emails[0]||{}).v||'';s.photo=s.photoMode!=='aucune';if(s.photoMode!=='autre')s.photoAlt='';   // v3.97
   oPostAsync_({op:'saveSig',sig:s,sigQr:q}).then(function(d){
-    if(d&&d.ok){USER.sig=d.sig||s;USER.sigQr=q;oSaveCache();sigEtatMaj();oT('✍️ Signature enregistrée','s');var m=document.getElementById('osig');if(m)m.remove();return;}
+    if(d&&d.ok){var vieux=d.sig&&!Array.isArray(d.sig.tels);USER.sig=vieux?s:(d.sig||s);USER.sigQr=q;oSaveCache();sigEtatMaj();oT(vieux?'✍️ Signature enregistrée sur cet appareil — déployez le script serveur 3.86 pour que les e-mails envoyés par le CRM affichent les nouveaux réglages':'✍️ Signature enregistrée','s');var m=document.getElementById('osig');if(m)m.remove();return;}
     oT(d&&d.error==='op'?'Le script serveur 3.85 est nécessaire — déployez la nouvelle version':'Enregistrement impossible ('+((d&&d.error)||'?')+')','e');
   }).catch(function(){oT('Hors ligne — réessayez','e');});
 }
@@ -12760,7 +12827,7 @@ function oMerciSend(cid,canal,ck){
   var box=document.getElementById('mc-'+vid(c)),devs=[];if(box)box.querySelectorAll('.mc-dev').forEach(function(i){if(i.checked)devs.push(i.getAttribute('data-k'));});
   var msg=msgMerci(c,devs);
   if(canal==='wa')window.open(mkWA(c.tel,msg),'_blank');
-  else if(canal==='mail')window.open('mailto:'+encodeURIComponent(c.email)+'?subject='+encodeURIComponent('Merci pour votre commande OlyLife')+'&body='+encodeURIComponent(sigWaApply(relaisApply(c,msg))),'_blank');
+  else if(canal==='mail')window.open(mailtoCc(c.email,'Merci pour votre commande OlyLife',sigWaApply(relaisApply(c,msg)),ccContact(c,[c.email])),'_blank');
   else{try{navigator.clipboard.writeText(msg);oT('📋 Message copié','s');}catch(e){oT('Copie impossible','e');}}
   if(canal!=='copy'||true){c.actions=c.actions||{};c.actions.merci={done:true,doneAt:new Date().toISOString(),par:PARTNER_NOM()};jrnAdd(c,'fait','🙏 Merci pour la commande + premières infos'+(c._ck?' · compte '+(c.memberIdOlyLife||c.cpt):'')+(devs.length?' — '+devs.join(', '):'')+(canal==='copy'?' (copié)':''));oPush([c]);}
 }
@@ -12821,7 +12888,7 @@ function oKitMailSend(cid,ck){
   var btn=event&&event.target;if(btn){btn.disabled=true;btn.textContent='Envoi…';}
   var html=kitEmailHtml(c),fr=document.getElementById('km-prev'),text=fr&&fr.contentDocument?fr.contentDocument.body.innerText:'';
   var kR=relaisDe(c);if(kR){html=html.replace('</p>','</p><p>'+esc(relaisPhrase(c,kR))+'</p>');text=relaisApply(c,text);}   // v3.94 — relais
-  oPostAsync_({op:'sendMail',to:c.email,subject:val('km-subj'),html:html,text:text,fromName:PARTNER_NOM()}).then(function(d){
+  oPostAsync_({op:'sendMail',to:c.email,subject:val('km-subj'),html:html,text:text,fromName:PARTNER_NOM(),cc:ccContact(c,[c.email])}).then(function(d){
     if(!d.ok){if(btn){btn.disabled=false;btn.textContent='📨 Envoyer l\'e-mail';}oT(d.error==='op'?'Script Google à mettre à jour (v3.10) pour envoyer des e-mails':d.error==='quota'?'Quota d\'e-mails atteint pour aujourd\'hui':'Échec : '+(d.error||'?'),'e');return;}
     c.actions=c.actions||{};c.actions.bienvenueMail={done:true,doneAt:new Date().toISOString(),par:PARTNER_NOM()};if(kR)relaisNote(c);
     jrnAdd(c,'fait','✉️ E-mail de bienvenue (kit de démarrage) envoyé à '+c.email);oPush([c]);
@@ -12936,7 +13003,7 @@ function sendVia(canal,num,text,email){
   else if(canal==='tg'){sendCopy(text,'✈️ Telegram : le message est copié — collez-le dans la conversation'+(num?' de +'+num:'')+' si le champ n\'est pas déjà rempli');sendOpen(num?'tg://resolve?phone='+num+'&text='+encodeURIComponent(text):'tg://msg_url?url='+encodeURIComponent(text));}
   else if(canal==='signal'){sendCopy(text,'📋 Message copié — collez-le dans Signal');if(num)sendOpen('https://signal.me/#p/'+plus);}
   else if(canal==='sms'){location.href='sms:'+plus+'?&body='+encodeURIComponent(text);}
-  else if(canal==='mail'){location.href='mailto:'+(email||'')+'?subject='+encodeURIComponent('OlyLife — Water Life High Tech')+'&body='+encodeURIComponent(text);}
+  else if(canal==='mail'){var mc=sendContactFor(num)||(email?OC.find(function(x){return String(x.email||'').toLowerCase()===String(email).toLowerCase();}):null),cc=ccContact(mc,[email]);location.href=mailtoCc(email,'OlyLife — Water Life High Tech',text,cc);if(cc.length)oT('✉️ E-mail prêt'+ccToast(cc),'s');}
   else if(canal==='copy'){sendCopy(text);}
   else if(canal==='share'){if(navigator.share)navigator.share({text:text}).catch(function(){});else sendCopy(text);}
 }
@@ -13807,7 +13874,7 @@ function emojiBurst(list,x,y){
 }
 function oProfOpen(){
   if(!USER)return;
-  try{sigEtatMaj();}catch(e){}   // v3.96
+  try{sigEtatMaj();var P=ccPrefs();document.getElementById('cc-parrain').checked=P.parrain;document.getElementById('cc-gest').checked=P.gest;}catch(e){}   // v3.96 / v3.97
   document.getElementById('oprof-sub').textContent=roleLabel(ROLE())+' · Water Life High Tech';
   document.getElementById('oprof-ver').textContent='CRM OlyLife '+APP_VERSION+(isStandalone()?' · application installée':' · navigateur');
   document.getElementById('oprof-nom').value=USER.nom||'';

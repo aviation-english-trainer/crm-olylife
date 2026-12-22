@@ -345,7 +345,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.85';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
+var SRV_VERSION = '3.86';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
 // (3.84)   // v3.91 — réponses aux actions du journal (fusion sans perte)
 // (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
@@ -854,8 +854,16 @@ function sigSan_(s) {
   s = s || {}; var S = function (v, m) { return String(v || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, m); };
   return { qual: S(s.qual, 120), tel: S(s.tel, 30), email: S(s.email, 80), photo: s.photo !== false, qr: s.qr !== false, qrUrl: /^https:\/\//.test(String(s.qrUrl || '')) ? S(s.qrUrl, 400) : '', qrLbl: S(s.qrLbl, 60),
     liens: (Array.isArray(s.liens) ? s.liens : []).filter(function (l) { return l && /^https:\/\//.test(String(l.u || '')); }).slice(0, 8).map(function (l) { return { l: S(l.l, 60), u: S(l.u, 500) }; }),
-    mailOn: s.mailOn !== false, waOn: s.waOn !== false, waTxt: S(s.waTxt, 1500) };
+    mailOn: s.mailOn !== false, waOn: s.waOn !== false, waTxt: S(s.waTxt, 1500),
+    // v3.86 — plusieurs téléphones / e-mails, slogan, n° de distributeur, autre photo
+    tels: (Array.isArray(s.tels) ? s.tels : (s.tel ? [{ v: s.tel, wa: true }] : [])).slice(0, 6).map(function (x) { return { v: S(x && x.v, 30), l: S(x && x.l, 40), wa: !(x && x.wa === false) }; }).filter(function (x) { return x.v; }),
+    emails: (Array.isArray(s.emails) ? s.emails : (s.email ? [{ v: s.email }] : [])).slice(0, 6).map(function (x) { return { v: S(x && x.v, 80), l: S(x && x.l, 40) }; }).filter(function (x) { return /@/.test(x.v); }),
+    slogan: !!s.slogan, idOn: !!s.idOn, idNum: S(s.idNum, 20),
+    photoMode: ['profil', 'autre', 'aucune'].indexOf(s.photoMode) >= 0 ? s.photoMode : (s.photo === false ? 'aucune' : 'profil'),
+    photoAlt: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(s.photoAlt || '')) && String(s.photoAlt).length < 140000 ? String(s.photoAlt) : '' };
 }
+// v3.86 — copies : liste d'adresses valides (5 au plus), sans le destinataire principal
+function ccSan_(cc, to) { var t = String(to || '').toLowerCase(), o = []; (Array.isArray(cc) ? cc : []).forEach(function (e) { e = String(e || '').trim().toLowerCase(); if (/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e) && e !== t && o.indexOf(e) < 0 && o.length < 5) o.push(e); }); return o.join(','); }
 function sigBlob_(d, nom) { var m = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(d || '')); if (!m) return null; try { return Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nom); } catch (e) { return null; } }
 // Renvoie { html, inline } ; html vide si l'utilisateur a désactivé sa signature e-mail
 function sigMail_(db, u) {
@@ -863,18 +871,24 @@ function sigMail_(db, u) {
   if (u.id === 'root') { var rp = (db.config && db.config.rootProfile) || {}; u = { id: 'root', nom: u.nom, photo: rp.photo || u.photo, tel: rp.tel || u.tel, email: rp.email || u.email, sig: rp.sig || u.sig, sigQr: rp.sigQr || u.sigQr, digestEmail: u.digestEmail }; }
   var s = u.sig || {}; if (s.mailOn === false) return { html: '', inline: {} };
   var esc = function (v) { return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-  var inline = {}, ph = s.photo !== false ? sigBlob_(u.photo, 'photo.jpg') : null, qr = s.qr !== false ? sigBlob_(u.sigQr, 'qr.png') : null;
+  var pm = s.photoMode || (s.photo === false ? 'aucune' : 'profil');
+  var inline = {}, ph = pm === 'aucune' ? null : sigBlob_(pm === 'autre' && s.photoAlt ? s.photoAlt : u.photo, 'photo.jpg'), qr = s.qr !== false ? sigBlob_(u.sigQr, 'qr.png') : null;
   if (ph) inline.sigph = ph; if (qr) inline.sigqr = qr;
-  var tel = s.tel || u.tel || '', mail = s.email || userMail_(u), wa = String(tel).replace(/\D/g, '');
+  var tels = Array.isArray(s.tels) ? s.tels : [{ v: s.tel || u.tel || '', l: '', wa: true }], mails = Array.isArray(s.emails) ? s.emails : [{ v: s.email || userMail_(u), l: '' }];
+  var lab = function (l) { return l ? ' <span style="color:#888">(' + esc(l) + ')</span>' : ''; };
+  var coord = tels.filter(function (x) { return x && x.v; }).map(function (x) { var w = String(x.v).replace(/\D/g, ''); return '<div style="margin-top:2px">📞 <a href="tel:' + esc(x.v) + '" style="color:#1E2A22;text-decoration:none">' + esc(x.v) + '</a>' + lab(x.l) + (x.wa !== false && w.length > 7 ? ' &nbsp;·&nbsp; <a href="https://wa.me/' + w + '" style="color:#128C7E;text-decoration:none;font-weight:bold">WhatsApp</a>' : '') + '</div>'; }).join('')
+    + mails.filter(function (x) { return x && x.v; }).map(function (x) { return '<div style="margin-top:2px">✉️ <a href="mailto:' + esc(x.v) + '" style="color:#1E2A22;text-decoration:none">' + esc(x.v) + '</a>' + lab(x.l) + '</div>'; }).join('')
+    + (s.idOn && s.idNum ? '<div style="margin-top:2px">🆔 N° distributeur OlyLife : <b>' + esc(s.idNum) + '</b></div>' : '');
   var liens = (s.liens || []).map(function (l) { return '<a href="' + esc(l.u) + '" style="color:#126A3C;text-decoration:none;font-weight:bold">' + esc(l.l) + '</a>'; }).join(' &nbsp;·&nbsp; ');
   var html = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:22px;border-top:2px solid #C9A84C;padding-top:12px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#1E2A22"><tr>'
-    + (ph ? '<td valign="top" style="padding:12px 14px 0 0"><img src="cid:sigph" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:36px;border:2px solid #C9A84C"></td>' : '')
-    + '<td valign="top" style="padding-top:12px"><div style="font-size:15px;font-weight:bold;color:#0F3B22">' + esc(u.nom) + '</div>'
+    + (ph ? '<td valign="middle" align="center" style="padding:12px 16px 0 0;vertical-align:middle"><img src="cid:sigph" width="80" height="80" alt="" style="display:block;margin:0 auto;width:80px;height:80px;border-radius:40px;border:2px solid #C9A84C"></td>' : '')
+    + '<td valign="middle" style="padding-top:12px;vertical-align:middle"><div style="font-size:15px;font-weight:bold;color:#0F3B22">' + esc(u.nom) + '</div>'
     + '<div style="color:#8C6D1F">' + esc(s.qual || 'Membre de l\'association Water Life High Tech') + '</div>'
-    + '<div style="margin-top:4px">' + (tel ? '📞 <a href="tel:' + esc(tel) + '" style="color:#1E2A22;text-decoration:none">' + esc(tel) + '</a>' : '') + (wa.length > 7 ? ' &nbsp;·&nbsp; <a href="https://wa.me/' + wa + '" style="color:#128C7E;text-decoration:none;font-weight:bold">WhatsApp</a>' : '') + (mail ? '<br>✉️ <a href="mailto:' + esc(mail) + '" style="color:#1E2A22;text-decoration:none">' + esc(mail) + '</a>' : '') + '</div>'
+    + (s.slogan ? '<div style="color:#126A3C;font-style:italic;font-size:12px">Groupe d\'Entraide et de Partage pour une Énergie de Vie Augmentée</div>' : '')
+    + '<div style="margin-top:4px">' + coord + '</div>'
     + (liens ? '<div style="margin-top:6px;font-size:12.5px">' + liens + '</div>' : '')
     + '<div style="margin-top:6px;font-size:11px;color:#888">Water Life High Tech — association loi 1901, indépendante de la société OlyLife</div></td>'
-    + (qr ? '<td valign="top" align="center" style="padding:12px 0 0 16px"><img src="cid:sigqr" width="88" height="88" alt="QR code" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">' + esc(s.qrLbl || 'Scannez-moi') + '</div></td>' : '')
+    + (qr ? '<td valign="middle" align="center" style="padding:12px 0 0 16px;vertical-align:middle"><img src="cid:sigqr" width="88" height="88" alt="QR code" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">' + esc(s.qrLbl || 'Scannez-moi') + '</div></td>' : '')
     + '</tr></table>';
   return { html: html, inline: inline };
 }
@@ -1375,7 +1389,7 @@ function doPost(e) {
       if (nm > 60) return out_({ ok: false, error: 'quota' });
       try {
         var sgS = req.sansSig ? { html: '', inline: {} } : sigMail_(db, user);   // v3.93 — signature (photo, liens, QR)
-        MailApp.sendEmail({ to: to, subject: String(req.subject || 'OlyLife — Water Life High Tech').slice(0, 200), htmlBody: String(req.html || '') + sgS.html, inlineImages: sgS.inline, body: String(req.text || ''), name: String(req.fromName || user.nom || 'Water Life High Tech').slice(0, 80), replyTo: (user.email || user.digestEmail || MON_EMAIL) });
+        MailApp.sendEmail({ to: to, subject: String(req.subject || 'OlyLife — Water Life High Tech').slice(0, 200), htmlBody: String(req.html || '') + sgS.html, inlineImages: sgS.inline, cc: ccSan_(req.cc, to), body: String(req.text || ''), name: String(req.fromName || user.nom || 'Water Life High Tech').slice(0, 80), replyTo: (user.email || user.digestEmail || MON_EMAIL) });
         return out_({ ok: true, reste: MailApp.getRemainingDailyQuota() });
       } catch (me) { return out_({ ok: false, error: 'mail: ' + String(me && me.message ? me.message : me) }); }
     }
@@ -1711,7 +1725,7 @@ function doPost(e) {
       var sent = { client: false, copie: false };
       if (oc.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(oc.email) && req.auClient !== false) {
         var sgO = sigMail_(db, user);   // v3.93
-        MailApp.sendEmail({ to: oc.email, subject: '💶 Votre proposition OlyLife n° ' + (oo.num || '') + ' — ' + moi, inlineImages: sgO.inline, htmlBody: avMailShell_('Votre proposition OlyLife', 'De la part de ' + moi.replace(/</g, '&lt;') + ' · Water Life High Tech', '#126A3C', corpsC + sgO.html), name: moi + ' · Water Life High Tech', replyTo: monMail }); sent.client = true;
+        MailApp.sendEmail({ to: oc.email, subject: '💶 Votre proposition OlyLife n° ' + (oo.num || '') + ' — ' + moi, inlineImages: sgO.inline, htmlBody: avMailShell_('Votre proposition OlyLife', 'De la part de ' + moi.replace(/</g, '&lt;') + ' · Water Life High Tech', '#126A3C', corpsC + sgO.html), name: moi + ' · Water Life High Tech', replyTo: monMail, cc: ccSan_((req.cc || []).filter(function (e) { return String(e).toLowerCase() !== String(monMail).toLowerCase(); }), oc.email) }); sent.client = true;
       }
       if (monMail) {
         var corpsM = '<p>Copie de la proposition n° <b>' + (oo.num || '') + '</b> ' + (sent.client ? 'envoyée par e-mail à' : 'préparée pour') + ' <b>' + ((oc.prenom || '') + ' ' + (oc.nom || '')).replace(/</g, '&lt;') + '</b>' + (oc.email ? ' (' + oc.email + ')' : ' — <i>pas d\'adresse e-mail sur la fiche : elle n\'a pas reçu l\'e-mail, seulement le lien par son canal</i>') + '.</p>'
@@ -1979,7 +1993,7 @@ function doPost(e) {
         + mImg + '<div>' + mHtml + '</div>' + sigMail_(db, user).html + '</td></tr></table>'
         + '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#888;margin-top:12px">Message envoyé par ' + h_(user.nom) + ' · répondez simplement à cet e-mail</div></td></tr></table>';
       try {
-        MailApp.sendEmail({ to: mTo, replyTo: mRep, name: user.nom + ' — Water Life High Tech', subject: String(req.sujet || em.nom).slice(0, 140), body: mTxt,
+        MailApp.sendEmail({ to: mTo, replyTo: mRep, cc: ccSan_(req.cc, mTo), name: user.nom + ' — Water Life High Tech', subject: String(req.sujet || em.nom).slice(0, 140), body: mTxt,
           htmlBody: mBody, inlineImages: sigJoin_(mInline, sigMail_(db, user).inline) });
       } catch (se5) { return out_({ ok: false, error: 'envoi' }); }
       mCache.put(mKey, String(mNb + 1), 21600);
