@@ -2418,7 +2418,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="ob bgh bsm" onclick="oVisioGuide('meet')">ℹ️ Créer mon lien Google Meet</button><button type="button" class="ob bgh bsm" onclick="window.open('https://meet.google.com/','_blank')">↗ meet.google.com</button></div>
       <div style="font-size:11.5px;color:var(--t2);margin-top:6px;line-height:1.5">Renseignez l'un, l'autre ou les deux : la fiche de chaque client affiche <b>🎥 Zoom</b> et/ou <b>🟢 Meet</b> selon les liens que vous avez donnés.</div>
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">✍️ Ma signature e-mail & WhatsApp</div>
-      <button type="button" class="ob bgold" style="width:100%" onclick="oSigOpen()">✍️ Créer / modifier ma signature (photo, liens, QR code)</button>
+      <button type="button" class="ob bgold" style="width:100%" onclick="oSigOpen(sigListe().length?sigDefId():null)">✍️ Créer / modifier ma signature (photo, liens, QR code)</button>
       <div id="oprof-sig-st" style="margin-top:8px"></div>
       <div style="font-size:12.5px;font-weight:700;margin-top:12px">📧 Copies de mes e-mails préparés</div>
       <label class="ochk-row" style="margin-top:4px"><input type="checkbox" id="cc-parrain" onchange="ccPrefSet('parrain',this.checked)"><span>Mettre en copie le <b>parrain / la marraine</b> du contact (« Référé par »)</span></label>
@@ -2842,7 +2842,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.98 · 22/12';
+var APP_VERSION='v3.99 · 22/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -12588,23 +12588,47 @@ function oCalNudge(){
 }
 function oCalNudgeLater(){try{localStorage.setItem('owlht2_calnudge',String(Date.now()+7*86400000));}catch(e){}oCalNudge();oT('Je vous le rappellerai dans 7 jours','i');}
 // v3.96 — état de la signature dans Mon profil ; e-mail depuis la fiche (corps prérempli + signature) ; copie / fichier HTML pour Thunderbird, Outlook, Apple Mail
+// v3.99 — plusieurs signatures : USER.sigs (liste nommée) ; USER.sig = la signature par défaut (e-mails envoyés par le CRM, e-mails ouverts dans ma messagerie)
+function sigListe(){if(!USER)return[];if(Array.isArray(USER.sigs)&&USER.sigs.length)return USER.sigs;return USER.sig?[Object.assign({id:'principale',nom:'Ma signature'},USER.sig)]:[];}
+function sigDefId(){var s=USER&&USER.sig,L=sigListe();return(s&&s.id&&L.some(function(x){return x.id===s.id;}))?s.id:((L[0]||{}).id||'principale');}
+function sigParId(id){var L=sigListe();return L.find(function(x){return x.id===id;})||L.find(function(x){return x.id===sigDefId();})||L[0]||null;}
 function sigEtatHtml(){
-  var s=USER&&USER.sig;
-  if(!s)return'<div style="font-size:12.5px;color:var(--t2);background:#FFF7E0;border:1px solid #F1DFA0;border-radius:10px;padding:8px 10px">Aucune signature enregistrée pour l\'instant.</div>';
-  var ok=function(b){return b!==false?'<b style="color:#1B6B3A">activée</b>':'<b style="color:#B5651D">désactivée</b>';};
-  return'<div style="font-size:12.5px;color:var(--t2);background:#EEF7F1;border:1px solid #CFE6D7;border-radius:10px;padding:8px 10px;line-height:1.55">✅ <b>Signature enregistrée</b> — e-mails envoyés par le CRM : '+ok(s.mailOn)+' · messages (WhatsApp, e-mail…) : '+ok(s.waOn)
-    +'<br>'+(function(n){return n.tels.length+' téléphone(s) · '+n.emails.length+' e-mail(s) · ';}(sigNorm(s)))+((s.liens||[]).length)+' lien(s)'+(s.qr!==false&&s.qrUrl?' · QR code':'')+(sigPhotoDe(sigNorm(s))?' · photo':'')+(s.slogan?' · slogan':'')+(s.idOn&&s.idNum?' · n° '+esc(s.idNum):'')
-    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="ob bgh bsm" onclick="sigCopierHtml()">📋 Copier pour Thunderbird / Gmail</button><button type="button" class="ob bgh bsm" onclick="sigFichierHtml()">⬇️ Fichier signature (.html)</button><button type="button" class="ob bgh bsm" onclick="sigCopierCode()">🧾 Copier le code HTML</button></div></div>';
+  var L=sigListe(),def=sigDefId();
+  if(!L.length)return'<div style="font-size:12.5px;color:var(--t2);background:#FFF7E0;border:1px solid #F1DFA0;border-radius:10px;padding:8px 10px">Aucune signature enregistrée pour l\'instant.</div>';
+  var ok=function(b){return b!==false?'<b style="color:#1B6B3A">oui</b>':'<b style="color:#B5651D">non</b>';};
+  return L.map(function(s){var n=sigNorm(s),d=s.id===def,q='\''+esc(s.id)+'\'';
+    return'<div style="font-size:12.5px;color:var(--t2);background:'+(d?'#EEF7F1':'#F7F9F8')+';border:1px solid '+(d?'#9FCDAF':'#DDE6E0')+';border-radius:10px;padding:8px 10px;line-height:1.55;margin-top:6px">'
+      +(d?'⭐ ':'✍️ ')+'<b style="color:var(--tx)">'+esc(s.nom||'Ma signature')+'</b>'+(d?' <span style="font-size:11px;color:#1B6B3A;font-weight:700">· par défaut</span>':'')
+      +'<br>'+n.tels.length+' téléphone(s) · '+n.emails.length+' e-mail(s) · '+((s.liens||[]).length)+' lien(s)'+(s.qr!==false&&s.qrUrl?' · QR code':'')+(sigPhotoDe(n)?' · photo':'')+(s.slogan?' · slogan':'')+(s.idOn&&s.idNum?' · n° '+esc(s.idNum):'')
+      +(d?'<br>E-mails envoyés par le CRM : '+ok(s.mailOn)+' · messages pré-remplis : '+ok(s.waOn):'')
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="ob bgh bsm" onclick="oSigOpen('+q+')">✏️ Modifier</button>'
+      +(d?'':'<button type="button" class="ob bgh bsm" onclick="sigSetDef('+q+')">⭐ Par défaut</button>')
+      +'<button type="button" class="ob bgh bsm" onclick="oSigOpen('+q+',1)">⧉ Dupliquer</button>'
+      +'<button type="button" class="ob bgh bsm" onclick="sigCopierHtml('+q+')">📋 Copier (Thunderbird / Gmail)</button><button type="button" class="ob bgh bsm" onclick="sigCopierCode('+q+')">🧾 Code HTML</button><button type="button" class="ob bgh bsm" onclick="sigFichierHtml('+q+')">⬇️ Fichier .html</button><button type="button" class="ob bgh bsm" onclick="copyTxt(sigParId('+q+').waTxt||\'\')">💬 Copier la version WhatsApp</button>'
+      +(L.length>1?'<button type="button" class="ob bgh bsm" style="color:#B23A3A" onclick="sigSuppr('+q+')">🗑</button>':'')+'</div></div>';}).join('')
+    +'<button type="button" class="ob bgh bsm" style="margin-top:8px" onclick="oSigOpen(null,2)">➕ Nouvelle signature</button>';
 }
 function sigEtatMaj(){var b=document.getElementById('oprof-sig-st');if(b)b.innerHTML=sigEtatHtml();}
-function sigHtmlComplet(){var s=sigNorm((USER&&USER.sig)||{});return sigHtml(s,s.qr!==false?(USER.sigQr||sigQrPng(s.qrUrl)):'');}
-function sigCopierHtml(){
-  var h=sigHtmlComplet(),txt=(USER.sig&&USER.sig.waTxt)||'';
-  try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]).then(function(){oT('📋 Signature copiée avec photo et QR code — collez-la dans les réglages de signature de votre messagerie','s');},function(){sigFichierHtml();});return;}}catch(e){}
-  sigFichierHtml();
+function sigHtmlComplet(id){var o=sigParId(id),s=sigNorm(o||{});return sigHtml(s,s.qr!==false?((o&&o.id===sigDefId()&&USER.sigQr)||sigQrPng(s.qrUrl)):'');}
+function sigCopierHtml(id){
+  var h=sigHtmlComplet(id),txt=((sigParId(id)||{}).waTxt)||'';
+  try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([h],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]).then(function(){oT('📋 Signature copiée avec photo et QR code — collez-la dans les réglages de signature de votre messagerie','s');},function(){sigFichierHtml(id);});return;}}catch(e){}
+  sigFichierHtml(id);
 }
-function sigCopierCode(){var h=sigHtmlComplet();var ok=function(){oT('🧾 Code HTML copié — collez-le dans la case « HTML » de Signature Switch (ou d\'une autre messagerie)','s');};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(h).then(ok,function(){copyTxt(h);});else copyTxt(h);}   // v3.98
-function sigFichierHtml(){var h='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+sigHtmlComplet()+'</body></html>',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));a.download='Signature '+((USER&&USER.nom)||'WLHT')+'.html';document.body.appendChild(a);a.click();a.remove();oT('⬇️ Fichier de signature téléchargé (Thunderbird : Paramètres des comptes → « Apposer la signature à partir d\'un fichier »)','s');}
+function sigCopierCode(id){var h=sigHtmlComplet(id);var ok=function(){oT('🧾 Code HTML copié — collez-le dans la case « HTML » de Signature Switch (ou d\'une autre messagerie)','s');};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(h).then(ok,function(){copyTxt(h);});else copyTxt(h);}
+function sigFichierHtml(id){var o=sigParId(id)||{},h='<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+sigHtmlComplet(id)+'</body></html>',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));a.download='Signature '+((USER&&USER.nom)||'WLHT')+' - '+String(o.nom||'').replace(/[^\wÀ-ÿ \-]+/g,'')+'.html';document.body.appendChild(a);a.click();a.remove();oT('⬇️ Fichier de signature téléchargé (Thunderbird : Paramètres des comptes → « Apposer la signature à partir d\'un fichier »)','s');}
+// Enregistre toute la liste ; la signature par défaut part aussi seule (« sig ») pour les e-mails envoyés par le serveur
+function sigPersist(L,defId,msg,apres){
+  L=L.map(function(x){var y=Object.assign({},x);delete y._def;delete y._telsVu;delete y._mailsVu;return y;});
+  var def=L.find(function(x){return x.id===defId;})||L[0];if(!def)return;var q=def.qr!==false?sigQrPng(def.qrUrl):'';
+  oPostAsync_({op:'saveSig',sig:def,sigQr:q,sigs:L}).then(function(d){
+    if(d&&d.ok){var vieux=!Array.isArray(d.sigs);USER.sigs=vieux?L:d.sigs;USER.sig=vieux?def:(d.sig||def);USER.sigQr=q;oSaveCache();sigEtatMaj();
+      oT(vieux?'✍️ Enregistré sur cet appareil — déployez le script serveur 3.87 pour garder plusieurs signatures':msg,vieux?'w':'s');if(apres)apres();return;}
+    oT(d&&d.error==='op'?'Le script serveur 3.87 est nécessaire — déployez la nouvelle version':'Enregistrement impossible ('+((d&&d.error)||'?')+')','e');
+  }).catch(function(){oT('Hors ligne — réessayez','e');});
+}
+function sigSetDef(id){sigPersist(sigListe().slice(),id,'⭐ Signature par défaut changée');}
+function sigSuppr(id){var L=sigListe(),o=L.find(function(x){return x.id===id;});if(!o||L.length<2)return;if(!confirm('Supprimer la signature « '+(o.nom||'')+' » ?'))return;L=L.filter(function(x){return x.id!==id;});sigPersist(L,id===sigDefId()?L[0].id:sigDefId(),'🗑 Signature supprimée');}
 function oMailFiche(cid){
   var c=OC.find(function(x){return x.id===cid;});if(!c||!c.email)return;
   var tu=!!(c.registre&&c.registre!=='pro'),pr=prenom1?prenom1(c):(c.prenom||'');
@@ -12665,8 +12689,9 @@ function sigHtml(s,qr){
     +(s.qr!==false&&qr?'<td valign="middle" align="center" style="padding:12px 0 0 16px;vertical-align:middle"><img src="'+qr+'" width="88" height="88" alt="QR" style="display:block;width:88px;height:88px"><div style="font-size:10px;color:#666;margin-top:2px">'+esc(s.qrLbl||'Scannez-moi')+'</div></td>':'')
     +'</tr></table>';
 }
-function oSigOpen(){
-  var s=sigNorm(JSON.parse(JSON.stringify((USER&&USER.sig)||{})));s.liens=(s.liens||[]).slice();if(!s.waTxt)s.waTxt=sigWaGen(s);SIG_ED=s;
+function oSigOpen(id,mode){
+  var src=mode===2?(sigParId(sigDefId())||{}):(sigParId(id)||{}),s=sigNorm(JSON.parse(JSON.stringify(src)));
+  if(!s.id||mode){s.id='s'+Date.now().toString(36);s.nom=mode===1?(src.nom||'Ma signature')+' (copie)':(sigListe().length?'Nouvelle signature':'Ma signature');}if(!s.nom)s.nom='Ma signature';s._def=!sigListe().length||(!mode&&s.id===sigDefId());s.liens=(s.liens||[]).slice();if(!s.waTxt)s.waTxt=sigWaGen(s);SIG_ED=s;
   var m=document.getElementById('osig');if(m)m.remove();m=document.createElement('div');m.id='osig';m.style.cssText='position:fixed;inset:0;z-index:2150;background:var(--navy);overflow:auto';document.body.appendChild(m);sigUi();
 }
 function sigUi(){
@@ -12677,6 +12702,7 @@ function sigUi(){
   var h='<div style="max-width:760px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))">'
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-family:\'Cormorant Garamond\',serif;font-size:24px;color:var(--gold)">✍️ Ma signature</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osig\').remove()">✕ Fermer</button></div>'
     +'<div class="os-note">Votre signature s\'ajoute aux <b>e-mails envoyés par le CRM à votre nom</b> (invitations, remerciements, offres, certificats…) : photo de profil, coordonnées, liens de vos tunnels et QR code. Votre signature WhatsApp termine vos messages pré-remplis.</div>'
+    +card('🏷️ Nom de cette signature',inp('nom','ex. Complète, Courte, Côte d\'Ivoire, Clients anglophones…')+'<label class="ochk-row" style="margin-top:6px"><input type="checkbox" '+(s._def?'checked':'')+(s._def&&sigListe().some(function(x){return x.id===s.id;})?' disabled':'')+' onchange="SIG_ED._def=this.checked"><span>⭐ Signature par défaut (e-mails envoyés par le CRM et messages pré-remplis)</span></label>')
     +card('📇 Coordonnées','<div style="font-size:12px;color:var(--t2)">Qualité affichée sous votre nom</div>'+inp('qual','Membre de l\'association Water Life High Tech')
       +'<label class="ochk-row" style="margin-top:8px"><input type="checkbox" '+(s.slogan?'checked':'')+' onchange="SIG_ED.slogan=this.checked;sigPrev()"><span>🌿 Ajouter le slogan : <i>'+esc(SIG_SLOGAN)+'</i></span></label>'
       +'<label class="ochk-row" style="margin-top:4px"><input type="checkbox" '+(s.idOn?'checked':'')+' onchange="SIG_ED.idOn=this.checked;sigUi()"><span>🆔 Afficher mon n° de distributeur OlyLife</span></label>'
@@ -12722,12 +12748,10 @@ function sigPrev(){var b=document.getElementById('sig-prev');if(b&&SIG_ED)b.inne
 function sigLien(i,on){var x=sigLiensDispo()[i];if(!x)return;var s=SIG_ED;s.liens=s.liens.filter(function(y){return y.u!==x.u;});if(on)s.liens.push({l:x.l,u:x.u});sigPrev();}
 function sigQrDl(){var d=sigQrPng(SIG_ED&&SIG_ED.qrUrl);if(!d)return;var a=document.createElement('a');a.href=d;a.download='QR code — '+((USER&&USER.nom)||'WLHT')+'.png';document.body.appendChild(a);a.click();a.remove();}
 function sigSave(){
-  var s=SIG_ED;if(!s)return;var q=s.qr!==false?sigQrPng(s.qrUrl):'';
-  s.tels=s.tels.filter(function(x){return String(x.v||'').trim();});s.emails=s.emails.filter(function(x){return String(x.v||'').trim();});s.tel=(s.tels[0]||{}).v||'';s.email=(s.emails[0]||{}).v||'';s.photo=s.photoMode!=='aucune';if(s.photoMode!=='autre')s.photoAlt='';   // v3.97
-  oPostAsync_({op:'saveSig',sig:s,sigQr:q}).then(function(d){
-    if(d&&d.ok){var vieux=d.sig&&!Array.isArray(d.sig.tels);USER.sig=vieux?s:(d.sig||s);USER.sigQr=q;oSaveCache();sigEtatMaj();oT(vieux?'✍️ Signature enregistrée sur cet appareil — déployez le script serveur 3.86 pour que les e-mails envoyés par le CRM affichent les nouveaux réglages':'✍️ Signature enregistrée','s');var m=document.getElementById('osig');if(m)m.remove();return;}
-    oT(d&&d.error==='op'?'Le script serveur 3.85 est nécessaire — déployez la nouvelle version':'Enregistrement impossible ('+((d&&d.error)||'?')+')','e');
-  }).catch(function(){oT('Hors ligne — réessayez','e');});
+  var s=SIG_ED;if(!s)return;
+  s.tels=s.tels.filter(function(x){return String(x.v||'').trim();});s.emails=s.emails.filter(function(x){return String(x.v||'').trim();});s.tel=(s.tels[0]||{}).v||'';s.email=(s.emails[0]||{}).v||'';s.photo=s.photoMode!=='aucune';if(s.photoMode!=='autre')s.photoAlt='';s.nom=String(s.nom||'').trim()||'Ma signature';   // v3.97 / v3.99
+  var L=sigListe().slice(),i=L.findIndex(function(x){return x.id===s.id;});if(i>=0)L[i]=s;else L.push(s);if(L.length>8){oT('8 signatures au maximum','w');return;}
+  sigPersist(L,s._def?s.id:sigDefId(),'✍️ Signature « '+s.nom+' » enregistrée',function(){var m=document.getElementById('osig');if(m)m.remove();});
 }
 // v3.92 — guides « créer mon Zoom / mon lien Google Meet » (comme pour Calendly)
 function oVisioGuide(k){
@@ -13011,7 +13035,7 @@ function sendVia(canal,num,text,email){
 function oSendSheet(url){
   var p=sendParse(url);if(!p){sendOpen(url);return;}
   var rc=sendContactFor(p.num),rText=relaisApply(rc,p.text),rOn=rText!==p.text,rOrig=p.text;p.text=rText;   // v3.94 — relais
-  var sgOk=sigWaDispo(),sgOn=sgOk&&sigWaApply(p.text)!==p.text;if(sgOn)p.text=sigWaApply(p.text);   // v3.95 — ma signature WhatsApp
+  var sgL=sigListe().filter(function(x){return String(x.waTxt||'').trim();}),sgOk=sgL.length>0,sgOn=sigWaDispo()&&sigWaApply(p.text)!==p.text;if(sgOn)p.text=sigWaApply(p.text);   // v3.95 / v3.99 — ma signature (au choix)
   var pref=sendPref();if(pref){if(rOn&&rc){relaisNote(rc);oPush([rc]);}sendVia(pref,p.num,p.text,sendEmailFor(p.num));sendLogContact(sendContactFor(p.num),pref,p.text);return;}
   var email=sendEmailFor(p.num),att=sendAttachOpts(p.num,p.text);
   var old=document.getElementById('osend');if(old)old.remove();
@@ -13020,22 +13044,23 @@ function oSendSheet(url){
   m.innerHTML='<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 28px;width:100%;max-width:520px;max-height:88vh;overflow:auto">'
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">Envoyer le message</b><span style="font-size:12px;color:var(--t3)">'+(p.num?'→ +'+esc(p.num):'')+'</span><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'osend\').remove()">✕</button></div>'
     +'<div class="snd-prev">'+esc(p.text)+'</div>'
-    +(sgOn?'<label class="ochk-row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" checked onchange="sendOpt(\'sig\',this.checked)"><span>✍️ Terminer par ma signature (liens, coordonnées)</span></label>':(!sgOk&&ROLE()!=='comite'?'<div style="margin-top:8px;font-size:12px"><a style="color:var(--gold);cursor:pointer;font-weight:600" onclick="document.getElementById(\'osend\').remove();oSigOpen()">✍️ Créer ma signature (photo, liens de mes tunnels, QR code)</a></div>':''))
+    +(sgOk?'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><label class="ochk-row" style="margin:0;font-size:12.5px;flex:1"><input type="checkbox" id="snd-sig" '+(sgOn?'checked':'')+' onchange="sendOpt(\'sig\',this.checked)"><span>✍️ Terminer par ma signature</span></label>'+(sgL.length>1?'<select class="ofc" style="max-width:220px;font-size:12.5px;padding:6px 8px" onchange="sendSig(this.value)">'+sgL.map(function(x){return'<option value="'+esc(x.id)+'"'+(x.id===sigDefId()?' selected':'')+'>'+esc(x.nom||'Ma signature')+'</option>';}).join('')+'</select>':'')+'</div>':(!sgOk&&ROLE()!=='comite'?'<div style="margin-top:8px;font-size:12px"><a style="color:var(--gold);cursor:pointer;font-weight:600" onclick="document.getElementById(\'osend\').remove();oSigOpen()">✍️ Créer ma signature (photo, liens de mes tunnels, QR code)</a></div>':''))
     +(rOn?'<label class="ochk-row" style="margin-top:8px;font-size:12.5px"><input type="checkbox" checked onchange="sendOpt(\'relais\',this.checked)"><span>🤝 Me présenter comme relais de <b>'+esc(relaisDe(rc).prenom)+'</b> (« je remplace '+esc(relaisDe(rc).prenom)+'… »)</span></label>':'')
     +(att.length?'<div class="snd-att" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><span style="font-size:11px;color:var(--t3);align-self:center">📎 Joindre :</span>'+att.map(function(o){return'<button type="button" class="ofilter-chip" data-k="'+o.k+'" onclick="sendAttachToggle(\''+o.k+'\')">'+o.l+'</button>';}).join('')+'</div>':'')
     +'<div class="snd-grid">'+B('wa','💬','WhatsApp','wa')+B('tg','✈️','Telegram')+B('signal','🔒','Signal')+B('sms','📱','SMS')+B('mail','✉️',email?'E-mail':'E-mail (sans adresse)')+B('copy','📋','Copier')+(navigator.share?B('share','📤','Partager…'):'')+'</div>'
     +'<label class="ochk-row" style="margin-top:12px;font-size:12px"><input type="checkbox" id="snd-remember"><span>Toujours utiliser ce canal sans me demander (modifiable dans Mon profil)</span></label>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:6px">Telegram : le message est pré-rempli, il reste à choisir le destinataire dans la liste. Signal n\'accepte pas de message pré-rempli : le texte est copié, il suffit de le coller.</div></div>';
-  m._p=p;m._email=email;m._att=att;m._base=p.text;m._relais=rOn?{on:rText,off:rOrig,c:rc,actif:true}:null;m._raw=rOrig;m._opt={relais:rOn,sig:sgOn};m._rc=rc;document.body.appendChild(m);
+  m._p=p;m._email=email;m._att=att;m._base=p.text;m._relais=rOn?{on:rText,off:rOrig,c:rc,actif:true}:null;m._raw=rOrig;m._opt={relais:rOn,sig:sgOn};m._sigId=sigDefId();m._rc=rc;document.body.appendChild(m);
 }
 // v3.95 — options de la fenêtre d'envoi : relais et signature, recalculés depuis le texte d'origine
 function sendOpt(k,on){var m=document.getElementById('osend');if(!m||!m._opt)return;m._opt[k]=on;if(k==='relais'&&m._relais)m._relais.actif=on;
-  var x=m._raw;if(m._opt.relais)x=relaisApply(m._rc,x);if(m._opt.sig)x=sigWaApply(x);m._base=x;
+  var x=m._raw;if(m._opt.relais)x=relaisApply(m._rc,x);if(m._opt.sig)x=sigWaApply(x,m._sigId);m._base=x;
   var on2=m._on||{},extra=(m._att||[]).filter(function(o){return on2[o.k];}).map(function(o){return o.t;}).join('\n');m._p.text=x+(extra?'\n\n'+extra:'');var pv=m.querySelector('.snd-prev');if(pv)pv.textContent=m._p.text;}
-function sigWaDispo(){return!!(USER&&USER.sig&&USER.sig.waOn!==false&&String(USER.sig.waTxt||'').trim());}
+function sendSig(id){var m=document.getElementById('osend');if(!m)return;m._sigId=id;var cb=document.getElementById('snd-sig');if(cb)cb.checked=true;sendOpt('sig',true);}
+function sigWaDispo(id){var s=id?sigParId(id):(USER&&USER.sig);return!!(s&&(id||s.waOn!==false)&&String(s.waTxt||'').trim());}
 // Ajoute ma signature WhatsApp à la fin ; remplace la petite ligne de signature du modèle (« Jean-Charles — Admin · 📞 … », « Jean-Charles 😊 »…)
-function sigWaApply(text){
-  if(!sigWaDispo()||!text)return text;var sg=String(USER.sig.waTxt).trim();if(text.indexOf(sg)>=0)return text;
+function sigWaApply(text,id){
+  if(!sigWaDispo(id)||!text)return text;var sg=String((id?sigParId(id):USER.sig).waTxt).trim();if(text.indexOf(sg)>=0)return text;
   var me=PARTNER_NOM()||'',l=String(text).replace(/\s+$/,'').split('\n'),last=l[l.length-1]||'';
   if(me&&last.indexOf(me)>=0&&last.length<140)l.pop();
   return l.join('\n').replace(/\s+$/,'')+'\n\n'+sg;

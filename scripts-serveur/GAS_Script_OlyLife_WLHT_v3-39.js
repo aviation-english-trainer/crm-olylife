@@ -249,7 +249,7 @@ function findUser_(db, code) {
     var rd = {};
     try { rd = JSON.parse(PropertiesService.getScriptProperties().getProperty('root_digest') || '{}'); } catch (e) {}
     var rp = (db.config && db.config.rootProfile) || {};   // v3.5 — photo / tél / email de l'admin principal
-    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', sig: rp.sig || null, sigQr: rp.sigQr || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
+    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', sig: rp.sig || null, sigs: rp.sigs || [], sigQr: rp.sigQr || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
   }
   var users = db.users || [];
   for (var i = 0; i < users.length; i++) {
@@ -345,7 +345,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.86';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
+var SRV_VERSION = '3.87';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
 // (3.84)   // v3.91 — réponses aux actions du journal (fusion sans perte)
 // (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
@@ -424,7 +424,7 @@ function payload_(db, user) {
   contacts = contacts.map(function (c) { if (!c.pieceId) return c; var cc = {}; for (var k in c) cc[k] = c[k]; cc.pieceId = maskId_(c.pieceId); return cc; });
   var res = {
     ok: true,
-    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', sig: user.sig || null, sigQr: user.sigQr || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
+    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', sig: user.sig || null, sigs: user.sigs || [], sigQr: user.sigQr || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
     config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), superNom: ADMIN_NOM, certificats: certPublic_(db, user), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
@@ -852,7 +852,7 @@ function secu_(db) { var s = (db.config && db.config.secu) || {}; return { verif
 // ── v3.93 — signature des e-mails envoyés au nom d'un utilisateur : photo de profil, coordonnées, liens, QR code ──
 function sigSan_(s) {
   s = s || {}; var S = function (v, m) { return String(v || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, m); };
-  return { qual: S(s.qual, 120), tel: S(s.tel, 30), email: S(s.email, 80), photo: s.photo !== false, qr: s.qr !== false, qrUrl: /^https:\/\//.test(String(s.qrUrl || '')) ? S(s.qrUrl, 400) : '', qrLbl: S(s.qrLbl, 60),
+  return { id: S(s.id, 30) || 'principale', nom: S(s.nom, 60) || 'Ma signature', qual: S(s.qual, 120), tel: S(s.tel, 30), email: S(s.email, 80), photo: s.photo !== false, qr: s.qr !== false, qrUrl: /^https:\/\//.test(String(s.qrUrl || '')) ? S(s.qrUrl, 400) : '', qrLbl: S(s.qrLbl, 60),
     liens: (Array.isArray(s.liens) ? s.liens : []).filter(function (l) { return l && /^https:\/\//.test(String(l.u || '')); }).slice(0, 8).map(function (l) { return { l: S(l.l, 60), u: S(l.u, 500) }; }),
     mailOn: s.mailOn !== false, waOn: s.waOn !== false, waTxt: S(s.waTxt, 1500),
     // v3.86 — plusieurs téléphones / e-mails, slogan, n° de distributeur, autre photo
@@ -1743,9 +1743,11 @@ function doPost(e) {
     }
     else if (op === 'saveSig') {   // v3.93 — signature e-mail / WhatsApp de l'utilisateur
       var sg = sigSan_(req.sig), sq = /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(String(req.sigQr || '')) && String(req.sigQr).length < 40000 ? String(req.sigQr) : '';
-      if (user.id === 'root') { db.config.rootProfile = db.config.rootProfile || {}; db.config.rootProfile.sig = sg; db.config.rootProfile.sigQr = sq; }
-      else { var su = (db.users || []).filter(function (x) { return x.id === user.id; })[0]; if (!su) return out_({ ok: false, error: 'user' }); su.sig = sg; su.sigQr = sq; }
-      saveDB_(db); return out_({ ok: true, sig: sg });
+      // v3.87 — plusieurs signatures : la liste complète ; « sig » reste la signature par défaut (e-mails envoyés par le CRM)
+      var sgs = Array.isArray(req.sigs) ? req.sigs.slice(0, 8).map(sigSan_) : null;
+      if (user.id === 'root') { db.config.rootProfile = db.config.rootProfile || {}; db.config.rootProfile.sig = sg; db.config.rootProfile.sigQr = sq; if (sgs) db.config.rootProfile.sigs = sgs; }
+      else { var su = (db.users || []).filter(function (x) { return x.id === user.id; })[0]; if (!su) return out_({ ok: false, error: 'user' }); su.sig = sg; su.sigQr = sq; if (sgs) su.sigs = sgs; }
+      saveDB_(db); return out_({ ok: true, sig: sg, sigs: sgs || undefined });
     }
     else if (op === 'saveMyProfile') {
       // v3.5 — chaque utilisateur met à jour sa photo, son téléphone et son email
