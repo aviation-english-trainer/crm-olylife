@@ -1832,6 +1832,21 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
         </div>
         <div class="map-count" id="carte-count"></div>
       </div>
+      <div class="ocard" id="carte-zone" style="padding:12px 16px;margin-bottom:12px">
+        <div style="font-size:13px;font-weight:700;color:var(--gold);margin-bottom:8px">🎯 Chercher un essai dans une zone</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="ob baqua" type="button" onclick="oZoneMoi()" id="btn-zone-moi">📍 Autour de moi</button>
+          <input class="ofc" id="zone-ville" placeholder="ou autour d'une ville, d'une adresse…" style="flex:1;min-width:170px" onkeydown="if(event.key==='Enter')oZoneVille()">
+          <button class="ob bgh" type="button" onclick="oZoneVille()" id="btn-zone-ville">🔎 Chercher</button>
+          <button class="ob bgh" type="button" id="btn-zone-off" onclick="oZoneOff()" style="display:none">✕ Voir toute la carte</button>
+        </div>
+        <div id="zone-rayon" style="display:none;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:10px"><span style="font-size:12.5px;color:var(--t2)">Rayon</span><input type="range" id="zone-km" min="5" max="500" step="5" value="50" oninput="oZoneKm(this.value)" style="flex:1;accent-color:#126A3C"><b id="zone-km-lbl" style="min-width:64px;text-align:right">50 km</b></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px" id="zone-chips"></div>
+        </div>
+        <div id="zone-res"></div>
+        <div style="font-size:11.5px;color:var(--t3);margin-top:6px">Votre position sert uniquement à ce calcul, sur cet appareil : elle n'est ni enregistrée ni envoyée à l'équipe.</div>
+      </div>
       <div id="carte-map"></div>
       <div class="ocard" style="margin-top:12px;padding:14px 16px" id="ex-card">
         <div style="font-size:13px;font-weight:700;color:var(--gold)">🤝 Points d'essai hors réseau <span style="font-weight:400;color:var(--t3)">— crossline, upline, amis distributeurs : pas de fiche contact, juste un lieu où faire essayer</span></div>
@@ -2842,7 +2857,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v3.99 · 22/12';
+var APP_VERSION='v4.00 · 23/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -10267,6 +10282,54 @@ function oGeoRun(){
     geocodeOne(c,function(ok){if(ok){okN++;ch.push(c);}setTimeout(next,1150);});
   })();
 }
+// ── v4.00 — Carte des essais : zone autour de moi (ou d'une ville), rayon réglable ──
+var MAP_ZONE=null,MAP_ZL=[],MAP_PTS=[],MAP_ZIN=[];
+function zoneKmPref(){var k=0;try{k=+(localStorage.getItem('owlht_zone_km')||50);}catch(e){}return k>=5&&k<=500?k:50;}
+function distKm(a,b,c,d){var r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return 12742*Math.asin(Math.sqrt(h));}
+function kmTxt(d){return d<1?'moins de 1 km':d<10?(Math.round(d*10)/10).toString().replace('.',',')+' km':Math.round(d)+' km';}
+function oZoneMoi(){
+  if(!navigator.geolocation){oT('La géolocalisation n\'est pas disponible sur cet appareil — cherchez par ville','w');return;}
+  var b=document.getElementById('btn-zone-moi');b.disabled=true;b.textContent='📍 Localisation…';
+  var fin=function(){b.disabled=false;b.textContent='📍 Autour de moi';};
+  navigator.geolocation.getCurrentPosition(function(p){fin();MAP_ZONE={lat:p.coords.latitude,lng:p.coords.longitude,km:zoneKmPref(),lbl:'Vous êtes ici',moi:true};zoneApply(true);},
+    function(e){fin();oT(e&&e.code===1?'Localisation refusée — autorisez-la pour ce site dans les réglages du navigateur, ou cherchez par ville':'Position introuvable — réessayez, ou cherchez par ville','w');},
+    {enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+}
+function oZoneVille(){
+  var q=(document.getElementById('zone-ville').value||'').trim();if(!q){oT('Indiquez une ville ou une adresse','w');return;}
+  var b=document.getElementById('btn-zone-ville');b.disabled=true;
+  fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q)).then(function(r){return r.json();}).then(function(d){
+    b.disabled=false;if(!d||!d[0]){oT('Lieu introuvable — précisez la ville et le pays','w');return;}
+    MAP_ZONE={lat:+d[0].lat,lng:+d[0].lon,km:zoneKmPref(),lbl:q,moi:false};zoneApply(true);
+  }).catch(function(){b.disabled=false;oT('Recherche impossible (connexion requise)','e');});
+}
+function oZoneKm(v){if(!MAP_ZONE)return;MAP_ZONE.km=Math.max(5,Math.min(500,+v||50));try{localStorage.setItem('owlht_zone_km',MAP_ZONE.km);}catch(e){}zoneApply(true);}
+function oZoneOff(){MAP_ZONE=null;zoneApply(false);if(MAP&&MAP_PTS.length)MAP.fitBounds(MAP_PTS,{padding:[36,36],maxZoom:11});}
+function oZoneGo(i){var m=MAP_ZIN[i];if(!m||!MAP)return;MAP.setView(m.getLatLng(),Math.max(MAP.getZoom(),11));m.openPopup();var el=document.getElementById('carte-map');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'center'});}
+function zoneApply(fit){
+  var box=document.getElementById('zone-rayon'),res=document.getElementById('zone-res'),off=document.getElementById('btn-zone-off');if(!box||!res)return;
+  if(MAP)MAP_ZL.forEach(function(l){MAP.removeLayer(l);});MAP_ZL=[];MAP_ZIN=[];
+  if(!MAP_ZONE||!MAP){MAP_MK.forEach(function(m){m.setOpacity(1);});box.style.display='none';off.style.display='none';res.innerHTML='';return;}
+  var z=MAP_ZONE,km=z.km;box.style.display='';off.style.display='';
+  document.getElementById('zone-km').value=km;document.getElementById('zone-km-lbl').textContent=km+' km';
+  document.getElementById('zone-chips').innerHTML=[10,25,50,100,200,500].map(function(k){return'<button type="button" class="ofilter-chip'+(k===km?' on':'')+'" onclick="oZoneKm('+k+')">'+k+' km</button>';}).join('');
+  var cer=L.circle([z.lat,z.lng],{radius:km*1000,color:'#126A3C',weight:2,fillColor:'#126A3C',fillOpacity:.08,interactive:false}).addTo(MAP);
+  var moi=L.marker([z.lat,z.lng],{zIndexOffset:1000,icon:L.divIcon({className:'map-pin',html:'<span style="font-size:24px">'+(z.moi?'🧭':'🎯')+'</span>',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-14]})}).addTo(MAP).bindPopup('<b>'+esc(z.lbl)+'</b><br><small>Centre de la zone · rayon '+km+' km</small>');
+  MAP_ZL=[cer,moi];
+  var tous=MAP_MK.map(function(m){var p=m.getLatLng();m._d=distKm(z.lat,z.lng,p.lat,p.lng);return m;}).sort(function(a,b){return a._d-b._d;});
+  tous.forEach(function(m){var ok=m._d<=km;m.setOpacity(ok?1:.28);if(ok)MAP_ZIN.push(m);});
+  var ou=z.moi?'de vous':'de « '+esc(z.lbl)+' »',h;
+  if(MAP_ZIN.length){
+    h='<div style="font-size:13px;margin-top:10px"><b style="color:#126A3C">'+MAP_ZIN.length+'</b> point(s) d\'essai à moins de <b>'+km+' km</b> '+ou+' :</div><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">'
+      +MAP_ZIN.map(function(m,i){var c=m._c||{};return'<button type="button" class="ob bgh" style="display:flex;justify-content:space-between;gap:10px;text-align:left;align-items:center" onclick="oZoneGo('+i+')"><span>'+(c._hors?'🤝':'📍')+' <b>'+esc((c.nom||'')+' '+(c.prenom||''))+'</b> <span style="color:var(--t3);font-size:12px">'+esc(c.ville||'')+((c.produits||[]).length?' · '+esc(c.produits[0].split('(')[0].trim()):'')+'</span></span><b style="white-space:nowrap;color:#126A3C">'+(c.geo&&c.geo.approx?'≈ ':'')+kmTxt(m._d)+'</b></button>';}).join('')+'</div>';
+  }else{
+    var pr=tous[0];
+    h='<div style="font-size:13px;margin-top:10px;background:#FFF7E0;border:1px solid #F1DFA0;border-radius:10px;padding:8px 10px">Aucun point d\'essai à moins de <b>'+km+' km</b> '+ou+'.'
+      +(pr?' Le plus proche : <b>'+esc(((pr._c||{}).nom||'')+' '+((pr._c||{}).prenom||''))+'</b> ('+esc((pr._c||{}).ville||'')+'), à '+kmTxt(pr._d)+'. <button type="button" class="ob bgh bsm" style="margin-left:6px" onclick="oZoneKm('+Math.min(500,Math.ceil(pr._d/5)*5)+')">Élargir à '+Math.min(500,Math.ceil(pr._d/5)*5)+' km</button>':' Aucun point d\'essai n\'est encore placé sur la carte.')+'</div>';
+  }
+  res.innerHTML=h;
+  if(fit)MAP.fitBounds(cer.getBounds(),{padding:[18,18]});
+}
 function mapMiseEnRelationMsg(c){
   var apps=(c.produits&&c.produits.length?c.produits.join(', '):'appareil OlyLife');
   return'Bonjour '+(c.prenom||'')+' 🌿\n\nC\'est '+(PARTNER_NOM()||'l\'équipe WLHT')+' ('+roleLabel(ROLE())+' Water Life High Tech). Merci encore d\'avoir accepté de faire découvrir votre '+apps+' !\n\nJ\'accompagne une personne proche de chez vous qui aimerait essayer l\'appareil avant de se décider. Êtes-vous d\'accord pour que je vous mette en contact ? Je vous transmets ses coordonnées dès votre accord.\n\nMerci beaucoup 🙏\n'+(PARTNER_NOM()||'')+' — Water Life High Tech';
@@ -10306,9 +10369,9 @@ function oCarte(){
           ?'<div style="font-size:12px;margin-top:6px">Suivi par <b>'+esc(gest.join(', ')||'l\'équipe WLHT')+'</b> — passez par '+(gest.length>1?'eux':'lui')+' pour la mise en relation.</div>'+gest.map(function(n){var u=USERS.find(function(x){return x.nom===n;})||((USER&&USER.nom===n)?USER:null);var t=u&&u.tel?String(u.tel).replace(/\D/g,''):'';return t?'<a class="ob bwa" style="margin-top:6px;text-decoration:none;display:block;text-align:center" href="'+mkWA(t,'Bonjour '+n.split(' ')[0]+' 🌿 '+(PARTNER_NOM()||'')+' ici. J\'accompagne une personne près de '+(c.ville||'chez '+c.prenom)+' : pourrais-tu organiser un essai de l\'appareil de '+(c.prenom||c.nom)+' ? Merci !')+'" target="_blank" rel="noopener">💬 Écrire à '+esc(n.split(' ')[0])+'</a>':'';}).join('')
           :(c.tel?'<button class="ob bwa" onclick="oMapWA(\''+c.id+'\')">💬 Demander une mise en relation</button>':'')+'<button class="ob bgh" style="margin-top:6px" onclick="oOpenF(\''+c.id+'\')">Ouvrir la fiche</button>');
       var m=L.marker([c.geo.lat,c.geo.lng],{icon:L.divIcon({className:'map-pin',html:'<span>'+(c._hors?'🤝':'📍')+'</span>',iconSize:[34,34],iconAnchor:[17,32],popupAnchor:[0,-30]})}).addTo(MAP).bindPopup(html);
-      MAP_MK.push(m);pts.push([c.geo.lat,c.geo.lng]);
+      m._c=c;MAP_MK.push(m);pts.push([c.geo.lat,c.geo.lng]);
     });
-    setTimeout(function(){MAP.invalidateSize();if(pts.length)MAP.fitBounds(pts,{padding:[36,36],maxZoom:11});},80);
+    MAP_PTS=pts;setTimeout(function(){MAP.invalidateSize();if(MAP_ZONE)zoneApply(true);else{zoneApply(false);if(pts.length)MAP.fitBounds(pts,{padding:[36,36],maxZoom:11});}},80);
   });
 }
 
