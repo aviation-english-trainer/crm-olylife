@@ -11,8 +11,11 @@
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Votre essai en toute sérénité — Water Life High Tech">
 <meta property="og:description" content="Une minute pour vérifier, avant votre séance, que l'essai vous convient.">
-<meta property="og:image" content="https://crm.team-waterlifehightech.com/img/og-consentement.jpg">
+<meta property="og:image" content="https://crm.team-waterlifehightech.com/img/og-essai.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://crm.team-waterlifehightech.com/img/og-essai.jpg?v=1">
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Cormorant+Garamond:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +67,12 @@ input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(18,106,
 .recap{background:var(--bg);border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6;margin-top:10px}
 .foot{text-align:center;font-size:11.5px;color:var(--t3);margin:16px 4px 0;line-height:1.55}
 .hide{display:none}
+.ct{margin-top:14px;background:var(--soft);border:1px solid #EAD9A6;border-radius:16px;padding:14px}
+.ct h3{margin:0 0 4px;font-size:16px;color:var(--g2)}
+.ct .gr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ct a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:13px 10px;font-weight:700;font-size:15px;text-decoration:none;min-height:50px;border:1.5px solid var(--bd);background:#fff;color:var(--tx)}
+.ct a.wa{grid-column:1/-1;background:#25D366;border-color:#25D366;color:#fff;font-size:16px}
+.ct .pres{margin-top:12px;background:#fff;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;text-align:center}
 @media print{.noprint{display:none!important}body{background:#fff}.card{box-shadow:none;border-color:#ccc}.hd{background:#126A3C;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
@@ -122,7 +131,7 @@ input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(18,106,
       <p>Par précaution, nous préférons que vous demandiez l'avis de votre médecin avant l'essai. C'est la bonne démarche, et il n'y a rien d'autre à nous dire.</p>
       <p id="doute-par"></p>
       <div class="err" id="err-d"></div>
-      <button class="btn g" type="button" id="go-d" onclick="envoiDoute()">Je préviens mon conseiller</button>
+      <button class="btn g" type="button" id="go-d" onclick="envoiDoute()">Je préviens la personne qui m'accompagne</button>
     </div>
 
     <form class="card hide" id="c-ok" novalidate>
@@ -147,6 +156,7 @@ input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(18,106,
       <div class="big" id="fin-ic">✅</div>
       <h2 class="center" style="margin-top:8px" id="fin-t">C'est noté, merci !</h2>
       <p class="center" id="fin-p"></p>
+      <div id="fin-contact" class="hide"></div>
       <button class="btn sec noprint" type="button" onclick="window.print()">🖨 Imprimer / enregistrer en PDF</button>
     </div>
   </div>
@@ -192,13 +202,24 @@ function choix(r){
   show('c-ok',r==='aucune');show('c-doute',r==='doute');
   var el=$(r==='aucune'?'c-ok':'c-doute');setTimeout(function(){el.scrollIntoView({behavior:'smooth',block:'start'});if(r==='aucune')sigSize();},60);
 }
-function fin(ic,t,p){['c-q','c-ok','c-doute','c-deja'].forEach(function(i){show(i,false);});$('fin-ic').textContent=ic;$('fin-t').textContent=t;$('fin-p').innerHTML=p;show('c-fin',true);$('c-fin').scrollIntoView({behavior:'smooth'});}
+// v4.04 — après « j'ai un doute » : prévenir tout de suite la personne qui a envoyé le questionnaire, sur le canal de son choix
+function contactHtml(){
+  var pr=D.parPrenom||D.par||'votre conseiller',num=String(D.parWa||D.parTel||'').replace(/\D/g,''),qui=((D.prenom||'')+' '+(D.nom||'')).trim(),tu=D.registre&&D.registre!=='pro';
+  var txt='Bonjour '+(D.parPrenom||'')+', c\u2019est '+qui+'. Avant mon essai ('+noms()+'), j\u2019ai indiqué sur le questionnaire qu\u2019une situation pourrait me concerner, ou que j\u2019ai un doute. Pouvons-nous en parler ?';
+  var b='';
+  if(num)b+='<a class="wa" href="https://wa.me/'+num+'?text='+encodeURIComponent(txt)+'" target="_blank" rel="noopener">💬 Prévenir '+esc(pr)+' sur WhatsApp</a>'
+    +'<a href="sms:+'+num+'?&body='+encodeURIComponent(txt)+'">📱 SMS</a><a href="tel:+'+num+'">📞 Appeler</a>';
+  if(D.parMail)b+='<a href="mailto:'+encodeURIComponent(D.parMail)+'?subject='+encodeURIComponent('Mon essai — '+qui)+'&body='+encodeURIComponent(txt)+'"'+(num?' style="grid-column:1/-1"':'')+'>✉️ E-mail</a>';
+  return'<div class="ct"><h3>Prévenez '+esc(pr)+' maintenant</h3><p style="margin:0;font-size:13.5px">'+esc(pr)+' a déjà reçu une alerte. Pour une réponse rapide, envoyez-lui aussi un message : il est déjà rédigé, sans aucun détail sur votre santé.</p>'
+    +(b?'<div class="gr">'+b+'</div>':'')+'<div class="pres">👋 Vous êtes à côté de '+esc(pr)+' ? Montrez-lui simplement cet écran.</div></div>';
+}
+function fin(ic,t,p,ct){['c-q','c-ok','c-doute','c-deja'].forEach(function(i){show(i,false);});var fc=$('fin-contact');fc.innerHTML=ct?contactHtml():'';show('fin-contact',!!ct);$('fin-ic').textContent=ic;$('fin-t').textContent=t;$('fin-p').innerHTML=p;show('c-fin',true);$('c-fin').scrollIntoView({behavior:'smooth'});}
 function msgErr(e){return{lien:'Ce lien n\'est plus valide. Demandez-en un nouveau à votre conseiller.',deja:'Ce questionnaire est déjà validé.',signature:'Signature illisible : recommencez un peu plus grand.',nom:'Indiquez votre prénom et votre nom.',cases:'Cochez chacun des points pour valider.',trop:'Trop de tentatives : réessayez dans une heure.'}[e]||'Un souci est survenu ('+(e||'serveur injoignable')+'). Réessayez dans un instant.';}
 function envoiDoute(){
   var b=$('go-d'),er=$('err-d');er.style.display='none';b.disabled=true;
   post({op:'essaiSign',reponse:'doute',ua:navigator.userAgent}).then(function(d){b.disabled=false;
     if(!d.ok){er.textContent=msgErr(d.error);er.style.display='block';return;}
-    D=d;fin('🌿','Merci, c\'est transmis','Prenez le temps d\'en parler avec votre médecin. '+(D.par?esc(D.par)+' vous recontacte':'Votre conseiller vous recontacte')+' pour convenir de la suite, sans aucune obligation.');
+    D=d;fin('🌿','Merci, c\'est transmis','Prenez le temps d\'en parler avec votre médecin. '+(D.par?esc(D.par)+' vous recontacte':'Votre conseiller vous recontacte')+' pour convenir de la suite, sans aucune obligation.',true);
   }).catch(function(){b.disabled=false;er.textContent=msgErr('');er.style.display='block';});
 }
 function reconf(r){
@@ -206,7 +227,7 @@ function reconf(r){
   post({op:'essaiSign',reponse:r,reconf:true,ua:navigator.userAgent}).then(function(d){
     if(!d.ok){er.textContent=msgErr(d.error);er.style.display='block';return;}
     D=d;if(r==='aucune')fin('✅','Merci, bonne séance !','Votre confirmation est enregistrée ('+fdt(d.reconf.le)+'). Arrêtez la séance et prévenez la personne qui vous accueille au moindre inconfort.');
-    else fin('🌿','Merci de nous avoir prévenus','Par précaution, attendez l\'avis de votre médecin avant une nouvelle séance. '+(D.par?esc(D.par)+' est prévenu(e).':''));
+    else fin('🌿','Merci de nous avoir prévenus','Par précaution, attendez l\'avis de votre médecin avant une nouvelle séance. '+(D.par?esc(D.par)+' est prévenu(e).':''),true);
   }).catch(function(){er.textContent=msgErr('');er.style.display='block';});
 }
 // ── signature ──

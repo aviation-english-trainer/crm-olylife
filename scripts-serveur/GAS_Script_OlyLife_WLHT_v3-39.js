@@ -360,7 +360,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.89';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
+var SRV_VERSION = '3.90';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
 // (3.84)   // v3.91 — réponses aux actions du journal (fusion sans perte)
 // (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
@@ -3600,12 +3600,31 @@ function essaiApps_(e) {
 }
 function essaiPayload_(db, c, e) {
   var u = usersByNoms_(db, [e.par])[0] || {}, s = e.signe || null, rc = (e.reconf || []).slice(-1)[0] || null;
-  return { ok: true, prenom: c.prenom || '', nom: c.nom || '', registre: c.registre || '', apps: essaiApps_(e), sig: !!e.sig, par: e.par || '', parTel: u.tel || '', hote: e.hote || '', creeLe: e.creeLe || '',
+  var ex = essaiExp_(db, e);   // v3.90 — coordonnées de la personne qui a envoyé le questionnaire (super-admin compris)
+  return { ok: true, prenom: c.prenom || '', nom: c.nom || '', registre: c.registre || '', apps: essaiApps_(e), sig: !!e.sig, par: e.par || '', parTel: ex.tel || u.tel || '', parWa: String(ex.tel || u.tel || '').replace(/\D/g, ''), parMail: ex.mail, parPrenom: String(e.par || '').replace(/^Dr\.?\s+/i, '').split(/\s+/)[0], hote: e.hote || '', creeLe: e.creeLe || '',
     signe: s ? { le: s.le, nom: s.nom, reponse: s.reponse, avecSig: !!s.sig } : null, reconf: rc ? { le: rc.le, reponse: rc.reponse } : null, nbReconf: (e.reconf || []).length };
 }
 function essaiNoms_(e) { return (e.apps || []).map(function (a) { return a.nom; }).join(', '); }
+function essaiExp_(db, e) {
+  var rp = (db.config && db.config.rootProfile) || {}, u;
+  if (e.parId === 'root' || e.par === ADMIN_NOM) return { tel: rp.tel || '', mail: voeuxUsers_(db)[0].email };
+  u = (db.users || []).filter(function (x) { return x.id === e.parId || x.nom === e.par; })[0] || {};
+  return { tel: u.tel || '', mail: u.email || emailDe_(db, e.par) || '' };
+}
 function essaiNotif_(db, c, e, titre, txt) {
   try { pushSend_(db, usersByNoms_(db, [e.par].concat(suivis_(c))).concat([{ id: 'root' }]), titre, txt, APP_PUBLIC_URL + '?go=c:' + encodeURIComponent(c.id)); } catch (x) {}
+  // v3.90 — une alerte (doute, situation changée) part aussi tout de suite par e-mail : une notification peut ne pas arriver sur le téléphone
+  if (String(titre).indexOf('⚠️') !== 0) return;
+  try {
+    var ex = essaiExp_(db, e), qui = ((c.prenom || '') + ' ' + (c.nom || '')).trim(), num = String(c.tel || '').replace(/\D/g, ''), dest = [ex.mail];
+    suivis_(c).forEach(function (n) { var m = emailDe_(db, n); if (m) dest.push(m); });
+    dest = dest.filter(function (m, i) { return m && /@/.test(m) && dest.indexOf(m) === i; });
+    if (!dest.length) return;
+    var corps = '<p><b>' + h_(qui) + '</b> — ' + h_(txt) + '</p><p>Aucun détail de santé n\'est demandé ni enregistré : prenez simplement de ses nouvelles et proposez de reporter l\'essai après l\'avis de son médecin.</p>'
+      + (num ? '<p><a href="https://wa.me/' + num + '" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:bold">💬 Lui répondre sur WhatsApp</a> &nbsp; <a href="tel:+' + num + '" style="color:#126A3C">📞 +' + num + '</a></p>' : '')
+      + '<p><a href="' + APP_PUBLIC_URL + '?go=c:' + encodeURIComponent(c.id) + '" style="color:#126A3C">Ouvrir sa fiche dans le CRM</a></p>';
+    MailApp.sendEmail({ to: dest.join(','), subject: titre, htmlBody: avMailShell_(titre, essaiNoms_(e), '#B7791F', corps), name: 'CRM OlyLife · Water Life High Tech' });
+  } catch (x) { Logger.log('alerte essai : ' + x); }
 }
 function essaiJrn_(c, texte) {
   c.journal = c.journal || [];
