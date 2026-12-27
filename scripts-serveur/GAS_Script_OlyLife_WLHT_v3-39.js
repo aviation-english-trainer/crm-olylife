@@ -212,6 +212,14 @@ function collabMerge_(old, nc) {
     if (nc.comptes && old.comptes) nc.comptes.forEach(function (kc) { if (!kc || !kc.id) return; for (var i = 0; i < old.comptes.length; i++) if (old.comptes[i] && old.comptes[i].id === kc.id) { kc.actions = actMerge_(old.comptes[i].actions, kc.actions); break; } });
     if (nc.factures && old.factures) nc.factures.forEach(function (f) { if (!f || !f.id || f.envoyeLe) return; for (var i = 0; i < old.factures.length; i++) if (old.factures[i] && old.factures[i].id === f.id && old.factures[i].envoyeLe) { f.envoyeLe = old.factures[i].envoyeLe; f.envoyePar = old.factures[i].envoyePar; f.canal = old.factures[i].canal || f.canal; break; } });
     if (old.temRecus || nc.temRecus) { var seen = {}, tr = []; (old.temRecus || []).concat(nc.temRecus || []).forEach(function (r) { if (!r) return; var key = r.tid + '|' + r.le; if (seen[key]) return; seen[key] = 1; tr.push(r); }); nc.temRecus = tr; }
+    // v3.88 — questionnaires d'essai : la réponse et les reconfirmations enregistrées par le serveur ne sont jamais effacées par une copie plus ancienne
+    if (old.essaisCI || nc.essaisCI) {
+      var eo = {}; (old.essaisCI || []).forEach(function (x) { if (x && x.tok) eo[x.tok] = x; });
+      var en = (nc.essaisCI || []).filter(function (x) { return x && x.tok; }), vus = {};
+      en.forEach(function (x) { vus[x.tok] = 1; var o = eo[x.tok]; if (!o) return; if (o.signe && (!x.signe || String(o.signe.le || '') > String(x.signe.le || ''))) x.signe = o.signe; if (o.hist && (!x.hist || o.hist.length > x.hist.length)) x.hist = o.hist; if (o.reconf && (!x.reconf || o.reconf.length > x.reconf.length)) x.reconf = o.reconf; if (o.ouvertLe && !x.ouvertLe) x.ouvertLe = o.ouvertLe; });
+      Object.keys(eo).forEach(function (k) { if (!vus[k] && eo[k].signe && !(nc.essaisDel || []).some(function (d) { return d === k; })) en.push(eo[k]); });
+      nc.essaisCI = en;
+    }
     if (old.lastActivity && String(old.lastActivity) > String(nc.lastActivity || '')) nc.lastActivity = old.lastActivity;
   } catch (e) { Logger.log('collabMerge : ' + e); }
 }
@@ -345,7 +353,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.87';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
+var SRV_VERSION = '3.88';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
 // (3.84)   // v3.91 — réponses aux actions du journal (fusion sans perte)
 // (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
@@ -1262,6 +1270,7 @@ function doPost(e) {
     if (op === 'offreInfo' || op === 'offreAct') return handleOffre_(db, req, op);   // v3.29
     if (op === 'temInfo') return handleTemInfo_(db, req);   // v3.33 — page publique d'un témoignage
     if (op === 'contratInfo' || op === 'contratSign') return handleContrat_(db, req, op);   // v3.59 — contrat d'échéancier (page publique contrat.html)
+    if (op === 'essaiInfo' || op === 'essaiSign') return handleEssai_(db, req, op);   // v3.88 — questionnaire de précautions avant un essai (page publique essai.html)
 
     // ── Connexion (v3.7) : code → session par appareil, jeton renvoyé à l'app ──
     if (op === 'login') {
@@ -3556,6 +3565,93 @@ function contratEnvoiPdf_(db, c, a) {
   Object.keys(dest).forEach(function (em) { try { MailApp.sendEmail({ to: em, subject: '✍️ Contrat d\'échéancier signé — ' + avNomC_(c) + ' · ' + a.montant + ' ' + dev, htmlBody: avMailShell_('✍️ Contrat signé par les deux parties', avNomC_(c) + ' ← ' + (a.par || ''), '#6B3FA0', corps), attachments: [pdf], name: 'Water Life High Tech' }); } catch (e) { Logger.log('contrat mail ' + em + ' : ' + e); } });
   c.journal = c.journal || [];
   c.journal.push({ id: 'j_' + Date.now() + '_cp', ts: now_(), auteur: 'système', role: 'systeme', type: 'systeme', texte: '📄 Contrat d\'échéancier signé par les deux parties — PDF envoyé à ' + Object.keys(dest).length + ' destinataire(s) et archivé' });
+}
+// ═══════════════════════════════════════════════════════════════════
+// v3.88 — QUESTIONNAIRE DE PRÉCAUTIONS AVANT UN ESSAI (page publique essai.html?t=<tok>)
+// Le CRM crée l'entrée c.essaisCI[] = { tok, creeLe, par, parId, hote, sig (signature demandée), apps:[{k, nom, ci:[], av:[], src}] }
+// La liste affichée est figée au moment de l'envoi : c'est exactement celle que la personne a lue.
+// Réponse : « aucune » (cases cochées + nom, signature si demandée) ou « doute » (on ne demande jamais laquelle : aucune donnée de santé enregistrée).
+// Après une réponse « aucune », chaque nouvelle séance se reconfirme d'un geste (reconf[]).
+// ═══════════════════════════════════════════════════════════════════
+var ESSAI_CASES = ['lu', 'majeur', 'arret', 'nonMedical', 'resp'];
+function essaiByTok_(db, tok) {
+  tok = String(tok || '').trim(); if (!tok || tok.length < 12) return null;
+  for (var i = 0; i < db.contacts.length; i++) { var L = db.contacts[i].essaisCI || []; for (var j = 0; j < L.length; j++) if (L[j] && L[j].tok === tok) return { c: db.contacts[i], e: L[j] }; }
+  return null;
+}
+function essaiTxt_(v, n) { return String(v == null ? '' : v).slice(0, n || 300); }
+function essaiApps_(e) {
+  return (e.apps || []).slice(0, 8).map(function (a) { return { k: essaiTxt_(a.k, 20), nom: essaiTxt_(a.nom, 80), ci: (a.ci || []).slice(0, 30).map(function (x) { return essaiTxt_(x, 400); }), av: (a.av || []).slice(0, 20).map(function (x) { return essaiTxt_(x, 400); }), src: essaiTxt_(a.src, 200) }; });
+}
+function essaiPayload_(db, c, e) {
+  var u = usersByNoms_(db, [e.par])[0] || {}, s = e.signe || null, rc = (e.reconf || []).slice(-1)[0] || null;
+  return { ok: true, prenom: c.prenom || '', nom: c.nom || '', registre: c.registre || '', apps: essaiApps_(e), sig: !!e.sig, par: e.par || '', parTel: u.tel || '', hote: e.hote || '', creeLe: e.creeLe || '',
+    signe: s ? { le: s.le, nom: s.nom, reponse: s.reponse, avecSig: !!s.sig } : null, reconf: rc ? { le: rc.le, reponse: rc.reponse } : null, nbReconf: (e.reconf || []).length };
+}
+function essaiNoms_(e) { return (e.apps || []).map(function (a) { return a.nom; }).join(', '); }
+function essaiNotif_(db, c, e, titre, txt) {
+  try { pushSend_(db, usersByNoms_(db, [e.par].concat(suivis_(c))).concat([{ id: 'root' }]), titre, txt, APP_PUBLIC_URL + '?go=c:' + encodeURIComponent(c.id)); } catch (x) {}
+}
+function essaiJrn_(c, texte) {
+  c.journal = c.journal || [];
+  c.journal.push({ id: 'j_' + Date.now() + '_es' + Math.floor(Math.random() * 1000), ts: now_(), auteur: 'système', role: 'systeme', type: 'systeme', texte: texte });
+  c.lastActivity = now_();
+}
+function essaiCopie_(db, c, e) {
+  if (!c.email) return;
+  var s = e.signe, apps = essaiApps_(e);
+  var ul = function (l) { return l.length ? '<ul style="margin:4px 0 8px;padding-left:18px">' + l.map(function (x) { return '<li>' + h_(x) + '</li>'; }).join('') + '</ul>' : ''; };
+  var corps = 'Bonjour ' + h_(c.prenom || '') + ',<br><br>Merci d\'avoir pris le temps de lire les précautions avant votre essai. Voici votre exemplaire.'
+    + apps.map(function (a) { return '<p style="margin:14px 0 2px"><b>' + h_(a.nom) + '</b></p>' + (a.ci.length ? '<div style="font-size:13px;color:#5A6E61">Situations dans lesquelles l\'appareil ne convient pas :</div>' + ul(a.ci) : '') + (a.av.length ? '<div style="font-size:13px;color:#5A6E61">Situations qui demandent un avis médical avant usage :</div>' + ul(a.av) : '') + (a.src ? '<div style="font-size:11px;color:#7F9186">Source : ' + h_(a.src) + '</div>' : ''); }).join('')
+    + '<p style="margin-top:14px">Vous avez déclaré, le <b>' + fmtDT_(s.le) + '</b>, sous le nom <b>' + h_(s.nom) + '</b> :</p><ul style="padding-left:18px"><li>avoir lu ces informations ;</li><li>qu\'aucune de ces situations ne vous concerne ;</li><li>être majeur(e) ;</li><li>vous engager à arrêter immédiatement et à prévenir la personne qui vous accueille en cas de sensation inhabituelle ;</li><li>savoir que les produits OlyLife ne sont pas des dispositifs médicaux et que cet essai ne remplace pas un avis médical ;</li><li>faire cet essai librement, sous votre responsabilité, et prévenir si votre situation change.</li></ul>'
+    + (s.sig ? '<p>Votre signature :</p><img src="cid:essaisig" style="max-width:260px;border:1px solid #D7E6DB;border-radius:8px">' : '')
+    + '<p style="margin-top:14px">Avant chaque nouvelle séance, il vous suffira de reconfirmer d\'un geste sur la même page : <a href="' + APP_PUBLIC_URL + 'essai.html?t=' + encodeURIComponent(e.tok) + '">votre questionnaire</a>.</p>'
+    + '<p style="font-size:12px;color:#7F9186">Informations de bien-être issues des manuels du fabricant ; elles ne remplacent pas un avis médical. Les produits OlyLife ne sont pas des dispositifs médicaux. Water Life High Tech est une association indépendante de la société OlyLife.</p>';
+  var opt = { to: c.email, subject: 'Votre questionnaire avant l\'essai — ' + essaiNoms_(e), htmlBody: avMailShell_('🌿 Votre essai en toute sérénité', essaiNoms_(e), '#126A3C', corps), name: (e.par || 'Water Life High Tech') + ' · Water Life High Tech' };
+  var pe = emailDe_(db, e.par); if (pe) opt.replyTo = pe;
+  if (s.sig) { try { opt.inlineImages = { essaisig: Utilities.newBlob(Utilities.base64Decode(s.sig.split(',')[1]), 'image/png', 'signature.png') }; } catch (x) { opt.htmlBody = opt.htmlBody.replace(/<img src="cid:essaisig"[^>]*>/, ''); } }
+  try { MailApp.sendEmail(opt); } catch (x) { Logger.log('essai copie : ' + x); }
+}
+function handleEssai_(db, req, op) {
+  var f = essaiByTok_(db, req.t);
+  if (!f) return out_({ ok: false, error: 'lien' });
+  var c = f.c, e = f.e;
+  var cache = CacheService.getScriptCache(), ck = 'ess_' + String(req.t).slice(0, 24), n = parseInt(cache.get(ck) || '0', 10) + 1; cache.put(ck, String(n), 3600);
+  if (n > 60) return out_({ ok: false, error: 'trop' });
+  if (op === 'essaiInfo') { if (!e.ouvertLe) { e.ouvertLe = now_(); saveDB_(db); } return out_(essaiPayload_(db, c, e)); }
+  var rep = req.reponse === 'doute' ? 'doute' : req.reponse === 'aucune' ? 'aucune' : '';
+  if (!rep) return out_({ ok: false, error: 'reponse' });
+  var ua = essaiTxt_(req.ua, 160), qui = ((c.prenom || '') + ' ' + (c.nom || '')).trim();
+  // ── déjà validé : reconfirmation avant une nouvelle séance ──
+  if (e.signe && e.signe.reponse === 'aucune' && req.reconf) {
+    e.reconf = e.reconf || []; e.reconf.push({ le: now_(), reponse: rep, ua: ua });
+    if (rep === 'aucune') essaiJrn_(c, '🔁 Précautions reconfirmées avant une nouvelle séance d\'essai (' + essaiNoms_(e) + ') — rien n\'a changé');
+    else { essaiJrn_(c, '⚠️ ' + qui + ' signale que sa situation a changé avant une nouvelle séance (' + essaiNoms_(e) + ') : essai à suspendre, avis médical conseillé.'); essaiNotif_(db, c, e, '⚠️ Essai à suspendre — ' + qui, 'Sa situation a changé depuis le questionnaire (' + essaiNoms_(e) + ')'); }
+    saveDB_(db); return out_(essaiPayload_(db, c, e));
+  }
+  if (e.signe && e.signe.reponse === 'aucune') return out_({ ok: false, error: 'deja' });
+  var nom = essaiTxt_(req.nom, 80).trim();
+  if (rep === 'doute') {
+    if (e.signe) { e.hist = e.hist || []; e.hist.push(e.signe); }
+    e.signe = { le: now_(), nom: nom || qui, reponse: 'doute', ua: ua };
+    essaiJrn_(c, '⚠️ ' + qui + ' a indiqué qu\'une des situations listées pourrait la concerner, ou a un doute (' + essaiNoms_(e) + ') : essai à reporter, avis médical conseillé. Aucun détail n\'est demandé ni enregistré.');
+    saveDB_(db);
+    essaiNotif_(db, c, e, '⚠️ Essai à reporter — ' + qui, 'Une situation pourrait la concerner (' + essaiNoms_(e) + '). Avis médical conseillé avant l\'essai.');
+    return out_(essaiPayload_(db, c, e));
+  }
+  var cs = req.cases || {}, cases = {};
+  for (var i = 0; i < ESSAI_CASES.length; i++) { if (cs[ESSAI_CASES[i]] !== true) return out_({ ok: false, error: 'cases' }); cases[ESSAI_CASES[i]] = true; }
+  if (nom.length < 3) return out_({ ok: false, error: 'nom' });
+  var sig = String(req.sig || '');
+  if (e.sig && (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(sig) || sig.length < 400 || sig.length > 120000)) return out_({ ok: false, error: 'signature' });
+  if (!e.sig) sig = '';
+  if (e.signe) { e.hist = e.hist || []; e.hist.push(e.signe); }
+  e.signe = { le: now_(), nom: nom, reponse: 'aucune', cases: cases, sig: sig, ua: ua };
+  essaiJrn_(c, '✅ Questionnaire de précautions validé avant l\'essai (' + essaiNoms_(e) + ') par ' + nom + (sig ? ', avec signature' : ', cases cochées') + (c.email ? ' — copie envoyée par e-mail' : ''));
+  saveDB_(db);
+  essaiCopie_(db, c, e);
+  essaiNotif_(db, c, e, '✅ Questionnaire d\'essai validé — ' + qui, essaiNoms_(e) + (sig ? ' · signé' : ' · cases cochées'));
+  return out_(essaiPayload_(db, c, e));
 }
 // ═══════════════════════════════════════════════════════════════════
 // OUTILS DE DIAGNOSTIC ET DE RÉCUPÉRATION DE LA BASE (intégrés en v3.63)

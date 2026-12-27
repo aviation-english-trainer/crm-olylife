@@ -2857,7 +2857,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.00 · 23/12';
+var APP_VERSION='v4.01 · 27/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -4124,6 +4124,10 @@ function computeActions(){
         if(diff!==null&&diff<=0)items.push({c:c,key:'proto_'+pa.id+'_'+st[1],type:'Fiche conseils',label:'🧭 Point J+'+st[0]+' — '+pr.titre,diff:diff,msg:protoSuiviMsg(c,pr,st[0]),tel:c.tel});
       });
     });
+    // v4.01 — questionnaire d'essai : relance s'il n'est pas rempli après 2 jours ; alerte si une situation est signalée
+    if(!c._ck)(c.essaisCI||[]).forEach(function(e){if(!e||!e.tok)return;var st=essaiEtat(e),kk='essai_'+e.tok;if(c.actions&&c.actions[kk]&&c.actions[kk].done)return;
+      if(st.k==='attente'){var d=diffD(addD(String(e.creeLe||'').slice(0,10),2));if(d!==null&&d<=0)items.push({c:c,key:kk,type:'Essai',label:'🧪 Questionnaire d\'essai pas encore validé — '+essaiNoms(e),diff:d,msg:essaiMsg(c,e,false),tel:c.tel});}
+      else if(st.k==='doute'||st.k==='change')items.push({c:c,key:kk,type:'Essai',label:'⚠️ Essai à reporter ('+essaiNoms(e)+') : une situation pourrait la concerner — avis médical conseillé',diff:0,msg:'Bonjour '+prenom1(c)+' 🌿\n\nMerci pour votre franchise. Prenez le temps d\'en parler avec votre médecin ; dès que vous avez son accord, il vous suffit de rouvrir le lien pour valider le questionnaire :\n👉 '+essaiUrl(e)+'\n\nJe reste à votre écoute.\n'+(PARTNER_NOM()||''),tel:c.tel});});
     if(c._ck)return;
     (c.offres||[]).forEach(function(o){
       var st=offreStatut(c,o);if(st!=='envoyee'&&st!=='vue')return;var last=(o.envois&&o.envois.length?o.envois[o.envois.length-1].ts:o.le)||o.le;var d=Math.floor((Date.now()-new Date(last).getTime())/864e5);
@@ -4226,7 +4230,7 @@ function oAct(){
     if(a.key==='bienvenue'){var KL=kitLinks(a.c);extraBtn='<div class="brow"><button type="button" class="ob" style="background:var(--blp);color:var(--bl);border:none" onclick="oKitMail(\''+a.c.id+'\''+ckArg(a.c)+')">✉️ E-mail de bienvenue'+(a.c.email?'':' (pas d\'adresse)')+'</button>'+(KL.lienKit?'<a class="ob bgh" href="'+esc(KL.lienKit)+'" target="_blank" rel="noopener">🧭 Page du kit</a>':'')+'</div>';}
     return'<div class="oacc '+cls+'">'
       +'<div class="oacc-hd" onclick="oAccTog(\''+uid+'\')">'
-        +'<span class="obdg '+(a.type==='Relance'?'bbl':a.type==='Logistique'?'brd':a.type==='Installation'?'baq':a.type==='Précautions'?'bpu':a.type==='Fiche conseils'?'bgr':a.type==='Bienvenue'?'bor':a.type==='Offre'?'bgo':'bgo')+'">'+a.type+'</span>'
+        +'<span class="obdg '+(a.type==='Relance'?'bbl':a.type==='Logistique'?'brd':a.type==='Installation'?'baq':a.type==='Précautions'?'bpu':a.type==='Essai'?'bor':a.type==='Fiche conseils'?'bgr':a.type==='Bienvenue'?'bor':a.type==='Offre'?'bgo':'bgo')+'">'+a.type+'</span>'
         +'<div class="oacc-info"><div class="oacc-name">'+a.c.nom+' '+a.c.prenom+(a.c._ck?' <span class="obdg bpu">🧬 '+esc(a.c.memberIdOlyLife||a.c.cpt)+'</span>':'')+' '+jBdg(a.c)+resBdg(a.c,true)+'</div><div class="oacc-sub"><span class="st-chip todo" style="margin:0 6px 0 0">🔴 À faire</span>'+a.label+' — <span style="'+lateCol+';font-weight:700">'+lateTxt+'</span></div></div>'
         +'<span class="oacc-arr" id="aca-'+uid+'">▼</span>'
       +'</div>'
@@ -6403,7 +6407,7 @@ function oOpenF(id){
       +'<div class="om-av" title="Photo du contact" onclick="oContactPhoto(\''+id+'\')" style="width:52px;height:52px;border-radius:50%;background:var(--goldp);color:var(--gold);font-family:Cormorant Garamond,serif;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">'+cAv(c)+'<span class="cam">📷</span></div>'
       +'<div style="min-width:0"><div style="font-family:Cormorant Garamond,serif;font-size:18px;font-weight:700;color:var(--tx)">'+c.nom+' '+c.prenom+'</div>'
       +'<div style="font-size:11px;color:var(--t3);margin-top:2px">'+(c.pays||'')+(c.ville?' · '+c.ville:'')+(c.memberIdOlyLife?' · '+esc(c.memberIdOlyLife):'')+(function(){var f=c.foyer&&OC.find(function(x){return x.id===c.foyer;});return f?' · 🏠 même foyer que <a style="color:var(--aqua);cursor:pointer" onclick="oOpenF(\''+f.id+'\')">'+esc((f.prenom||'')+' '+(f.nom||''))+'</a>':'';})()+(c.refere?' · 🤝 parrain : <b style="color:var(--t2)">'+esc(c.refere)+'</b>':'')+(c.achatsUSD?' · 💵 '+esc(String(c.achatsUSD))+' USD d\'achats':'')+'</div>'
-      +'<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">'+jBdg(c)+resBdg(c)+eBdg(c.etape)+' '+qBdg(c.qualification)+rangBdg(c)+(c.essaiOk?'<span class="obdg baq">🗺️ '+essaiLbl(c)+'</span>':'')+'</div></div>'
+      +'<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">'+jBdg(c)+resBdg(c)+eBdg(c.etape)+' '+qBdg(c.qualification)+rangBdg(c)+(c.essaiOk?'<span class="obdg baq">🗺️ '+essaiLbl(c)+'</span>':'')+essaiBdg(c)+'</div></div>'
     +'</div>'
     +'<div class="om-quick">'
       +(num?'<a class="ob bwa" href="https://wa.me/'+num+'" target="_blank" rel="noopener">💬 WhatsApp</a>':'')
@@ -6411,8 +6415,10 @@ function oOpenF(id){
       +(c.email?'<a class="ob bem" href="mailto:'+esc(c.email)+'" onclick="event.preventDefault();oMailFiche(\''+c.id+'\')">✉️ Email</a>':'')
       +'<button class="ob baqua" onclick="oCalOpen(\''+id+'\')">📅 RDV</button>'
       +visioBtns(id)
+      +'<button class="ob bgh" onclick="oEssaiPrep(\''+id+'\')" title="Questionnaire de précautions avant un essai">🧪 Essai</button>'
     +'</div>'
     +'<div id="fc-cockpit"></div>'
+    +essaiBox(c)
     +inscrBox(c)
     +resBox(c)
     +'<div class="od-section"><div class="od-sec-ttl">Suivi du contact</div><div style="padding:12px 16px">'
@@ -10330,9 +10336,95 @@ function zoneApply(fit){
   res.innerHTML=h;
   if(fit)MAP.fitBounds(cer.getBounds(),{padding:[18,18]});
 }
+// ── v4.01 — Questionnaire de précautions avant un essai (page publique essai.html) ──
+// La liste envoyée est figée dans la fiche (c.essaisCI[]) : c'est celle que la personne a lue. On ne lui demande jamais quelle situation la concerne.
+var ESSAI_P90=['Personnes souffrant de maladie cardiaque.','Femmes enceintes et nourrissons.','Personnes présentant des complications pulmonaires.','Personnes ayant une conscience altérée.','Personnes dont la température corporelle dépasse 37 °C.','Personnes utilisant un équipement de maintien des fonctions vitales, tel qu\'une machine cœur-poumon.','Personnes ayant tendance aux saignements, comme des saignements internes ou menstruels.','Personnes atteintes d\'une maladie vasculaire occlusive, d\'une phlébite ou d\'autres maladies pouvant réduire fortement la sensibilité.','Personnes portant des dispositifs médicaux implantés ou des stimulateurs cardiaques, ou ayant d\'autres maladies mentales graves.'];
+var ESSAI_APPS=[
+ {k:'p90plus',nom:'THz Tera-P90+',em:'🦶',prec:'p90',rx:/p90\s*(\+|plus)/i,src:'Manuel OlyLife THz Tera-P90+, § 1.4 « Utilisateurs interdits »'},
+ {k:'p90',nom:'THz Tera-P90',em:'🦶',ci:ESSAI_P90,rx:/p90(?!\s*(\+|plus))|tera/i,src:'Manuel OlyLife THz Tera-P90, § 7 « Précautions »'},
+ {k:'galaxy',nom:'Galaxy G-One',em:'👁',prec:'galaxy',rx:/galaxy|g-?one/i},
+ {k:'shaken',nom:'Shaken Massager SK-M3',em:'💫',prec:'shaken',rx:/shaken|ceinture|sk-?m3/i},
+ {k:'revitaluxe',nom:'Revitaluxe & Frost Age',em:'✨',prec:'revitaluxe',rx:/revitaluxe|frost/i},
+ {k:'wand',nom:'Vitality Wand',em:'🌬',prec:'wand',rx:/wand/i,av:['Personnes (enfants compris) aux capacités réduites ou sans expérience : uniquement sous surveillance ou après instructions.']},
+ {k:'bama',nom:'A9 Smart Anion BamaAir',em:'🌿',prec:'bama',rx:/bama|a9/i,av:['Enfants de 8 ans et plus et personnes aux capacités réduites : uniquement sous surveillance ou après instructions.','Ne pas toucher les brosses ioniques (risque de choc électrique).']}
+];
+function essaiLignes(x){return String(x||'').split(/\n|\s·\s/).map(function(s){return s.replace(/^[•\-–\s]+/,'').trim();}).filter(function(s){return s&&!/^Le manuel interdit/i.test(s)&&!/^Avertissement du manuel/i.test(s);});}
+function essaiApp(k){var d=ESSAI_APPS.find(function(a){return a.k===k;});if(!d)return null;
+  var ci=d.ci?d.ci.slice():(d.prec?essaiLignes(precText(d.prec,'interdits')):[]),av=d.av?d.av.slice():(d.prec?essaiLignes(precText(d.prec,'prudence')):[]);
+  var src=d.src||((PREC_DB[d.prec]&&PREC_DB[d.prec].source)||'').split(' · ')[0];return{k:d.k,nom:d.nom,ci:ci,av:av,src:src};}
+function essaiKeysDe(produits){var ks=[];(produits||[]).forEach(function(pn){ESSAI_APPS.some(function(a){if(a.rx.test(String(pn))){if(ks.indexOf(a.k)<0)ks.push(a.k);return true;}return false;});});return ks;}
+function essaiUrl(e){return SITE_URL+'essai.html?t='+encodeURIComponent(e.tok);}
+function essaiNoms(e){return(e.apps||[]).map(function(a){return a.nom;}).join(', ');}
+function essaiEtat(e){var s=e&&e.signe,rc=e&&(e.reconf||[]).slice(-1)[0];
+  if(s&&s.reponse==='aucune'&&rc&&rc.reponse==='doute')return{k:'change',ic:'⚠️',cls:'bor',t:'Situation changée le '+fD(String(rc.le).slice(0,10))+' : séances à suspendre, avis médical conseillé'};
+  if(s&&s.reponse==='aucune')return{k:'ok',ic:'✅',cls:'bgr',t:'Validé le '+fD(String(s.le).slice(0,10))+' par '+(s.nom||'')+(s.avecSig||s.sig?' · signé':' · cases cochées')+((e.reconf||[]).length?' · reconfirmé '+e.reconf.length+' fois':'')};
+  if(s&&s.reponse==='doute')return{k:'doute',ic:'⚠️',cls:'bor',t:'Une situation pourrait la concerner (le '+fD(String(s.le).slice(0,10))+') : essai à reporter, avis médical conseillé'};
+  return{k:'attente',ic:'⏳',cls:'bbl',t:e&&e.ouvertLe?'Ouvert le '+fD(String(e.ouvertLe).slice(0,10))+', pas encore validé':'Envoyé le '+fD(String((e&&e.creeLe)||'').slice(0,10))+', pas encore ouvert'};}
+function essaiDernier(c){var L=(c&&c.essaisCI)||[];return L.length?L[L.length-1]:null;}
+function essaiBdg(c){var e=essaiDernier(c);if(!e)return'';var s=essaiEtat(e);return'<span class="obdg '+s.cls+'" title="Questionnaire d\'essai : '+esc(s.t)+'">🧪 '+s.ic+'</span>';}
+function essaiBox(c){
+  var L=((c&&c.essaisCI)||[]).slice().reverse();if(!L.length)return'';
+  return'<div class="ocard" style="padding:12px 14px;margin:10px 0"><div style="font-size:13px;font-weight:700;color:var(--gold);margin-bottom:6px">🧪 Questionnaire avant l\'essai</div>'
+    +L.map(function(e){var s=essaiEtat(e),q='\''+c.id+'\',\''+esc(e.tok)+'\'';
+      return'<div style="border-top:1px solid var(--bd);padding:8px 0;font-size:12.5px;line-height:1.5"><b>'+esc(essaiNoms(e))+'</b>'+(e.hote?' <span class="t-muted">· chez '+esc(e.hote)+'</span>':'')+'<br><span class="obdg '+s.cls+'">'+s.ic+' '+esc(s.t)+'</span>'
+        +'<div class="t-muted" style="font-size:11.5px;margin-top:2px">Envoyé par '+esc(e.par||'')+' le '+fD(String(e.creeLe||'').slice(0,10))+(e.sig?' · signature demandée':' · cases à cocher seules')+'</div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ob bgh bsm" onclick="oEssaiRenvoi('+q+')">📤 '+(s.k==='ok'?'Lien de reconfirmation':'Renvoyer')+'</button><button class="ob bgh bsm" onclick="copyTxt(\''+esc(essaiUrl(e))+'\')">🔗 Copier le lien</button><button class="ob bgh bsm" onclick="oEssaiQr('+q+')">▦ QR code</button>'+(canEditContact(c)||e.parId===(USER&&USER.id)?'<button class="ob bgh bsm" style="color:#B23A3A" onclick="oEssaiSuppr('+q+')">🗑</button>':'')+'</div></div>';}).join('')
+    +(essaiEtat(L[0]).k!=='ok'?'<div style="font-size:11.5px;color:#9A6B12;background:#FFF7E0;border-radius:8px;padding:6px 8px;margin-top:4px">⚠️ Un essai reste possible sans questionnaire validé, mais l\'information sur les précautions ne sera pas attestée.</div>':'')+'</div>';
+}
+function essaiMsg(c,e,reconf){var tu=!!(c.registre&&c.registre!=='pro'),v=function(a,b){return tu?b:a;},pr=prenom1(c);
+  return'Bonjour'+(pr?' '+pr:'')+' 🌿\n\n'+(reconf
+    ?'Avant '+v('votre','ta')+' prochaine séance avec '+essaiNoms(e)+', '+v('pouvez-vous','peux-tu')+' confirmer en un geste que rien n\'a changé pour '+v('vous','toi')+' ?'
+    :'Avant '+v('votre','ton')+' essai ('+essaiNoms(e)+'), je '+v('vous','t\'')+(tu?'':' ')+'invite à prendre une minute pour lire les précautions indiquées par le fabricant et valider '+v('votre','ton')+' questionnaire. C\'est une précaution que nous prenons avec chaque personne.')
+    +'\n👉 '+essaiUrl(e)+'\n\n'+(reconf?'Merci, et bonne séance !':'À très vite pour '+v('votre','ton')+' essai !')+'\n'+(PARTNER_NOM()||'');}
+function essaiEnvoyer(c,e,reconf){var num=String(c.tel||'').replace(/\D/g,'');oSendSheet('https://wa.me/'+num+'?text='+encodeURIComponent(essaiMsg(c,e,reconf)));}
+function oEssaiPrep(cid,hoteId){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;
+  var h=hoteId?(essaiContacts().find(function(x){return x.id===hoteId;})||null):null,pre=h?essaiKeysDe(h.produits):essaiKeysDe(c.produits);
+  var old=document.getElementById('oessai');if(old)old.remove();
+  var m=document.createElement('div');m.id='oessai';m.style.cssText='position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center';m.onclick=function(ev){if(ev.target===m)m.remove();};
+  var hotes=essaiContacts().filter(function(x){return x.id!==cid;});
+  m.innerHTML='<div style="background:var(--bg,#fff);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 22px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🧪 Préparer un essai</b><button class="ob bgh bsm" onclick="document.getElementById(\'oessai\').remove()">✕</button></div>'
+    +'<div style="font-size:13px;color:var(--t2);margin:4px 0 10px">Pour <b>'+esc(((c.prenom||'')+' '+(c.nom||'')).trim())+'</b> : un lien vers les précautions du fabricant, à lire et valider avant l\'essai.</div>'
+    +'<div style="font-size:12.5px;font-weight:700;margin-bottom:4px">Appareil(s) essayé(s)</div>'
+    +ESSAI_APPS.map(function(a){return'<label class="ochk-row" style="margin:2px 0"><input type="checkbox" class="es-app" value="'+a.k+'" '+(pre.indexOf(a.k)>=0?'checked':'')+'><span>'+a.em+' '+esc(a.nom)+'</span></label>';}).join('')
+    +'<div style="font-size:12.5px;font-weight:700;margin:12px 0 4px">Chez qui ? <span class="t-muted" style="font-weight:400">(facultatif)</span></div>'
+    +'<input class="ofc" id="es-hote" list="es-hotes" placeholder="Nom de la personne qui prête l\'appareil" value="'+esc(h?((h.prenom||'')+' '+(h.nom||'')).trim():'')+'" style="width:100%"><datalist id="es-hotes">'+hotes.map(function(x){return'<option value="'+esc(((x.prenom||'')+' '+(x.nom||'')).trim())+'">';}).join('')+'</datalist>'
+    +'<label class="ochk-row" style="margin-top:12px;background:#FFF7E0;border-radius:10px;padding:8px 10px"><input type="checkbox" id="es-sig" checked><span>✍️ <b>Demander aussi une signature au doigt</b> (en plus des cases à cocher)</span></label>'
+    +'<div style="font-size:11.5px;color:var(--t3);margin-top:6px">La personne lit la liste, puis répond « aucune situation ne me concerne » ou « j\'ai un doute ». On ne lui demande jamais laquelle : aucune donnée de santé n\'est enregistrée.</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="ob bgold" style="flex:1" onclick="oEssaiCreer(\''+cid+'\',\'msg\')">📤 Envoyer par message</button><button class="ob bgh" onclick="oEssaiCreer(\''+cid+'\',\'qr\')">▦ QR code sur place</button><button class="ob bgh" onclick="oEssaiCreer(\''+cid+'\',\'copie\')">🔗 Copier le lien</button></div></div>';
+  document.body.appendChild(m);
+}
+function oEssaiCreer(cid,mode){
+  var c=OC.find(function(x){return x.id===cid;});if(!c)return;
+  var ks=[].slice.call(document.querySelectorAll('#oessai .es-app:checked')).map(function(i){return i.value;});
+  if(!ks.length){oT('Cochez au moins un appareil','w');return;}
+  var e={tok:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6),creeLe:new Date().toISOString(),par:PARTNER_NOM(),parId:USER&&USER.id,hote:(document.getElementById('es-hote').value||'').trim().slice(0,80),sig:document.getElementById('es-sig').checked,apps:ks.map(essaiApp).filter(Boolean)};
+  c.essaisCI=(c.essaisCI||[]).concat([e]);
+  jrnAdd(c,'note','🧪 Questionnaire de précautions préparé avant l\'essai ('+essaiNoms(e)+')'+(e.hote?' chez '+e.hote:'')+(e.sig?' — signature demandée':' — cases à cocher'));
+  oPush([c]);oSaveCache();document.getElementById('oessai').remove();
+  if(mode==='qr')oEssaiQr(cid,e.tok);else if(mode==='copie'){copyTxt(essaiUrl(e));oT('🔗 Lien copié','s');}else essaiEnvoyer(c,e,false);
+  try{if(document.getElementById('omo'))oOpenF(cid);}catch(x){}
+}
+function essaiTrouve(cid,tok){var c=OC.find(function(x){return x.id===cid;});var e=c&&(c.essaisCI||[]).find(function(x){return x.tok===tok;});return{c:c,e:e};}
+function oEssaiRenvoi(cid,tok){var f=essaiTrouve(cid,tok);if(!f.e)return;essaiEnvoyer(f.c,f.e,essaiEtat(f.e).k==='ok');}
+function oEssaiQr(cid,tok){var f=essaiTrouve(cid,tok);if(!f.e)return;qrModal('🧪 Questionnaire avant l\'essai — '+((f.c.prenom||'')+' '+(f.c.nom||'')).trim(),essaiUrl(f.e),essaiNoms(f.e),'essai');}
+function oEssaiSuppr(cid,tok){var f=essaiTrouve(cid,tok);if(!f.e)return;if(!confirm('Supprimer ce questionnaire d\'essai'+(f.e.signe?' (déjà rempli)':'')+' ?'))return;
+  f.c.essaisCI=(f.c.essaisCI||[]).filter(function(x){return x.tok!==tok;});f.c.essaisDel=(f.c.essaisDel||[]).concat([tok]).slice(-50);jrnAdd(f.c,'note','🗑 Questionnaire d\'essai supprimé ('+essaiNoms(f.e)+')');oPush([f.c]);oSaveCache();oOpenF(cid);}
+// Depuis la carte : choisir le contact qui va essayer l'appareil de cet hôte
+function oEssaiPick(hoteId){
+  var h=essaiContacts().find(function(x){return x.id===hoteId;});
+  var L=OC.filter(function(x){return x.id!==hoteId&&!x._ck;}).sort(function(a,b){return String(a.nom||'').localeCompare(String(b.nom||''));});
+  var old=document.getElementById('oessai');if(old)old.remove();
+  var m=document.createElement('div');m.id='oessai';m.style.cssText='position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center';m.onclick=function(ev){if(ev.target===m)m.remove();};
+  m.innerHTML='<div style="background:var(--bg,#fff);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px 22px"><b style="font-size:16px">🧪 Qui va essayer'+(h?' chez '+esc(((h.prenom||'')+' '+(h.nom||'')).trim()):'')+' ?</b>'
+    +'<select class="ofc" id="es-pick" style="width:100%;margin-top:10px"><option value="">— Choisir un contact —</option>'+L.map(function(x){return'<option value="'+x.id+'">'+esc(((x.nom||'')+' '+(x.prenom||'')).trim()+(x.ville?' · '+x.ville:''))+'</option>';}).join('')+'</select>'
+    +'<button class="ob bgold" style="width:100%;margin-top:12px" onclick="var v=document.getElementById(\'es-pick\').value;if(!v){oT(\'Choisissez un contact\',\'w\');return;}oEssaiPrep(v,\''+hoteId+'\')">Continuer</button></div>';
+  document.body.appendChild(m);
+}
 function mapMiseEnRelationMsg(c){
   var apps=(c.produits&&c.produits.length?c.produits.join(', '):'appareil OlyLife');
-  return'Bonjour '+(c.prenom||'')+' 🌿\n\nC\'est '+(PARTNER_NOM()||'l\'équipe WLHT')+' ('+roleLabel(ROLE())+' Water Life High Tech). Merci encore d\'avoir accepté de faire découvrir votre '+apps+' !\n\nJ\'accompagne une personne proche de chez vous qui aimerait essayer l\'appareil avant de se décider. Êtes-vous d\'accord pour que je vous mette en contact ? Je vous transmets ses coordonnées dès votre accord.\n\nMerci beaucoup 🙏\n'+(PARTNER_NOM()||'')+' — Water Life High Tech';
+  return'Bonjour '+(c.prenom||'')+' 🌿\n\nC\'est '+(PARTNER_NOM()||'l\'équipe WLHT')+' ('+roleLabel(ROLE())+' Water Life High Tech). Merci encore d\'avoir accepté de faire découvrir votre '+apps+' !\n\nJ\'accompagne une personne proche de chez vous qui aimerait essayer l\'appareil avant de se décider. Êtes-vous d\'accord pour que je vous mette en contact ? Je vous transmets ses coordonnées dès votre accord.\n\nAvant l\'essai, cette personne lira et validera les précautions d\'usage du fabricant ; je vous confirme dès que c\'est fait.\n\nMerci beaucoup 🙏\n'+(PARTNER_NOM()||'')+' — Water Life High Tech';
 }
 function oMapWA(id){var c=OC.find(function(x){return x.id===id;});if(!c||!c.tel)return;window.open(mkWA(c.tel,mapMiseEnRelationMsg(c)),'_blank');}
 function oCarte(){
@@ -10367,7 +10459,7 @@ function oCarte(){
             +(exCan()?'<button class="ob bgh" style="margin-top:6px" onclick="oExOpen(\''+c.id+'\')">✏️ Modifier</button>':''))
           :c._ext
           ?'<div style="font-size:12px;margin-top:6px">Suivi par <b>'+esc(gest.join(', ')||'l\'équipe WLHT')+'</b> — passez par '+(gest.length>1?'eux':'lui')+' pour la mise en relation.</div>'+gest.map(function(n){var u=USERS.find(function(x){return x.nom===n;})||((USER&&USER.nom===n)?USER:null);var t=u&&u.tel?String(u.tel).replace(/\D/g,''):'';return t?'<a class="ob bwa" style="margin-top:6px;text-decoration:none;display:block;text-align:center" href="'+mkWA(t,'Bonjour '+n.split(' ')[0]+' 🌿 '+(PARTNER_NOM()||'')+' ici. J\'accompagne une personne près de '+(c.ville||'chez '+c.prenom)+' : pourrais-tu organiser un essai de l\'appareil de '+(c.prenom||c.nom)+' ? Merci !')+'" target="_blank" rel="noopener">💬 Écrire à '+esc(n.split(' ')[0])+'</a>':'';}).join('')
-          :(c.tel?'<button class="ob bwa" onclick="oMapWA(\''+c.id+'\')">💬 Demander une mise en relation</button>':'')+'<button class="ob bgh" style="margin-top:6px" onclick="oOpenF(\''+c.id+'\')">Ouvrir la fiche</button>');
+          :(c.tel?'<button class="ob bwa" onclick="oMapWA(\''+c.id+'\')">💬 Demander une mise en relation</button>':'')+'<button class="ob bgh" style="margin-top:6px" onclick="oEssaiPick(\''+c.id+'\')">🧪 Préparer l\'essai d\'un contact</button><button class="ob bgh" style="margin-top:6px" onclick="oOpenF(\''+c.id+'\')">Ouvrir la fiche</button>');
       var m=L.marker([c.geo.lat,c.geo.lng],{icon:L.divIcon({className:'map-pin',html:'<span>'+(c._hors?'🤝':'📍')+'</span>',iconSize:[34,34],iconAnchor:[17,32],popupAnchor:[0,-30]})}).addTo(MAP).bindPopup(html);
       m._c=c;MAP_MK.push(m);pts.push([c.geo.lat,c.geo.lng]);
     });
@@ -13415,15 +13507,15 @@ function qrSvg(url){try{if(typeof qrcode!=='function')return'';var q=qrcode(0,'M
 var QR_KIND='ins';
 function oMyQrDec(){var u=decouverteUrl();if(!u){oT('Script Google à mettre à jour (v3.9+) — pas encore de lien personnel','e');return;}qrModal('🌱 Mon lien découverte',u,USER.nom,'dec');}
 function qrModal(title,url,who,kind){
-  QR_KIND=kind||'ins';var isDec=QR_KIND==='dec';
+  QR_KIND=kind||'ins';var isDec=QR_KIND==='dec',isEs=QR_KIND==='essai';
   var modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';modal.onclick=function(e){if(e.target===modal)modal.remove();};
   var svg=qrSvg(url);
-  modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;max-width:380px;width:100%;text-align:center"><div style="font-weight:700;margin-bottom:4px">'+esc(title)+'</div><div style="font-size:12px;color:var(--t2);margin-bottom:10px">'+(isDec?'Les personnes qui le scannent indiquent leur prénom, leur WhatsApp et ce qui les intéresse (1 minute) ; la demande arrive dans « Demandes reçues », rattachée à '+esc(who)+', et vous leur envoyez les bonnes pages en un clic.':'Les personnes qui le scannent remplissent le formulaire d\'inscription OlyLife ; leur demande arrive dans « Demandes reçues », rattachée à '+esc(who)+'.')+'</div>'
+  modal.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;max-width:380px;width:100%;text-align:center"><div style="font-weight:700;margin-bottom:4px">'+esc(title)+'</div><div style="font-size:12px;color:var(--t2);margin-bottom:10px">'+(isEs?'La personne scanne ce code avec son téléphone, lit les précautions du fabricant et valide son questionnaire avant l\'essai.':isDec?'Les personnes qui le scannent indiquent leur prénom, leur WhatsApp et ce qui les intéresse (1 minute) ; la demande arrive dans « Demandes reçues », rattachée à '+esc(who)+', et vous leur envoyez les bonnes pages en un clic.':'Les personnes qui le scannent remplissent le formulaire d\'inscription OlyLife ; leur demande arrive dans « Demandes reçues », rattachée à '+esc(who)+'.')+'</div>'
     +'<div class="qr-box" id="qr-box">'+(svg||'<div style="font-size:12px;color:var(--t3);padding:20px">QR indisponible hors ligne — le lien ci-dessous fonctionne.</div>')+'<div class="qr-link">'+esc(url)+'</div></div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="ob bgold" style="flex:1;min-height:42px" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+esc(url)+'\').then(function(){oT(\'Lien copié\',\'s\')})">📋 Copier le lien</button>'
-    +(navigator.share?'<button class="ob bgh" style="flex:1;min-height:42px" onclick="navigator.share({title:\''+(isDec?'Découvrir OlyLife':'Inscription OlyLife')+'\',text:\''+(isDec?'Découvrir OlyLife — Water Life High Tech':'Formulaire d\\\'inscription OlyLife — Water Life High Tech')+'\',url:\''+esc(url)+'\'}).catch(function(){})">📤 Partager</button>':'')
+    +(navigator.share?'<button class="ob bgh" style="flex:1;min-height:42px" onclick="navigator.share({title:\''+(isEs?'Avant votre essai':isDec?'Découvrir OlyLife':'Inscription OlyLife')+'\',text:\''+(isEs?'Précautions à lire avant votre essai — Water Life High Tech':isDec?'Découvrir OlyLife — Water Life High Tech':'Formulaire d\\\'inscription OlyLife — Water Life High Tech')+'\',url:\''+esc(url)+'\'}).catch(function(){})">📤 Partager</button>':'')
     +(svg?'<button class="ob bgh" style="flex:1;min-height:42px" onclick="qrDownload(\''+esc(who)+'\')">⬇️ Image PNG</button>':'')
-    +'<a class="ob bwa" style="flex:1;min-height:42px;text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent(isDec?msgDecLien(null):'Bonjour 🌿 Voici le formulaire pour préparer votre inscription OlyLife (2 minutes, sur votre téléphone) : '+url)+'">💬 Envoyer</a></div>'
+    +'<a class="ob bwa" style="flex:1;min-height:42px;text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent(isEs?'Bonjour 🌿 Avant votre essai, voici les précautions du fabricant à lire et valider (1 minute) : '+url:isDec?msgDecLien(null):'Bonjour 🌿 Voici le formulaire pour préparer votre inscription OlyLife (2 minutes, sur votre téléphone) : '+url)+'">💬 Envoyer</a></div>'
     +'<button class="ob bgh bfull" style="margin-top:8px" onclick="this.closest(\'div[style*=fixed]\').remove()">Fermer</button></div>';
   document.body.appendChild(modal);
 }
