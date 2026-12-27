@@ -3602,7 +3602,8 @@ function essaiPayload_(db, c, e) {
   var u = usersByNoms_(db, [e.par])[0] || {}, s = e.signe || null, rc = (e.reconf || []).slice(-1)[0] || null;
   var ex = essaiExp_(db, e);   // v3.90 — coordonnées de la personne qui a envoyé le questionnaire (super-admin compris)
   return { ok: true, prenom: c.prenom || '', nom: c.nom || '', registre: c.registre || '', apps: essaiApps_(e), sig: !!e.sig, par: e.par || '', parTel: ex.tel || u.tel || '', parWa: String(ex.tel || u.tel || '').replace(/\D/g, ''), parMail: ex.mail, parPrenom: String(e.par || '').replace(/^Dr\.?\s+/i, '').split(/\s+/)[0], hote: e.hote || '', creeLe: e.creeLe || '',
-    signe: s ? { le: s.le, nom: s.nom, reponse: s.reponse, avecSig: !!s.sig, sigImg: s.sig || '', cases: s.cases || null } : null,   // v3.90 — signature renvoyée pour l'attestation imprimable (seul le détenteur du lien la voit) reconf: rc ? { le: rc.le, reponse: rc.reponse } : null, nbReconf: (e.reconf || []).length };
+    // v3.90 — signature renvoyée pour l'attestation imprimable (seul le détenteur du lien la voit)
+    signe: s ? { le: s.le, nom: s.nom, reponse: s.reponse, avecSig: !!s.sig, sigImg: s.sig || '', cases: s.cases || null } : null, reconf: rc ? { le: rc.le, reponse: rc.reponse } : null, nbReconf: (e.reconf || []).length };
 }
 function essaiNoms_(e) { return (e.apps || []).map(function (a) { return a.nom; }).join(', '); }
 function essaiExp_(db, e) {
