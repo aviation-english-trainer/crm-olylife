@@ -73,7 +73,36 @@ input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(18,106,
 .ct a{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:13px 10px;font-weight:700;font-size:15px;text-decoration:none;min-height:50px;border:1.5px solid var(--bd);background:#fff;color:var(--tx)}
 .ct a.wa{grid-column:1/-1;background:#25D366;border-color:#25D366;color:#fff;font-size:16px}
 .ct .pres{margin-top:12px;background:#fff;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;text-align:center}
-@media print{.noprint{display:none!important}body{background:#fff}.card{box-shadow:none;border-color:#ccc}.hd{background:#126A3C;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+#print{display:none}
+/* v4.04 — attestation imprimable (A4) : seule cette page sort à l'impression */
+@page{size:A4;margin:0}
+@media print{
+ html,body{background:#fff!important}
+ body>*:not(#print){display:none!important}
+ #print{display:block;padding:13mm 14mm 12mm;font-family:Outfit,Arial,sans-serif;color:#1d2b23;font-size:10pt;line-height:1.42;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pr-hd{display:flex;align-items:center;gap:12px;border-bottom:2.5px solid #126A3C;padding-bottom:8px}
+ .pr-hd img{width:38px;height:38px;border-radius:8px}
+ .pr-hd .t{flex:1}.pr-hd .t b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:19pt;color:#126A3C;line-height:1.1}
+ .pr-hd .t span{font-size:9pt;color:#5A6E61}
+ .pr-hd .ref{text-align:right;font-size:8.5pt;color:#5A6E61;line-height:1.5}
+ .pr-st{margin:10px 0 8px;padding:7px 12px;border-radius:8px;font-weight:700;font-size:10.5pt}
+ .pr-st.ok{background:#E8F5EC;color:#126A3C;border:1px solid #BFE0C9}.pr-st.dt{background:#FFF4D6;color:#7A5A10;border:1px solid #EAD9A6}
+ .pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:9.5pt;margin-bottom:8px}
+ .pr-grid div span{color:#5A6E61}
+ .pr-h{font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:13pt;color:#126A3C;margin:10px 0 4px;border-bottom:1px solid #D7E6DB;padding-bottom:2px}
+ .pr-app{break-inside:avoid;margin-bottom:6px}
+ .pr-app b{font-size:10pt}.pr-app .lb{font-size:8.5pt;color:#5A6E61;font-weight:600;margin-top:2px}
+ .pr-app ul{margin:2px 0 0;padding-left:15px;columns:2;column-gap:18px;font-size:8.8pt;line-height:1.35}
+ .pr-app li{break-inside:avoid;margin-bottom:1px}
+ .pr-app .src{font-size:7.5pt;color:#7F9186}
+ .pr-dec{list-style:none;padding:0;margin:4px 0;font-size:9.5pt}
+ .pr-dec li{padding:2px 0 2px 20px;position:relative}.pr-dec li:before{content:'☑';position:absolute;left:0;color:#126A3C;font-size:11pt;line-height:1.1}
+ .pr-sig{display:flex;gap:16px;align-items:stretch;margin-top:8px;break-inside:avoid}
+ .pr-sig .bx{flex:1;border:1px solid #C9D9CE;border-radius:8px;padding:8px 10px;min-height:28mm}
+ .pr-sig .bx .lb{font-size:8.5pt;color:#5A6E61}
+ .pr-sig img{display:block;max-height:26mm;max-width:100%;margin-top:4px}
+ .pr-ft{margin-top:10px;border-top:1px solid #D7E6DB;padding-top:6px;font-size:7.6pt;color:#7F9186;line-height:1.45}
+}
 </style>
 </head>
 <body>
@@ -114,7 +143,7 @@ input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(18,106,
         <button type="button" onclick="reconf('doute')">🤔 Ma situation a changé, ou j'ai un doute<small>Nous préférons attendre l'avis de votre médecin</small></button>
       </div>
       <div class="err" id="err-r"></div>
-      <button class="btn sec noprint" type="button" onclick="window.print()">🖨 Imprimer / enregistrer en PDF</button>
+      <button class="btn sec noprint" type="button" onclick="imprimer()">🖨 Imprimer / enregistrer en PDF</button>
     </div>
 
     <div class="card" id="c-q">
@@ -157,7 +186,7 @@ input:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(18,106,
       <h2 class="center" style="margin-top:8px" id="fin-t">C'est noté, merci !</h2>
       <p class="center" id="fin-p"></p>
       <div id="fin-contact" class="hide"></div>
-      <button class="btn sec noprint" type="button" onclick="window.print()">🖨 Imprimer / enregistrer en PDF</button>
+      <button class="btn sec noprint" type="button" onclick="imprimer()">🖨 Imprimer / enregistrer en PDF</button>
     </div>
   </div>
 
@@ -213,6 +242,27 @@ function contactHtml(){
   return'<div class="ct"><h3>Prévenez '+esc(pr)+' maintenant</h3><p style="margin:0;font-size:13.5px">'+esc(pr)+' a déjà reçu une alerte. Pour une réponse rapide, envoyez-lui aussi un message : il est déjà rédigé, sans aucun détail sur votre santé.</p>'
     +(b?'<div class="gr">'+b+'</div>':'')+'<div class="pres">👋 Vous êtes à côté de '+esc(pr)+' ? Montrez-lui simplement cet écran.</div></div>';
 }
+// v4.04 — attestation A4 : participant, appareils, précautions, déclaration, signature
+var SIGIMG='';
+var CASES_TXT={lu:'J\u2019ai lu les informations pour chaque appareil, et aucune de ces situations ne me concerne.',majeur:'Je suis majeur(e).',arret:'J\u2019arrêterai immédiatement et je préviendrai la personne qui m\u2019accueille si je ressens une sensation inhabituelle.',nonMedical:'Je sais que les produits OlyLife ne sont pas des dispositifs médicaux et que cet essai ne remplace pas un avis médical.',resp:'Je fais cet essai librement, sous ma propre responsabilité, et je préviendrai si ma situation change avant une séance.'};
+function prBuild(){if(!D)return;
+  var s=D&&D.signe,ok=s&&s.reponse==='aucune',rc=D&&D.reconf,img=SIGIMG||(s&&s.sigImg)||'',qui=((D.prenom||'')+' '+(D.nom||'')).trim();
+  var ul=function(l){return l&&l.length?'<ul>'+l.map(function(x){return'<li>'+esc(x)+'</li>';}).join('')+'</ul>':'';};
+  var h='<div class="pr-hd"><img src="icon-192.png" alt=""><div class="t"><b>Attestation d\u2019information avant essai</b><span>Précautions d\u2019usage indiquées par le fabricant — appareils de bien-être OlyLife</span></div><div class="ref">Réf. '+esc(String(T).slice(0,10).toUpperCase())+'<br>Éditée le '+esc(new Date().toLocaleDateString('fr-FR'))+'</div></div>'
+    +(s?'<div class="pr-st '+(ok?'ok':'dt')+'">'+(ok?'✅ Questionnaire validé le '+esc(fdt(s.le))+(rc&&rc.reponse==='aucune'?' · reconfirmé le '+esc(fdt(rc.le)):'')+(rc&&rc.reponse==='doute'?' · ⚠️ situation changée signalée le '+esc(fdt(rc.le)):''):'⚠️ La personne a indiqué le '+esc(fdt(s.le))+' qu\u2019une situation pourrait la concerner : essai reporté, avis médical conseillé')+'</div>':'<div class="pr-st dt">Questionnaire pas encore validé</div>')
+    +'<div class="pr-grid"><div><span>Participant(e) : </span><b>'+esc(s&&s.nom||qui)+'</b></div><div><span>Proposé par : </span><b>'+esc(D.par||'—')+'</b></div>'
+    +'<div><span>Appareil(s) : </span><b>'+esc(noms())+'</b></div><div><span>Lieu de l\u2019essai : </span><b>'+esc(D.hote?'chez '+D.hote:'—')+'</b></div></div>'
+    +'<div class="pr-h">Ce qu\u2019indique le fabricant</div>'
+    +(D.apps||[]).map(function(a){return'<div class="pr-app"><b>'+esc(a.nom)+'</b>'+(a.ci&&a.ci.length?'<div class="lb">L\u2019appareil ne convient pas pour :</div>'+ul(a.ci):'')+(a.av&&a.av.length?'<div class="lb">Le fabricant recommande la prudence pour :</div>'+ul(a.av):'')+(!(a.ci||[]).length&&!(a.av||[]).length?'<div class="lb">Le manuel ne liste pas de situation particulière.</div>':'')+(a.src?'<div class="src">Source : '+esc(a.src)+'</div>':'')+'</div>';}).join('')
+    +'<div class="pr-h">Déclaration</div>'
+    +(ok?'<ul class="pr-dec">'+Object.keys(CASES_TXT).map(function(k){return'<li>'+esc(CASES_TXT[k])+'</li>';}).join('')+'</ul>':s?'<p>La personne a répondu qu\u2019une situation pourrait la concerner, ou qu\u2019elle a un doute. Elle n\u2019a pas eu à préciser laquelle.</p>':'')
+    +'<div class="pr-sig"><div class="bx"><div class="lb">Nom déclaré et date</div><b>'+esc(s&&s.nom||qui)+'</b><br>'+(s?esc(fdt(s.le)):'—')+'</div><div class="bx"><div class="lb">Signature</div>'+(img?'<img src="'+img+'" alt="Signature">':'<div style="margin-top:6px;font-size:9pt;color:#5A6E61">'+(ok?(D.sig?'Signature non disponible sur cet appareil.':'Validation par cases cochées (signature manuscrite non demandée).'):'—')+'</div>')+'</div></div>'
+    +'<div class="pr-ft">Informations de bien-être issues des manuels du fabricant : elles ne remplacent pas un avis médical. Les produits OlyLife ne sont pas des dispositifs médicaux. La réponse, le nom, la date et la signature sont conservés pour attester que cette information a été donnée ; aucune information sur la santé n\u2019est demandée ni enregistrée.<br>Water Life High Tech — association indépendante de la société OlyLife · Groupe d\u2019Entraide et de Partage pour une Énergie de Vie Augmentée · crm.team-waterlifehightech.com</div>';
+  $('print').innerHTML=h;
+}
+function imprimer(){prBuild();var im=$('print').querySelector('img[alt="Signature"]'),fait=false,go=function(){if(fait)return;fait=true;window.print();};
+  if(im&&!im.complete){im.onload=go;setTimeout(go,1500);}else go();}
+window.addEventListener('beforeprint',prBuild);
 function fin(ic,t,p,ct){['c-q','c-ok','c-doute','c-deja'].forEach(function(i){show(i,false);});var fc=$('fin-contact');fc.innerHTML=ct?contactHtml():'';show('fin-contact',!!ct);$('fin-ic').textContent=ic;$('fin-t').textContent=t;$('fin-p').innerHTML=p;show('c-fin',true);$('c-fin').scrollIntoView({behavior:'smooth'});}
 function msgErr(e){return{lien:'Ce lien n\'est plus valide. Demandez-en un nouveau à votre conseiller.',deja:'Ce questionnaire est déjà validé.',signature:'Signature illisible : recommencez un peu plus grand.',nom:'Indiquez votre prénom et votre nom.',cases:'Cochez chacun des points pour valider.',trop:'Trop de tentatives : réessayez dans une heure.'}[e]||'Un souci est survenu ('+(e||'serveur injoignable')+'). Réessayez dans un instant.';}
 function envoiDoute(){
@@ -247,7 +297,8 @@ $('c-ok').addEventListener('submit',function(e){
   var nom=$('nom').value.trim();if(nom.length<3){er.textContent='Indiquez votre prénom et votre nom.';er.style.display='block';return;}
   if(D.sig&&!has){er.textContent='Tracez votre signature dans le cadre.';er.style.display='block';return;}
   var b=$('go');b.disabled=true;b.textContent='Enregistrement…';
-  post({op:'essaiSign',reponse:'aucune',nom:nom,cases:cases,sig:D.sig?sigData():'',ua:navigator.userAgent}).then(function(d){
+  var sg=D.sig?sigData():'';SIGIMG=sg;
+  post({op:'essaiSign',reponse:'aucune',nom:nom,cases:cases,sig:sg,ua:navigator.userAgent}).then(function(d){
     b.disabled=false;b.textContent='Valider mon questionnaire';
     if(!d.ok){er.textContent=msgErr(d.error);er.style.display='block';return;}
     D=d;fin('✅','C\'est noté, merci !','Votre questionnaire est enregistré le '+fdt(d.signe.le)+'. Une copie vous est envoyée par e-mail si nous avons votre adresse.<br><br>Profitez de votre essai, et arrêtez la séance au moindre inconfort. Avant chaque nouvelle séance, rouvrez simplement ce lien pour confirmer que rien n\'a changé.');
@@ -256,5 +307,6 @@ $('c-ok').addEventListener('submit',function(e){
 if(!T){$('load').innerHTML='<p>Lien incomplet : demandez un nouveau lien à votre conseiller.</p>';}
 else post({op:'essaiInfo'}).then(function(d){if(!d.ok){$('load').innerHTML='<p>'+esc(msgErr(d.error))+'</p>';return;}D=d;render();}).catch(function(){$('load').innerHTML='<p>Connexion impossible : vérifiez votre réseau, puis rechargez la page.</p>';});
 </script>
+<div id="print"></div>
 </body>
 </html>
