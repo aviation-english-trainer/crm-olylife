@@ -10808,11 +10808,11 @@ function invitGate(suite){
   m.innerHTML='<div style="background:var(--bg,#fff);width:100%;max-width:460px;max-height:92vh;overflow:auto;border-radius:18px;padding:18px 16px">'
     +'<div style="font-size:34px;text-align:center">🤝</div><div style="font-family:Georgia,serif;font-size:20px;font-weight:700;text-align:center;color:var(--g,#126A3C);margin:4px 0 6px">'+esc(P)+' est d\'accord ?</div>'
     +'<div style="font-size:13px;color:var(--t2);text-align:center;line-height:1.55">Le tunnel s\'envoie après avoir demandé la permission : « Si je '+(tu?'t\'envoie la vidéo, est-ce que tu la regarderas':'vous envoie la vidéo, est-ce que vous la regarderez')+' ? »</div>'
-    +'<div style="margin-top:12px;font-size:12.5px;font-weight:700">Quand '+(c.prenom?esc(c.prenom)+' va-t-il/elle':'va-t-elle')+' la regarder ? <span class="t-muted" style="font-weight:400">(confirmation n°1)</span></div>'
+    +'<div style="margin-top:12px;font-size:12.5px;font-weight:700">Moment prévu pour regarder la vidéo <span class="t-muted" style="font-weight:400">(confirmation n°1)</span></div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+['Ce soir','Demain','Ce week-end'].map(function(q){return'<label class="ofilter-chip" style="cursor:pointer"><input type="radio" name="ig-q" value="'+q+'" style="margin-right:4px">'+q+'</label>';}).join('')+'</div>'
     +'<div style="margin-top:10px;font-size:12.5px;font-weight:700">Appel convenu pour avoir son avis <span class="t-muted" style="font-weight:400">(confirmation n°3)</span></div>'
     +'<div style="display:flex;gap:6px;margin-top:4px"><input type="date" class="ofc" id="ig-d" value="'+dm+'" style="flex:2"><input type="time" class="ofc" id="ig-h" value="18:00" style="flex:1"></div>'
-    +'<button class="ob bgold" style="width:100%;margin-top:14px" onclick="invitOui()">✅ Oui, '+(tu?'il/elle a dit oui':'la personne a dit oui')+' — envoyer</button>'
+    +'<button class="ob bgold" style="width:100%;margin-top:14px" onclick="invitOui()">✅ Oui, accord obtenu — envoyer</button>'
     +'<button class="ob bgh" style="width:100%;margin-top:8px" onclick="document.getElementById(\'oinvg\').remove();oInvitCoach(null,2)">📞 Pas encore : voir comment lui demander</button>'
     +'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px"><a style="color:var(--t3);cursor:pointer;text-decoration:underline" onclick="invitSans()">Envoyer sans accord noté</a><a style="color:var(--t3);cursor:pointer;text-decoration:underline" onclick="invitGateOff()">Ne plus me le demander</a></div></div>';
   m._suite=suite;document.body.appendChild(m);return false;}
