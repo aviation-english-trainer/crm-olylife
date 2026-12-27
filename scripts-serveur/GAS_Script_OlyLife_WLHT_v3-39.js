@@ -220,6 +220,13 @@ function collabMerge_(old, nc) {
       Object.keys(eo).forEach(function (k) { if (!vus[k] && eo[k].signe && !(nc.essaisDel || []).some(function (d) { return d === k; })) en.push(eo[k]); });
       nc.essaisCI = en;
     }
+    // v3.89 — vœux de fêtes : la décision la plus récente (membre ou contact) l'emporte ; les envois déjà faits s'additionnent (jamais deux fois les mêmes vœux)
+    if (old.voeux || nc.voeux) {
+      var vo = old.voeux || {}, vn = nc.voeux || {}, env = {}, kk;
+      for (kk in (vo.envoyes || {})) env[kk] = vo.envoyes[kk]; for (kk in (vn.envoyes || {})) if (!env[kk]) env[kk] = vn.envoyes[kk];
+      var vb = String(vo.majLe || '') > String(vn.majLe || '') ? vo : vn;
+      nc.voeux = { fetes: vb.fetes || [], accord: vb.accord || null, stop: !!vb.stop, majLe: vb.majLe || '', tok: vn.tok || vo.tok || '', demandePar: vn.demandePar || vo.demandePar || '', demandeLe: vn.demandeLe || vo.demandeLe || '', envoyes: env };
+    }
     if (old.lastActivity && String(old.lastActivity) > String(nc.lastActivity || '')) nc.lastActivity = old.lastActivity;
   } catch (e) { Logger.log('collabMerge : ' + e); }
 }
@@ -257,7 +264,7 @@ function findUser_(db, code) {
     var rd = {};
     try { rd = JSON.parse(PropertiesService.getScriptProperties().getProperty('root_digest') || '{}'); } catch (e) {}
     var rp = (db.config && db.config.rootProfile) || {};   // v3.5 — photo / tél / email de l'admin principal
-    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', sig: rp.sig || null, sigs: rp.sigs || [], sigQr: rp.sigQr || '', photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
+    return { id: 'root', nom: ADMIN_NOM, role: 'admin', superAdmin: true, tags: [], digestEmail: rd.email || MON_EMAIL, digestHeure: rd.heure || '07:00', calendlyUrl: rd.cal || '', zoomUrl: rp.zoomUrl || '', meetUrl: rp.meetUrl || '', sig: rp.sig || null, sigs: rp.sigs || [], sigQr: rp.sigQr || '', voeux: rp.voeux || null, photo: rp.photo || '', tel: rp.tel || '', email: rp.email || '', memberId: rp.memberId || '', rang: rp.rang || '' };
   }
   var users = db.users || [];
   for (var i = 0; i < users.length; i++) {
@@ -353,7 +360,7 @@ function doGet(e) {
 // Masque une pièce d'identité pour les rôles non admin (seuls les 4 derniers caractères restent lisibles)
 function maskId_(v) { v = String(v || ''); if (!v) return ''; return '••••' + v.slice(-4); }
 // ── v3.13 — coffre des mots de passe OlyLife (séparé des fiches, jamais renvoyé en liste) ──
-var SRV_VERSION = '3.88';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
+var SRV_VERSION = '3.89';   // v3.93 — signature e-mail (photo de profil, liens, QR) et WhatsApp ; nom du super-admin transmis
 // (3.84)   // v3.91 — réponses aux actions du journal (fusion sans perte)
 // (3.83)   // v3.90 — Google Meet : lien personnel (profil, accès), à côté de Zoom ; liens Zoom/Meet conservés lors de l'enregistrement de l'équipe
 // (3.82)   // v3.89 — co-organisation des événements (organisateurs, espaces personnels : vidéo, carte, QR)
@@ -432,7 +439,7 @@ function payload_(db, user) {
   contacts = contacts.map(function (c) { if (!c.pieceId) return c; var cc = {}; for (var k in c) cc[k] = c[k]; cc.pieceId = maskId_(c.pieceId); return cc; });
   var res = {
     ok: true,
-    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', sig: user.sig || null, sigs: user.sigs || [], sigQr: user.sigQr || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
+    user: { id: user.id, nom: user.nom, role: user.role, tags: user.tags || [], tel: user.tel || '', email: user.email || '', photo: user.photo || '', digestEmail: user.digestEmail || '', digestHeure: user.digestHeure || '', calendlyUrl: user.calendlyUrl || '', scope: user.scope === 'tout' ? 'tout' : 'equipes', comite: !!user.comite, voitComite: !!user.voitComite, pubToken: pubTokenOf_(db, user), superAdmin: !!user.superAdmin, push: user.push !== false, zoomUrl: user.zoomUrl || '', meetUrl: user.meetUrl || '', sig: user.sig || null, sigs: user.sigs || [], voeux: user.voeux || null, sigQr: user.sigQr || '', memberId: user.memberId || '', rang: user.rang || '', nomPublic: nomPublicDe_(user), gestDefaut: user.gestDefaut || (user.gests || [])[0] || '', gests: user.gests || [] },
     contacts: contacts,
     config: { srv: SRV_VERSION, referents: referentsFor_(db, user), suiveurs: suiveursFor_(db, user), stocks: db.config.stocks || [], evenements: db.config.evenements || [], ressources: db.config.ressources || {}, equipe: equipe_(db, user), sessionJours: SESSION_JOURS, secu: secu_(db), params: db.config.params || {}, essais: essaisPublics_(db), annonce: annonceActive_(db), superNom: ADMIN_NOM, certificats: certPublic_(db, user), leadsNew: leadsFor_(db, user).filter(function (l) { return l.statut !== 'traite'; }).length }
   };
@@ -1270,7 +1277,8 @@ function doPost(e) {
     if (op === 'offreInfo' || op === 'offreAct') return handleOffre_(db, req, op);   // v3.29
     if (op === 'temInfo') return handleTemInfo_(db, req);   // v3.33 — page publique d'un témoignage
     if (op === 'contratInfo' || op === 'contratSign') return handleContrat_(db, req, op);   // v3.59 — contrat d'échéancier (page publique contrat.html)
-    if (op === 'essaiInfo' || op === 'essaiSign') return handleEssai_(db, req, op);   // v3.88 — questionnaire de précautions avant un essai (page publique essai.html)
+    if (op === 'essaiInfo' || op === 'essaiSign') return handleEssai_(db, req, op);
+    if (op === 'voeuxInfo' || op === 'voeuxSet') return handleVoeuxPublic_(db, req, op);   // v3.89 — le contact choisit les fêtes pour lesquelles il souhaite recevoir des vœux (voeux.html)   // v3.88 — questionnaire de précautions avant un essai (page publique essai.html)
 
     // ── Connexion (v3.7) : code → session par appareil, jeton renvoyé à l'app ──
     if (op === 'login') {
@@ -1749,6 +1757,12 @@ function doPost(e) {
       oc.lastActivity = now_();
       saveDB_(db);
       return out_({ ok: true, client: sent.client, copie: sent.copie });
+    }
+    else if (op === 'saveVoeux') {   // v3.89 — agenda des fêtes : fêtes suivies, envoi automatique des vœux par e-mail et heure
+      var vx = voeuxPrefSan_(req.voeux);
+      if (user.id === 'root') { db.config.rootProfile = db.config.rootProfile || {}; db.config.rootProfile.voeux = vx; }
+      else { var vu = (db.users || []).filter(function (x) { return x.id === user.id; })[0]; if (!vu) return out_({ ok: false, error: 'user' }); vu.voeux = vx; }
+      saveDB_(db); return out_({ ok: true, voeux: vx });
     }
     else if (op === 'saveSig') {   // v3.93 — signature e-mail / WhatsApp de l'utilisateur
       var sg = sigSan_(req.sig), sq = /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(String(req.sigQr || '')) && String(req.sigQr).length < 40000 ? String(req.sigQr) : '';
@@ -2707,6 +2721,7 @@ function envoyerDigests() {
   try { pushUrgences_(db, heureNow, today, props); } catch (pe) { Logger.log('push urgences : ' + pe); }
   try { evtRappels_(db, heureNow, today, props); } catch (ee) { Logger.log('rappels événements : ' + ee); }
   try { evtMerciAuto_(db, ''); } catch (ma) { Logger.log('merci automatique : ' + ma); }   // v3.71
+  try { voeuxAuto_(db); } catch (va) { Logger.log('vœux automatiques : ' + va); }   // v3.89
 }
 // ═══ v3.71 — BILLETS QR, SCAN À L'ACCUEIL, REMERCIEMENT AUTOMATIQUE ═══
 // ── v3.89 — co-organisation : e.orgas (liste) et e.po[uid] (espace personnel d'un·e co-organisateur·rice : vidéo, carte, réglages) ──
@@ -3652,6 +3667,248 @@ function handleEssai_(db, req, op) {
   essaiCopie_(db, c, e);
   essaiNotif_(db, c, e, '✅ Questionnaire d\'essai validé — ' + qui, essaiNoms_(e) + (sig ? ' · signé' : ' · cases cochées'));
   return out_(essaiPayload_(db, c, e));
+}
+// ═══ FETES-COMMUN-DEBUT — v4.02 / serveur 3.89 — agenda des fêtes (même code dans l'app et dans le serveur) ═══
+// Dates : Pâques et Pâques orthodoxe calculées ; fêtes musulmanes (calendrier Umm al-Qura), juives (calendrier hébraïque) et Nouvel an lunaire
+// calculées avec les calendriers ICU puis vérifiées ; Diwali, Holi et Vesak relevées dans des calendriers publiés. Un administrateur peut corriger une date
+// (config.params.fetesDates = { '2027': { aid_fitr: '2027-03-10' } }), par exemple quand l'Aïd est annoncé un jour plus tard.
+// Les fêtes juives commencent la veille au soir : les vœux partent la veille (envoiVeille).
+var FETES_TRADS = [
+  { k: 'tous', l: 'Pour tous' }, { k: 'chretienne', l: 'Chrétiennes' }, { k: 'orthodoxe', l: 'Orthodoxes' },
+  { k: 'musulmane', l: 'Musulmanes' }, { k: 'juive', l: 'Juives' }, { k: 'autres', l: 'Hindoues, bouddhistes, asiatiques' }
+];
+var FETES = [
+  { k: 'nouvelan', trad: 'tous', em: '🥂', l: 'Nouvel an', titre: 'Bonne année', deco: 'feux', c: ['#0F3B22', '#1E6B3A', '#C9A84C', '#F6DE9A'], motif: '✨ 🥂 ✨' },
+  { k: 'epiphanie', trad: 'chretienne', em: '👑', l: 'Épiphanie', titre: 'Belle Épiphanie', deco: 'feux', c: ['#1A2A5E', '#2F4A8A', '#E8C77A', '#FFF3D0'], motif: '⭐ 👑 ⭐' },
+  { k: 'rameaux', trad: 'chretienne', em: '🌿', l: 'Rameaux', titre: 'Joyeux dimanche des Rameaux', deco: 'feuilles', c: ['#2E5E2A', '#4E8A3E', '#C9A84C', '#EEF6E8'], motif: '🌿 🌿 🌿' },
+  { k: 'vendredi_saint', trad: 'chretienne', em: '✝️', l: 'Vendredi saint', titre: 'Vendredi saint', respect: 1, noAuto: 1, deco: 'neige', c: ['#3B3F4A', '#5A6070', '#C9C3B0', '#F2F0EA'], motif: '🕊' },
+  { k: 'paques', trad: 'chretienne', em: '🐣', l: 'Pâques', titre: 'Joyeuses Pâques', deco: 'paques', c: ['#7A3E7E', '#B5679B', '#F6DE9A', '#FDF2F7'], motif: '🌸 🐣 🌸' },
+  { k: 'ascension', trad: 'chretienne', em: '🕊', l: 'Ascension', titre: 'Belle fête de l\'Ascension', deco: 'soleil', c: ['#1F5C8A', '#4A90C2', '#F6DE9A', '#EEF6FC'], motif: '🕊 ☀️ 🕊' },
+  { k: 'pentecote', trad: 'chretienne', em: '🔥', l: 'Pentecôte', titre: 'Belle fête de Pentecôte', deco: 'soleil', c: ['#8A2E1F', '#C2552E', '#F6DE9A', '#FFF4EC'], motif: '🕊 🔥 🕊' },
+  { k: 'assomption', trad: 'chretienne', em: '💐', l: 'Assomption', titre: 'Belle fête de l\'Assomption', deco: 'fleurs', c: ['#24548A', '#5B8BC4', '#F6DE9A', '#F1F6FC'], motif: '💐 ✨ 💐' },
+  { k: 'toussaint', trad: 'chretienne', em: '🕯', l: 'Toussaint', titre: 'Toussaint', respect: 1, deco: 'feuilles', c: ['#5A3E2B', '#8A6243', '#E8C77A', '#FAF4EC'], motif: '🍂 🕯 🍂' },
+  { k: 'noel', trad: 'chretienne', em: '🎄', l: 'Noël', titre: 'Joyeux Noël', deco: 'noel', c: ['#8E1B1B', '#1E6B3A', '#E8C77A', '#FFF8EC'], motif: '🎄 ✨ 🎁 ✨ 🎄' },
+  { k: 'noel_orth', trad: 'orthodoxe', em: '🎄', l: 'Noël orthodoxe', titre: 'Joyeux Noël', deco: 'noel', c: ['#7A1F2B', '#1E5B6B', '#E8C77A', '#FFF8EC'], motif: '🎄 ✨ 🎄' },
+  { k: 'paques_orth', trad: 'orthodoxe', em: '🥚', l: 'Pâques orthodoxe', titre: 'Joyeuses Pâques', deco: 'paques', c: ['#8A1F2E', '#C2455A', '#F6DE9A', '#FDF2F3'], motif: '🌸 🥚 🌸' },
+  { k: 'ramadan', trad: 'musulmane', em: '🌙', l: 'Début du Ramadan', titre: 'Ramadan Moubarak', deco: 'croissant', c: ['#0E3A4A', '#1F6B7A', '#E8C77A', '#EEF7F6'], motif: '🌙 ✨ 🌙' },
+  { k: 'laylat', trad: 'musulmane', em: '✨', l: 'Laylat al-Qadr', titre: 'Laylat al-Qadr', respect: 1, deco: 'croissant', c: ['#14213D', '#2C3E6B', '#E8C77A', '#F1F3F9'], motif: '✨ 🌙 ✨' },
+  { k: 'aid_fitr', trad: 'musulmane', em: '🌙', l: 'Aïd el-Fitr', titre: 'Aïd Moubarak', deco: 'croissant', c: ['#0E4A3A', '#1F7A5E', '#E8C77A', '#EEF8F3'], motif: '🌙 ⭐ 🌙' },
+  { k: 'aid_adha', trad: 'musulmane', em: '🌙', l: 'Aïd al-Adha (Tabaski)', titre: 'Aïd Moubarak', deco: 'croissant', c: ['#0E4A3A', '#2E7A4E', '#E8C77A', '#EEF8F3'], motif: '🌙 ⭐ 🌙' },
+  { k: 'hegire', trad: 'musulmane', em: '🌙', l: 'Nouvel an hégirien', titre: 'Bonne année hégirienne', deco: 'croissant', c: ['#0E3A4A', '#1F6B7A', '#E8C77A', '#EEF7F6'], motif: '🌙 ✨ 🌙' },
+  { k: 'mawlid', trad: 'musulmane', em: '✨', l: 'Mawlid', titre: 'Mawlid Moubarak', deco: 'croissant', c: ['#1E4A3A', '#2E6B54', '#E8C77A', '#EEF8F3'], motif: '✨ 🌙 ✨' },
+  { k: 'pourim', trad: 'juive', em: '🎭', l: 'Pourim', titre: 'Pourim Saméa\'h', veille: 1, deco: 'feux', c: ['#5B2A86', '#8A4FBF', '#F6DE9A', '#F6F0FC'], motif: '🎭 ✨ 🎭' },
+  { k: 'pessah', trad: 'juive', em: '🍷', l: 'Pessa\'h', titre: '\'Hag Pessa\'h Saméa\'h', veille: 1, deco: 'fleurs', c: ['#1F3A6B', '#3D5E9A', '#E8C77A', '#F1F5FB'], motif: '🌿 🍷 🌿' },
+  { k: 'chavouot', trad: 'juive', em: '🌾', l: 'Chavouot', titre: 'Chavouot Saméa\'h', veille: 1, deco: 'fleurs', c: ['#2E5E2A', '#5E8A3E', '#E8C77A', '#F3F8EC'], motif: '🌾 🌸 🌾' },
+  { k: 'roch', trad: 'juive', em: '🍎', l: 'Roch Hachana', titre: 'Chana Tova', veille: 1, deco: 'fleurs', c: ['#7A1F1F', '#B5452E', '#E8C77A', '#FFF6EC'], motif: '🍎 🍯 🍎' },
+  { k: 'kippour', trad: 'juive', em: '🕊', l: 'Yom Kippour', titre: 'Gmar \'Hatima Tova', respect: 1, veille: 1, deco: 'neige', c: ['#2B3A55', '#4A5E80', '#E8E2CF', '#F4F6FA'], motif: '🕊' },
+  { k: 'souccot', trad: 'juive', em: '🌿', l: 'Souccot', titre: '\'Hag Souccot Saméa\'h', veille: 1, deco: 'feuilles', c: ['#3E5E1F', '#6B8A2E', '#E8C77A', '#F5F8EC'], motif: '🌿 🍋 🌿' },
+  { k: 'hanoucca', trad: 'juive', em: '🕎', l: 'Hanoucca', titre: '\'Hag Hanoucca Saméa\'h', veille: 1, deco: 'bougies', c: ['#1F3A7A', '#3D63B5', '#E8C77A', '#EEF3FC'], motif: '🕎 ✨ 🕎' },
+  { k: 'diwali', trad: 'autres', em: '🪔', l: 'Diwali', titre: 'Joyeux Diwali', deco: 'diyas', c: ['#7A2E0E', '#C2551F', '#FFD54F', '#FFF6E6'], motif: '🪔 ✨ 🪔' },
+  { k: 'holi', trad: 'autres', em: '🎨', l: 'Holi', titre: 'Joyeux Holi', deco: 'fleurs', c: ['#8A1F6B', '#E0458A', '#FFD54F', '#FFF0F7'], motif: '🎨 🌸 🎨' },
+  { k: 'vesak', trad: 'autres', em: '🪷', l: 'Vesak', titre: 'Joyeux Vesak', deco: 'lanternes', c: ['#6B4A0E', '#A87A1F', '#F6DE9A', '#FFF8EA'], motif: '🪷 🏮 🪷' },
+  { k: 'lunaire', trad: 'autres', em: '🏮', l: 'Nouvel an lunaire', titre: 'Bonne année lunaire', deco: 'lanternes', c: ['#8E1B1B', '#C62828', '#F6DE9A', '#FFF3EC'], motif: '🏮 ✨ 🏮' }
+];
+var FETES_TABLE = {
+  '2026': { ramadan: '2026-02-18', laylat: '2026-03-16', aid_fitr: '2026-03-20', aid_adha: '2026-05-27', hegire: '2026-06-16', mawlid: '2026-08-25', roch: '2026-09-12', kippour: '2026-09-21', souccot: '2026-09-26', hanoucca: '2026-12-05', pessah: '2026-04-02', chavouot: '2026-05-22', pourim: '2026-03-03', lunaire: '2026-02-17', diwali: '2026-11-08' },
+  '2027': { ramadan: '2027-02-08', laylat: '2027-03-06', aid_fitr: '2027-03-09', aid_adha: '2027-05-16', hegire: '2027-06-06', mawlid: '2027-08-14', roch: '2027-10-02', kippour: '2027-10-11', souccot: '2027-10-16', hanoucca: '2027-12-25', pessah: '2027-04-22', chavouot: '2027-06-11', pourim: '2027-03-23', lunaire: '2027-02-06', diwali: '2027-10-29', holi: '2027-03-22', vesak: '2027-05-20' },
+  '2028': { ramadan: '2028-01-28', laylat: '2028-02-23', aid_fitr: '2028-02-26', aid_adha: '2028-05-05', hegire: '2028-05-25', mawlid: '2028-08-03', roch: '2028-09-21', kippour: '2028-09-30', souccot: '2028-10-05', hanoucca: '2028-12-13', pessah: '2028-04-11', chavouot: '2028-05-31', pourim: '2028-03-12', lunaire: '2028-01-26', diwali: '2028-10-17', holi: '2028-03-11' },
+  '2029': { ramadan: '2029-01-16', laylat: '2029-02-11', aid_fitr: '2029-02-14', aid_adha: '2029-04-24', hegire: '2029-05-14', mawlid: '2029-07-24', roch: '2029-09-10', kippour: '2029-09-19', souccot: '2029-09-24', hanoucca: '2029-12-02', pessah: '2029-03-31', chavouot: '2029-05-20', pourim: '2029-03-01', lunaire: '2029-02-13', diwali: '2029-11-05', holi: '2029-03-01' },
+  '2030': { ramadan: '2030-01-05', ramadan2: '2030-12-26', laylat: '2030-01-31', aid_fitr: '2030-02-04', aid_adha: '2030-04-13', hegire: '2030-05-04', mawlid: '2030-07-13', roch: '2030-09-28', kippour: '2030-10-07', souccot: '2030-10-12', hanoucca: '2030-12-21', pessah: '2030-04-18', chavouot: '2030-06-07', pourim: '2030-03-19', lunaire: '2030-02-03', diwali: '2030-10-26', holi: '2030-03-20' },
+  '2031': { ramadan: '2031-12-16', laylat: '2031-01-21', aid_fitr: '2031-01-24', aid_adha: '2031-04-02', hegire: '2031-04-23', mawlid: '2031-07-02', roch: '2031-09-18', kippour: '2031-09-27', souccot: '2031-10-02', hanoucca: '2031-12-10', pessah: '2031-04-08', chavouot: '2031-05-28', pourim: '2031-03-09', lunaire: '2031-01-23', diwali: '2031-11-14', holi: '2031-03-09' },
+  '2032': { ramadan: '2032-12-04', laylat: '2032-01-11', laylat2: '2032-12-30', aid_fitr: '2032-01-14', aid_adha: '2032-03-22', hegire: '2032-04-11', mawlid: '2032-06-20', roch: '2032-09-06', kippour: '2032-09-15', souccot: '2032-09-20', hanoucca: '2032-11-28', pessah: '2032-03-27', chavouot: '2032-05-16', pourim: '2032-02-26', lunaire: '2032-02-11', diwali: '2032-11-02' }
+};
+function feteDef(k) { for (var i = 0; i < FETES.length; i++) if (FETES[i].k === k) return FETES[i]; return null; }
+function fetePad_(n) { return (n < 10 ? '0' : '') + n; }
+function feteYmd_(d) { return d.getUTCFullYear() + '-' + fetePad_(d.getUTCMonth() + 1) + '-' + fetePad_(d.getUTCDate()); }
+function fetePaques(y) { var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), j = ((h + l - 7 * m + 114) % 31) + 1; return new Date(Date.UTC(y, mo - 1, j)); }
+function fetePaquesOrth(y) { var a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, mo = Math.floor((d + e + 114) / 31), j = ((d + e + 114) % 31) + 1; return new Date(Date.UTC(y, mo - 1, j + 13)); }   // calendrier julien + 13 jours (1900-2099)
+function feteDecal_(d, n) { return feteYmd_(new Date(d.getTime() + n * 864e5)); }
+// Toutes les dates d'une fête dans l'année y (le Ramadan peut commencer deux fois la même année)
+function feteDates(k, y, over) {
+  y = +y; var o = over && over[String(y)] && over[String(y)][k]; if (o) return [o];
+  var fx = { nouvelan: '01-01', epiphanie: '01-06', noel_orth: '01-07', assomption: '08-15', toussaint: '11-01', noel: '12-25' };
+  if (fx[k]) return [y + '-' + fx[k]];
+  var p = fetePaques(y), pm = { rameaux: -7, vendredi_saint: -2, paques: 0, ascension: 39, pentecote: 49 };
+  if (pm[k] !== undefined) return [feteDecal_(p, pm[k])];
+  if (k === 'paques_orth') return [feteYmd_(fetePaquesOrth(y))];
+  var t = FETES_TABLE[String(y)] || {}, out = [];
+  if (t[k]) out.push(t[k]); if (t[k + '2']) out.push(t[k + '2']);
+  return out;
+}
+// Jour d'envoi des vœux (la veille pour les fêtes juives, qui commencent le soir)
+function feteEnvoi(k, date) { var f = feteDef(k); if (!f || !f.veille) return date; var d = new Date(date + 'T12:00:00Z'); return feteYmd_(new Date(d.getTime() - 864e5)); }
+// Fêtes entre deux dates (incluses) : [{ k, date, envoi, f }]
+function fetesEntre(d1, d2, over) {
+  var out = [], y1 = +String(d1).slice(0, 4), y2 = +String(d2).slice(0, 4);
+  for (var y = y1; y <= y2; y++) FETES.forEach(function (f) { feteDates(f.k, y, over).forEach(function (d) { if (d >= d1 && d <= d2) out.push({ k: f.k, date: d, envoi: feteEnvoi(f.k, d), f: f }); }); });
+  return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+}
+// Texte des vœux. o = { prenom, tu, en, de, annee }
+function feteTexte(k, o) {
+  o = o || {}; var f = feteDef(k); if (!f) return { titre: '', corps: '', msg: '' };
+  var tu = !!o.tu, v = function (a, b) { return tu ? b : a; }, an = o.annee || '';
+  var FR = {
+    nouvelan: 'Je ' + v('vous', 'te') + ' souhaite une très belle année ' + an + ' : la santé, la sérénité et beaucoup de beaux moments avec ' + v('vos', 'tes') + ' proches.',
+    epiphanie: 'Je ' + v('vous', 'te') + ' souhaite une belle fête de l\'Épiphanie. Que cette nouvelle année ' + v('vous', 'te') + ' apporte douceur et lumière.',
+    rameaux: 'En ce dimanche des Rameaux, je ' + v('vous', 'te') + ' adresse mes pensées les plus chaleureuses, à ' + v('vous', 'toi') + ' et à ' + v('vos', 'tes') + ' proches.',
+    vendredi_saint: 'En ce Vendredi saint, une pensée amicale et respectueuse pour ' + v('vous', 'toi') + ' et ' + v('les vôtres', 'les tiens') + '.',
+    paques: 'Je ' + v('vous', 'te') + ' souhaite de très joyeuses fêtes de Pâques, pleines de joie et de renouveau, entouré(e) de ceux que ' + v('vous aimez', 'tu aimes') + '.',
+    ascension: 'Belle fête de l\'Ascension ! Je ' + v('vous', 'te') + ' souhaite une journée lumineuse et paisible.',
+    pentecote: 'Belle fête de Pentecôte ! Que cette journée ' + v('vous', 't\'') + (tu ? '' : ' ') + 'apporte paix et élan.',
+    assomption: 'Je ' + v('vous', 'te') + ' souhaite une belle fête de l\'Assomption, en toute sérénité.',
+    toussaint: 'En ce jour de Toussaint, une pensée affectueuse pour ' + v('vous', 'toi') + ' et pour tous ceux qui ' + v('vous', 'te') + ' sont chers.',
+    noel: 'Je ' + v('vous', 'te') + ' souhaite un très joyeux Noël, plein de chaleur et de douceur, entouré(e) de ceux que ' + v('vous aimez', 'tu aimes') + '.',
+    noel_orth: 'Je ' + v('vous', 'te') + ' souhaite un très joyeux Noël, dans la paix et la joie, avec ' + v('vos', 'tes') + ' proches.',
+    paques_orth: 'Christ est ressuscité ! Je ' + v('vous', 'te') + ' souhaite de très belles fêtes de Pâques, dans la joie et la lumière.',
+    ramadan: 'Je ' + v('vous', 'te') + ' souhaite un excellent mois de Ramadan, plein de sérénité, de partage et de belles soirées en famille. Ramadan Moubarak !',
+    laylat: 'En cette Nuit du Destin, je ' + v('vous', 'te') + ' adresse mes pensées les plus chaleureuses, à ' + v('vous', 'toi') + ' et à ' + v('vos', 'tes') + ' proches.',
+    aid_fitr: 'Aïd el-Fitr Moubarak ! Je ' + v('vous', 'te') + ' souhaite une très belle fête, dans la joie et le partage, avec ceux que ' + v('vous aimez', 'tu aimes') + '.',
+    aid_adha: 'Aïd Moubarak ! Je ' + v('vous', 'te') + ' souhaite une très belle fête de l\'Aïd al-Adha, entouré(e) de ' + v('votre', 'ta') + ' famille et de ' + v('vos', 'tes') + ' proches.',
+    hegire: 'Bonne et heureuse année hégirienne ! Qu\'elle ' + v('vous', 't\'') + (tu ? '' : ' ') + 'apporte paix, santé et sérénité.',
+    mawlid: 'Mawlid Moubarak ! Je ' + v('vous', 'te') + ' souhaite une belle fête, dans la paix et la joie.',
+    pourim: 'Pourim Saméa\'h ! Je ' + v('vous', 'te') + ' souhaite une fête joyeuse et pleine de rires.',
+    pessah: '\'Hag Pessa\'h Saméa\'h ! Je ' + v('vous', 'te') + ' souhaite une très belle fête de Pessa\'h, entouré(e) de ' + v('vos', 'tes') + ' proches.',
+    chavouot: 'Chavouot Saméa\'h ! Je ' + v('vous', 'te') + ' souhaite une belle fête, douce et lumineuse.',
+    roch: 'Chana Tova ! Je ' + v('vous', 'te') + ' souhaite une année douce comme le miel, pleine de santé et de joie.',
+    kippour: 'À l\'approche de Yom Kippour, je ' + v('vous', 'te') + ' souhaite un jeûne facile. Gmar \'Hatima Tova.',
+    souccot: '\'Hag Souccot Saméa\'h ! Je ' + v('vous', 'te') + ' souhaite une très belle fête de Souccot.',
+    hanoucca: '\'Hag Hanoucca Saméa\'h ! Que la lumière de Hanoucca illumine ' + v('votre foyer', 'ton foyer') + ' et ' + v('votre', 'ton') + ' cœur.',
+    diwali: 'Joyeux Diwali ! Que cette fête des lumières ' + v('vous', 't\'') + (tu ? '' : ' ') + 'apporte joie, prospérité et sérénité.',
+    holi: 'Joyeux Holi ! Je ' + v('vous', 'te') + ' souhaite une fête pleine de couleurs et de joie.',
+    vesak: 'Joyeux Vesak ! Je ' + v('vous', 'te') + ' souhaite une journée de paix et de sérénité.',
+    lunaire: 'Bonne année lunaire ! Je ' + v('vous', 'te') + ' souhaite santé, bonheur et prospérité pour cette nouvelle année.'
+  };
+  var EN = {
+    nouvelan: 'Wishing you a wonderful ' + an + ': good health, peace of mind and many happy moments with your loved ones.',
+    epiphanie: 'Wishing you a happy Epiphany and a bright new year.', rameaux: 'Warm thoughts to you and your loved ones on this Palm Sunday.',
+    vendredi_saint: 'On this Good Friday, warm and respectful thoughts to you and yours.', paques: 'Wishing you a very happy Easter, full of joy and renewal.',
+    ascension: 'Wishing you a bright and peaceful Ascension Day.', pentecote: 'Wishing you a peaceful and inspiring Pentecost.', assomption: 'Wishing you a serene Feast of the Assumption.',
+    toussaint: 'On this All Saints\' Day, warm thoughts for you and all those dear to you.', noel: 'Wishing you a very merry Christmas, full of warmth, surrounded by the people you love.',
+    noel_orth: 'Wishing you a very merry Christmas, in peace and joy with your loved ones.', paques_orth: 'Christ is risen! Wishing you a joyful and bright Easter.',
+    ramadan: 'Wishing you a blessed month of Ramadan, full of peace and sharing. Ramadan Mubarak!', laylat: 'On this Night of Power, my warmest thoughts to you and your loved ones.',
+    aid_fitr: 'Eid Mubarak! Wishing you a beautiful Eid al-Fitr with the people you love.', aid_adha: 'Eid Mubarak! Wishing you a beautiful Eid al-Adha with your family and friends.',
+    hegire: 'Happy Islamic New Year! May it bring you peace, health and serenity.', mawlid: 'Mawlid Mubarak! Wishing you a peaceful and joyful celebration.',
+    pourim: 'Purim Sameach! Wishing you a joyful celebration.', pessah: 'Chag Pesach Sameach! Wishing you a wonderful Passover with your loved ones.',
+    chavouot: 'Chag Shavuot Sameach! Wishing you a sweet and bright celebration.', roch: 'Shana Tova! Wishing you a year as sweet as honey, full of health and joy.',
+    kippour: 'As Yom Kippur approaches, I wish you an easy fast. G\'mar Chatima Tova.', souccot: 'Chag Sukkot Sameach! Wishing you a wonderful Sukkot.',
+    hanoucca: 'Happy Hanukkah! May its light brighten your home and your heart.', diwali: 'Happy Diwali! May the festival of lights bring you joy, prosperity and peace.',
+    holi: 'Happy Holi! Wishing you a celebration full of colour and joy.', vesak: 'Happy Vesak! Wishing you a day of peace and serenity.', lunaire: 'Happy Lunar New Year! Wishing you health, happiness and prosperity.'
+  };
+  var titre = f.titre + (k === 'nouvelan' && an ? ' ' + an : ''), corps = (o.en ? EN : FR)[k] || '';
+  var bonj = o.en ? 'Dear ' + (o.prenom || 'friend') + ',' : 'Bonjour' + (o.prenom ? ' ' + o.prenom : '') + ' 🌿';
+  var fin = o.en ? 'With my warmest wishes,' : (tu ? 'Je t\'embrasse,' : 'Bien chaleureusement,');
+  if (f.respect) fin = o.en ? 'Warm regards,' : (tu ? 'Amitiés,' : 'Bien amicalement,');
+  return { titre: titre, corps: corps, bonjour: bonj, fin: fin, msg: f.em + ' ' + titre + '\n\n' + bonj + '\n\n' + corps + '\n\n' + fin + '\n' + (o.de || '') };
+}
+// Fêtes suivies : réglages { mode: 'toutes' | 'choix', keys: [] }
+function fetesSuivies(pref) { if (!pref || pref.mode !== 'choix') return FETES.map(function (f) { return f.k; }); return (pref.keys || []).filter(function (k) { return !!feteDef(k); }); }
+// ═══ FETES-COMMUN-FIN ═══
+
+// ═══════════════════════════════════════════════════════════════════
+// v3.89 — VŒUX DE FÊTES : réglages par utilisateur, choix du contact (voeux.html), envoi automatique d'un e-mail HTML aux couleurs de la fête
+// c.voeux = { fetes:[k], accord:{le, src:'membre'|'contact', par}, stop, majLe, tok, envoyes:{ 'k|date': {le, par, canal} } }
+// user.voeux = { mode:'toutes'|'choix', keys:[k], auto:bool, heure:0-23 }
+// ═══════════════════════════════════════════════════════════════════
+function voeuxPrefSan_(v) {
+  v = v || {}; var h = parseInt(v.heure, 10);
+  return { mode: v.mode === 'choix' ? 'choix' : 'toutes', keys: (Array.isArray(v.keys) ? v.keys : []).filter(function (k) { return !!feteDef(k); }).slice(0, 60), auto: !!v.auto, heure: isNaN(h) || h < 0 || h > 23 ? 9 : h };
+}
+function voeuxOver_(db) { return (db.config && db.config.params && db.config.params.fetesDates) || {}; }
+function voeuxSuit_(u, k) { var v = u && u.voeux; return !!v && fetesSuivies(v).indexOf(k) >= 0; }
+function voeuxUsers_(db) {
+  var rp = (db.config && db.config.rootProfile) || {}, rd = {}; try { rd = JSON.parse(PropertiesService.getScriptProperties().getProperty('root_digest') || '{}'); } catch (e) {}
+  var L = [{ id: 'root', nom: ADMIN_NOM, role: 'admin', tags: [], email: rp.email || rd.email || MON_EMAIL, tel: rp.tel || '', photo: rp.photo || '', tz: rp.tz || '', voeux: rp.voeux || null, sig: rp.sig || null, sigQr: rp.sigQr || '' }];
+  (db.users || []).forEach(function (u) { if (u && u.actif !== false && !u.pending) L.push(u); });
+  return L;
+}
+// Qui envoie les vœux de la fête k à c : le premier, dans l'ordre gestionnaire(s) → parrain → super-admin, qui a activé l'envoi automatique et suit cette fête
+function voeuxExpediteur_(c, k, users) {
+  var noms = suivis_(c).slice(), ref = String(c.refere || '');
+  if (ref) users.forEach(function (u) { if ((u.nom === ref || (u.tags || []).indexOf(ref) >= 0) && noms.indexOf(u.nom) < 0) noms.push(u.nom); });
+  if (noms.indexOf(ADMIN_NOM) < 0) noms.push(ADMIN_NOM);
+  for (var i = 0; i < noms.length; i++) { var u = users.filter(function (x) { return x.nom === noms[i]; })[0]; if (u && u.voeux && u.voeux.auto && voeuxSuit_(u, k)) return u; }
+  return null;
+}
+function voeuxTok_(c) { c.voeux = c.voeux || {}; if (!c.voeux.tok) c.voeux.tok = 'v' + Utilities.getUuid().replace(/-/g, '').slice(0, 22); return c.voeux.tok; }
+function voeuxTu_(c) { return !!(c.registre && c.registre !== 'pro'); }
+function voeuxMailHtml_(db, u, c, k, date) {
+  var f = feteDef(k), an = String(date).slice(0, 4), tx = feteTexte(k, { prenom: String(c.prenom || '').split(/\s+/)[0], tu: voeuxTu_(c), annee: an, de: u.nom });
+  var c0 = f.c[0], c1 = f.c[1], or = f.c[2], fond = f.c[3], sg = sigMail_(db, u), lien = APP_PUBLIC_URL + 'voeux.html?t=' + encodeURIComponent(voeuxTok_(c));
+  var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:' + fond + '">'
+    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + fond + ';padding:24px 10px"><tr><td align="center">'
+    + '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.08)">'
+    + '<tr><td align="center" bgcolor="' + c0 + '" style="background:' + c0 + ';background-image:linear-gradient(135deg,' + c0 + ',' + c1 + ');padding:34px 24px 30px">'
+    + '<div style="font-size:30px;line-height:1.2;letter-spacing:6px">' + f.motif + '</div>'
+    + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:38px;line-height:1.15;color:' + or + ';margin:14px 0 6px;font-weight:bold">' + h_(tx.titre) + '</div>'
+    + '<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:rgba(255,255,255,.85);letter-spacing:1px;text-transform:uppercase">' + h_(f.l) + ' · de la part de ' + h_(u.nom) + '</div>'
+    + '</td></tr>'
+    + '<tr><td align="center" style="padding:0"><div style="height:4px;background:' + or + ';background-image:linear-gradient(90deg,' + c1 + ',' + or + ',' + c1 + ')"></div></td></tr>'
+    + '<tr><td style="padding:30px 34px 8px;font-family:Arial,Helvetica,sans-serif;color:#24312A;font-size:17px;line-height:1.7">'
+    + '<p style="margin:0 0 14px;font-weight:bold;font-size:18px">' + h_(tx.bonjour) + '</p>'
+    + '<p style="margin:0 0 18px">' + h_(tx.corps) + '</p>'
+    + '<p style="margin:0 0 4px">' + h_(tx.fin) + '</p>'
+    + '<p style="margin:0 0 6px;font-weight:bold;color:' + c0 + '">' + h_(u.nom) + '</p>'
+    + '</td></tr>'
+    + '<tr><td align="center" style="padding:6px 0 18px;font-size:22px;letter-spacing:10px;color:' + or + '">✦ ✦ ✦</td></tr>'
+    + (sg.html ? '<tr><td style="padding:0 34px 24px">' + sg.html + '</td></tr>' : '')
+    + '<tr><td style="background:' + fond + ';padding:16px 26px;font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.6;color:#7A857E;text-align:center">'
+    + 'Vous recevez ces vœux parce que vous avez souhaité les recevoir de Water Life High Tech.<br><a href="' + lien + '" style="color:' + c0 + '">Choisir mes fêtes ou ne plus recevoir de vœux</a><br>Water Life High Tech — association indépendante de la société OlyLife.'
+    + '</td></tr></table></td></tr></table></body></html>';
+  return { html: html, inline: sg.inline || {}, sujet: f.em + ' ' + tx.titre + ' — ' + u.nom, texte: tx.bonjour + '\n\n' + tx.corps + '\n\n' + tx.fin + '\n' + u.nom + '\n\n' + 'Choisir mes fêtes ou ne plus recevoir de vœux : ' + lien };
+}
+function voeuxEnvoyer_(db, u, c, k, date) {
+  var m = voeuxMailHtml_(db, u, c, k, date), rep = u.id === 'root' ? (u.email || MON_EMAIL) : (emailDe_(db, u.nom) || u.email || '');
+  var opt = { to: c.email, subject: m.sujet, htmlBody: m.html, body: m.texte, name: u.nom + ' · Water Life High Tech' };
+  if (rep) opt.replyTo = rep; if (m.inline && Object.keys(m.inline).length) opt.inlineImages = m.inline;
+  MailApp.sendEmail(opt);
+  c.voeux.envoyes = c.voeux.envoyes || {}; c.voeux.envoyes[k + '|' + date] = { le: now_(), par: u.nom, canal: 'email-auto' };
+  c.journal = c.journal || []; c.journal.push({ id: 'j_' + Date.now() + '_vx' + Math.floor(Math.random() * 1000), ts: now_(), auteur: 'système', role: 'systeme', type: 'systeme', texte: '🎉 Vœux envoyés automatiquement par e-mail (' + feteDef(k).l + ') au nom de ' + u.nom });
+}
+// Appelé chaque heure par envoyerDigests : chaque utilisateur envoie, à son heure et dans son fuseau, les vœux des fêtes du jour à ses contacts
+function voeuxAuto_(db) {
+  var users = voeuxUsers_(db), over = voeuxOver_(db), n = 0;
+  users.forEach(function (u) {
+    if (!u.voeux || !u.voeux.auto) return;
+    var tz = u.tz || FUSEAU, now = new Date(), heure = parseInt(Utilities.formatDate(now, tz, 'H'), 10), jour = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    if (heure !== (u.voeux.heure === undefined ? 9 : u.voeux.heure)) return;
+    var y = +jour.slice(0, 4), fetes = [];
+    [y, y + 1].forEach(function (yy) { FETES.forEach(function (f) { if (f.noAuto || !voeuxSuit_(u, f.k)) return; feteDates(f.k, yy, over).forEach(function (d) { if (feteEnvoi(f.k, d) === jour) fetes.push({ k: f.k, date: d }); }); }); });
+    if (!fetes.length) return;
+    (db.contacts || []).forEach(function (c) {
+      var v = c && c.voeux; if (!v || v.stop || !v.accord || !c.email || !/@/.test(c.email)) return;
+      fetes.forEach(function (fx) {
+        if ((v.fetes || []).indexOf(fx.k) < 0 || (v.envoyes && v.envoyes[fx.k + '|' + fx.date])) return;
+        var ex = voeuxExpediteur_(c, fx.k, users); if (!ex || ex.id !== u.id) return;
+        try { if (MailApp.getRemainingDailyQuota() < 5) return; } catch (q) {}
+        try { voeuxEnvoyer_(db, u, c, fx.k, fx.date); n++; } catch (e) { Logger.log('vœux ' + fx.k + ' : ' + e); }
+      });
+    });
+  });
+  if (n) { saveDB_(db); Logger.log('🎉 vœux envoyés automatiquement : ' + n); }
+  return n;
+}
+// ▶ À exécuter depuis l'éditeur pour recevoir un exemple de chaque e-mail de vœux (sur l'adresse du super-admin)
+function testerVoeux() {
+  var db = getDB_(), u = voeuxUsers_(db)[0], c = { prenom: 'Paul', registre: 'pro', voeux: { tok: 'vEXEMPLE0000000000000' }, email: u.email };
+  ['noel', 'aid_fitr', 'roch', 'diwali', 'toussaint'].forEach(function (k) { var m = voeuxMailHtml_(db, u, c, k, '2027-01-01'); MailApp.sendEmail({ to: u.email, subject: '[Exemple] ' + m.sujet, htmlBody: m.html, inlineImages: m.inline, name: u.nom + ' · Water Life High Tech' }); });
+  Logger.log('5 exemples envoyés à ' + u.email);
+}
+function voeuxByTok_(db, tok) { tok = String(tok || '').trim(); if (tok.length < 12) return null; for (var i = 0; i < db.contacts.length; i++) { var c = db.contacts[i]; if (c.voeux && c.voeux.tok === tok) return c; } return null; }
+function handleVoeuxPublic_(db, req, op) {
+  var c = voeuxByTok_(db, req.t); if (!c) return out_({ ok: false, error: 'lien' });
+  var cache = CacheService.getScriptCache(), ck = 'vx_' + String(req.t).slice(0, 24), n = parseInt(cache.get(ck) || '0', 10) + 1; cache.put(ck, String(n), 3600);
+  if (n > 60) return out_({ ok: false, error: 'trop' });
+  var v = c.voeux, info = function () { return { ok: true, prenom: String(c.prenom || '').split(/\s+/)[0], par: v.demandePar || '', trads: FETES_TRADS, fetes: FETES.map(function (f) { return { k: f.k, l: f.l, em: f.em, trad: f.trad }; }), choisies: v.accord && !v.stop ? (v.fetes || []) : [], accordLe: v.accord && !v.stop ? v.accord.le : '', stop: !!v.stop }; };
+  if (op === 'voeuxInfo') return out_(info());
+  var keys = (Array.isArray(req.keys) ? req.keys : []).filter(function (k) { return !!feteDef(k); }), qui = ((c.prenom || '') + ' ' + (c.nom || '')).trim();
+  if (keys.length && req.accord !== true) return out_({ ok: false, error: 'accord' });
+  v.majLe = now_();
+  if (keys.length) { v.fetes = keys; v.accord = { le: now_(), src: 'contact', par: qui }; v.stop = false; }
+  else { v.fetes = []; v.accord = null; v.stop = true; }
+  c.journal = c.journal || []; c.journal.push({ id: 'j_' + Date.now() + '_vc', ts: now_(), auteur: qui || 'contact', role: '', type: 'systeme', texte: keys.length ? '🎉 ' + qui + ' a choisi de recevoir des vœux pour : ' + keys.map(function (k) { return feteDef(k).l; }).join(', ') : '🎉 ' + qui + ' ne souhaite plus recevoir de vœux de fêtes' });
+  c.lastActivity = now_(); saveDB_(db);
+  try { pushSend_(db, usersByNoms_(db, suivis_(c)), '🎉 Vœux de fêtes — ' + qui, keys.length ? keys.length + ' fête(s) choisie(s)' : 'ne souhaite plus recevoir de vœux', APP_PUBLIC_URL + '?go=c:' + encodeURIComponent(c.id)); } catch (e) {}
+  return out_(info());
 }
 // ═══════════════════════════════════════════════════════════════════
 // OUTILS DE DIAGNOSTIC ET DE RÉCUPÉRATION DE LA BASE (intégrés en v3.63)
