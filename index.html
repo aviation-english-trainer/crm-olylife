@@ -2437,6 +2437,9 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">✍️ Ma signature e-mail & WhatsApp</div>
       <button type="button" class="ob bgold" style="width:100%" onclick="oSigOpen(sigListe().length?sigDefId():null)">✍️ Créer / modifier ma signature (photo, liens, QR code)</button>
       <div id="oprof-sig-st" style="margin-top:8px"></div>
+      <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">🎯 Coach d'invitation</div>
+      <button type="button" class="ob bgh" style="width:100%" onclick="oInvitCoach(null)">🎯 L'invitation en 8 étapes · script · entraînement</button>
+      <label class="ochk-row" style="margin-top:4px"><input type="checkbox" id="inv-gate" onchange="invitGateToggle(this.checked)"><span>Me demander si la personne a donné son accord avant d'envoyer le tunnel découverte</span></label>
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin:12px 0 6px">🎉 Mon agenda des fêtes</div>
       <button type="button" class="ob bgh" style="width:100%" onclick="oVoeuxReglages()">🎉 Choisir mes fêtes et l'envoi automatique des vœux</button>
       <div id="oprof-vx-st" style="margin-top:6px"></div>
@@ -2544,6 +2547,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
     <div class="omo-ttl">🌱 Proposer la découverte</div>
   </div>
   <div class="omo-body">
+    <div class="ocard" style="margin-bottom:12px;padding:12px 14px;background:#FFF9EA;border:1px solid #EAD9A6"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">🎯</span><div style="flex:1;font-size:13px;line-height:1.5"><b>Avant d'envoyer : parlez-lui d'abord</b><br>Appel, vocal ou de vive voix, puis la question fermée : « Si je t'envoie la vidéo, <b>est-ce que tu la regarderas</b> ? »</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="ob bgold bsm" onclick="oInvitCoach(null)">🎯 Les 8 étapes</button><button type="button" class="ob bgh bsm" onclick="oInvitCoach(null);oInvitScript(null)">📞 Script d'appel</button><button type="button" class="ob bgh bsm" onclick="oInvitQuiz()">🏋️ M'entraîner</button></div></div>
     <div class="os-note" style="margin-bottom:14px"><b>Temps 1</b> — avant toute inscription. Deux façons de faire : <b>vous saisissez</b> prénom, WhatsApp et centres d'intérêt, et le message part avec les bonnes pages (parcours vidéo, appareils, certificats, rendez-vous) ; ou <b>vous envoyez le lien</b> d'une minute et la personne indique elle-même ce qui l'intéresse — sa demande arrive dans « Demandes reçues ». Les pages envoyées portent votre nom et votre WhatsApp, comme avec l'App Tunnels.</div>
     <div class="ocard" style="margin-bottom:14px"><div class="ochd"><span class="oct">🔗 Lien à faire remplir (1 minute)</span></div><div style="padding:12px 16px">
       <div id="dc-link" style="font-size:12px;color:var(--t2);word-break:break-all;margin-bottom:10px"></div>
@@ -2862,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.03 · 27/12';
+var APP_VERSION='v4.04 · 27/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -6426,6 +6430,7 @@ function oOpenF(id){
     +'<div id="fc-cockpit"></div>'
     +essaiBox(c)
     +voeuxBox(c)
+    +invitBox(c)
     +inscrBox(c)
     +resBox(c)
     +'<div class="od-section"><div class="od-sec-ttl">Suivi du contact</div><div style="padding:12px 16px">'
@@ -7754,7 +7759,7 @@ function oDash(){
   document.getElementById('d-kpis').innerHTML=K.map(function(k){return'<button class="dk dk-'+k[0]+'" onclick="'+k[4]+'"><span class="dk-l">'+k[1]+' '+k[2]+'</span><span class="dk-v">'+k[3]+'</span></button>';}).join('');
   document.getElementById('d-date').textContent=new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'});
   renderDay(sc,ev);
-  try{document.getElementById('d-fetes').innerHTML=voeuxDashHtml();}catch(fe){}
+  try{var bq=0;try{bq=+localStorage.getItem('owlht_invit_quiz')||0;}catch(x){}document.getElementById('d-fetes').innerHTML=voeuxDashHtml()+(bq<7?'<button class="ocard" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0 0 10px;padding:10px 12px;cursor:pointer;border:1px solid var(--bd)" onclick="oInvitCoach(null)"><span style="font-size:24px">🎯</span><span style="flex:1;font-size:13px"><b>L\'invitation en 8 étapes</b> : comment proposer la découverte avec la permission de la personne. 3 minutes pour vous entraîner.</span><span>›</span></button>':'');}catch(fe){}
   renderNotifs();
   renderFunnel(n,sc.length);
   document.getElementById('d-team').classList.toggle('hide',isRef);
@@ -10725,6 +10730,104 @@ function vxpGo(canal){var m=document.getElementById('ovxp');if(!m)return;var c=m
   if(canal==='fait'){voeuxMarque(c,k,d,'autre');oT('✅ Noté','s');apres();}
   function apres(){if(VX_Q)voeuxSuivant();else{m.remove();if(document.getElementById('ovxl'))oVoeuxFete(k,d);}}}
 // ═══ FIN AGENDA DES FÊTES ═══
+// ═══ v4.04 — COACH D'INVITATION : l'invitation en 8 étapes et la permission avant d'envoyer le tunnel découverte ═══
+// Méthode travaillée avec le parrain de Jean-Charles, inspirée de « Go Pro » (Eric Worre, p. 64-80) et du « Questionnement » (Lionel Bélanger).
+// Les phrases ci-dessous sont des exemples WLHT, à dire avec ses propres mots.
+var INVIT_PENDING=null,INVIT_PASS=false;
+function invitTu(c){return!!(c&&c.registre&&c.registre!=='pro');}
+function invitEtapes(c){var tu=c?invitTu(c):true,v=function(a,b){return tu?b:a;},P=(c&&prenom1(c))||(tu?'Marie':'Madame Martin');
+  return[
+   {t:'Montrer son enthousiasme',p:'Votre énergie donne envie : on accueille plus volontiers ce qu\'un proche partage avec plaisir.',ex:P+', j\'ai pensé à '+v('vous','toi')+' tout de suite : je viens de découvrir quelque chose qui m\'enthousiasme et j\'avais vraiment envie de '+v('vous','te')+' le partager.'},
+   {t:'Faire un compliment sincère',p:'La personne se sent choisie pour qui elle est, pas pour ce qu\'on veut lui vendre.',ex:'J\'apprécie beaucoup '+v('votre','ton')+' regard et '+v('votre','ta')+' curiosité : '+v('votre','ton')+' avis compte pour moi.'},
+   {t:'Lancer l\'invitation… en demandant la permission',p:'La question fermée « '+v('Est-ce que vous…','Est-ce que tu…')+' » appelle un oui ou un non : la personne choisit, rien ne lui est imposé.',ex:v('Est-ce que vous seriez d\'accord','Est-ce que tu serais d\'accord')+' pour regarder une courte vidéo de découverte ?'},
+   {t:'Expliquer le « comment »',p:'Dire simplement ce qui va arriver rassure et évite les questions au téléphone.',ex:'Je '+v('vous','t\'')+'envoie le lien sur WhatsApp : c\'est une page avec une vidéo d\'une dizaine de minutes, '+v('vous la regardez','tu la regardes')+' quand '+v('vous voulez','tu veux')+', tranquillement.'},
+   {t:'Confirmation n°1 : quand ?',p:'Un moment précis transforme une intention en engagement.',ex:'Si je '+v('vous','te')+' l\'envoie maintenant, '+v('est-ce que vous aurez','est-ce que tu auras')+' le temps de la regarder ce soir, ou plutôt demain ?'},
+   {t:'Confirmation n°2 : confirmer l\'engagement',p:'Le faire redire ancre la promesse, toujours avec une question fermée.',ex:'Donc '+v('est-ce que je peux compter sur vous','est-ce que je peux compter sur toi')+' pour la regarder d\'ici demain soir ?'},
+   {t:'Confirmation n°3 : fixer le prochain appel',p:'Le rendez-vous est pris avant même l\'envoi : la suite ne dépend plus d\'une relance au hasard.',ex:v('Est-ce que je peux vous rappeler','Est-ce que je peux te rappeler')+' demain vers 18 h pour avoir '+v('votre','ton')+' avis ?'},
+   {t:'Raccrocher',p:'Rester bref : la vidéo fait la présentation, pas vous. On ne « déballe pas le menu » au téléphone.',ex:'Super, merci '+P+' ! Je '+v('vous','te')+' l\'envoie tout de suite. À demain 18 h !'}
+  ];}
+function invitBox(c){var i=c&&c.invit;if(!i)return'';var r=c.rappel&&c.rappel.invit?c.rappel:null;
+  return'<div class="ocard" style="padding:10px 14px;margin:10px 0;font-size:12.5px;line-height:1.5"><b style="color:var(--gold)">🤝 Accord pour recevoir la découverte</b> <span class="t-muted">· '+fD(String(i.le).slice(0,10))+' · '+esc(i.par||'')+'</span>'+(i.quand?'<br>Prévu de regarder : <b>'+esc(i.quand)+'</b>':'')+(r?'<br>📞 Appel convenu : <b>'+fD(r.date)+(r.heure?' à '+esc(r.heure):'')+'</b>':'')+'</div>';}
+// ── Le déroulé : une étape à la fois, ou tout le script sous les yeux pendant l'appel ──
+function oInvitCoach(cid,et){var c=cid?OC.find(function(x){return x.id===cid;}):null;if(!c&&document.getElementById('odec')&&RQ_CID)c=OC.find(function(x){return x.id===RQ_CID;});
+  var E=invitEtapes(c||(function(){var o=oDecContactSafe();return o.prenom?o:null;})()),i=et===undefined?-1:et;
+  var old=document.getElementById('oinv');if(old)old.remove();
+  var m=document.createElement('div');m.id='oinv';m.style.cssText='position:fixed;inset:0;z-index:2150;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center';m.onclick=function(ev){if(ev.target===m)m.remove();};
+  var H='<div style="background:var(--bg,#fff);width:100%;max-width:560px;max-height:93vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 22px">'
+    +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px">🎯 L\'invitation en 8 étapes</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'oinv\').remove()">✕</button></div>';
+  if(i<0){
+    H+='<div style="font-size:13px;color:var(--t2);margin:6px 0 10px;line-height:1.55">Avant d\'envoyer le tunnel découverte, on <b>parle</b> à la personne (appel, vocal ou de vive voix) et on lui <b>demande la permission</b>. Ce qu\'on impose est subi ; ce qu\'on accepte est regardé.</div>'
+      +'<div style="background:#FFF7E0;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.55"><b>La clé : la question fermée</b><br>Commencer par « <b>Est-ce que tu…</b> » (ou « Est-ce que vous… ») appelle un <b>oui</b> ou un <b>non</b>. La personne décide clairement, et vous savez où vous en êtes.<br><span class="t-muted">Exemple : « Si je t\'envoie la vidéo, est-ce que tu vas la regarder ? »</span></div>'
+      +'<div style="margin-top:10px">'+E.map(function(e,k){return'<div onclick="oInvitCoach('+(cid?'\''+cid+'\'':'null')+','+k+')" style="display:flex;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid var(--bd);cursor:pointer"><b style="flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--g,#126A3C);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12.5px">'+(k+1)+'</b><span style="flex:1;font-size:13.5px">'+esc(e.t)+'</span><span class="t-muted">›</span></div>';}).join('')+'</div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="ob bgold" onclick="oInvitCoach('+(cid?'\''+cid+'\'':'null')+',0)">▶️ Pas à pas</button><button class="ob bgh" onclick="oInvitScript('+(cid?'\''+cid+'\'':'null')+')">📞 Script d\'appel</button><button class="ob bgh" style="grid-column:1/-1" onclick="oInvitQuiz()">🏋️ M\'entraîner (8 questions)</button></div>'
+      +'<div style="font-size:11px;color:var(--t3);margin-top:10px;line-height:1.5">Méthode inspirée de « Go Pro » d\'Eric Worre (p. 64 à 80) — lisez ces pages pour le détail de chaque étape — et du « Questionnement » de Lionel Bélanger. Les phrases sont des exemples : dites-les avec vos mots.</div>';
+  }else{var e=E[i];
+    H+='<div style="display:flex;gap:4px;margin:10px 0">'+E.map(function(x,k){return'<span style="flex:1;height:5px;border-radius:3px;background:'+(k<=i?'var(--gold,#C9A84C)':'var(--bd,#D7E6DB)')+'"></span>';}).join('')+'</div>'
+      +'<div style="font-size:12px;color:var(--t3)">Étape '+(i+1)+' sur 8</div><div style="font-family:Georgia,serif;font-size:21px;font-weight:700;color:var(--g,#126A3C);margin:2px 0 8px">'+esc(e.t)+'</div>'
+      +'<div style="font-size:13px;color:var(--t2);line-height:1.55">💡 '+esc(e.p)+'</div>'
+      +'<div style="margin-top:12px;background:#EEF7F1;border-left:4px solid var(--g,#126A3C);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.55">« '+esc(e.ex)+' »</div>'
+      +(i===2?'<div style="font-size:12px;margin-top:10px;background:#FFF7E0;border-radius:10px;padding:8px 10px">Si la réponse est non : remerciez chaleureusement et gardez la relation. « Pas maintenant » n\'est pas « jamais ».</div>':'')
+      +'<div style="display:flex;gap:8px;margin-top:14px"><button class="ob bgh" style="flex:1" onclick="oInvitCoach('+(cid?'\''+cid+'\'':'null')+','+(i>0?i-1:'undefined')+')">‹ '+(i>0?'Précédente':'Sommaire')+'</button>'+(i<7?'<button class="ob bgold" style="flex:1" onclick="oInvitCoach('+(cid?'\''+cid+'\'':'null')+','+(i+1)+')">Suivante ›</button>':'<button class="ob bgold" style="flex:1" onclick="oInvitQuiz()">🏋️ M\'entraîner</button>')+'</div>';
+  }
+  m.innerHTML=H+'</div>';document.body.appendChild(m);}
+function oDecContactSafe(){try{return document.getElementById('odec')?oDecContact():{};}catch(e){return{};}}
+function oInvitScript(cid){var c=cid?OC.find(function(x){return x.id===cid;}):null,E=invitEtapes(c);var m=document.getElementById('oinv');if(!m)return;
+  m.firstChild.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px">📞 Script d\'appel</b><button class="ob bgh bsm" style="margin-left:auto" onclick="oInvitCoach('+(cid?'\''+cid+'\'':'null')+')">‹ Retour</button></div><div class="t-muted" style="font-size:12px;margin:4px 0 8px">À garder sous les yeux pendant l\'appel'+(c?' avec '+esc(prenom1(c)):'')+'.</div>'
+    +E.map(function(e,k){return'<div style="padding:8px 0;border-top:1px solid var(--bd)"><div style="font-size:11.5px;font-weight:700;color:var(--gold)">'+(k+1)+'. '+esc(e.t)+'</div><div style="font-size:14px;line-height:1.5;margin-top:2px">'+esc(e.ex)+'</div></div>';}).join('')
+    +'<button class="ob bgh" style="width:100%;margin-top:10px" onclick="copyTxt('+esc(JSON.stringify(E.map(function(e,k){return(k+1)+'. '+e.t+'\n'+e.ex;}).join('\n\n')))+')">📋 Copier le script</button>';}
+// ── Entraînement ──
+var INVIT_Q=[
+ {q:'Vous souhaitez envoyer la vidéo découverte à une amie. Quelle phrase choisir ?',o:['Je t\'envoie une vidéo, regarde-la ce soir.','Si je t\'envoie une courte vidéo, est-ce que tu la regarderas ?','Tu devrais vraiment regarder cette vidéo, elle va te plaire.'],b:1,e:'La question fermée demande la permission : elle choisit, et son oui l\'engage.'},
+ {q:'Au restaurant, vous présentez une eau à un client que vous vouvoyez :',o:['Goûtez cette eau, vous allez voir la différence.','Si je vous fais une démonstration de cette eau, est-ce que vous accepteriez de la goûter ?','Vous prendrez bien un verre de cette eau ?'],b:1,e:'« Est-ce que vous… » : la permission d\'abord, la démonstration ensuite.'},
+ {q:'Pourquoi commencer par « Est-ce que tu… » ?',o:['Parce que c\'est plus poli.','Parce que la réponse est un oui ou un non : une décision claire.','Parce que cela ouvre une longue discussion.'],b:1,e:'C\'est une question fermée : elle mène à une décision, pas à un débat.'},
+ {q:'Que vise la confirmation n°1 ?',o:['Obtenir le moment où la personne regardera la vidéo.','Lui présenter le plan de rémunération.','Lui demander son adresse e-mail.'],b:0,e:'Un moment précis (« ce soir ou demain ? ») transforme l\'intention en engagement.'},
+ {q:'Pendant l\'appel d\'invitation, faut-il expliquer en détail les appareils et l\'opportunité ?',o:['Oui, pour qu\'elle sache tout avant de regarder.','Non : on reste bref, la vidéo fait la présentation.','Seulement si elle pose des questions médicales.'],b:1,e:'On ne « déballe pas le menu » : l\'outil présente, vous invitez.'},
+ {q:'Laquelle est un compliment sincère (étape 2) ?',o:['J\'apprécie ton regard et ta curiosité : ton avis compte pour moi.','Tout le monde gagne de l\'argent avec ça.','Tu n\'as rien à perdre.'],b:0,e:'Le compliment porte sur la personne, jamais sur une promesse.'},
+ {q:'Quand fixe-t-on le prochain appel (confirmation n°3) ?',o:['Après qu\'elle a regardé, si elle rappelle.','Pendant l\'appel d\'invitation, avant de raccrocher.','Une semaine plus tard, par un message de relance.'],b:1,e:'Le rendez-vous est pris avant l\'envoi : la suite est déjà prévue.'},
+ {q:'La personne répond non à l\'invitation. Que faire ?',o:['Insister avec d\'autres arguments.','Envoyer quand même le lien, au cas où.','Remercier chaleureusement et garder la relation.'],b:2,e:'Envoyer sans accord, c\'est imposer. Le respect d\'aujourd\'hui ouvre la porte de demain.'}
+];
+function oInvitQuiz(n,score){n=n||0;score=score||0;var m=document.getElementById('oinv');if(!m){oInvitCoach(null);m=document.getElementById('oinv');}
+  if(n>=INVIT_Q.length){var best=0;try{best=+localStorage.getItem('owlht_invit_quiz')||0;}catch(e){}if(score>best)try{localStorage.setItem('owlht_invit_quiz',String(score));}catch(e){}
+    m.firstChild.innerHTML='<div style="text-align:center;padding:10px 0"><div style="font-size:48px">'+(score>=7?'🏆':score>=5?'👏':'💪')+'</div><div style="font-family:Georgia,serif;font-size:22px;font-weight:700;color:var(--g,#126A3C);margin:6px 0">'+score+' / '+INVIT_Q.length+'</div><div style="font-size:13.5px;color:var(--t2);line-height:1.55">'+(score>=7?'Bravo, vous maîtrisez l\'invitation. Place à la pratique : c\'est la répétition qui la rend naturelle.':'Refaites le parcours pas à pas, puis réessayez : au début c\'est un effort, ensuite cela devient un réflexe.')+'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:14px"><button class="ob bgh" style="flex:1" onclick="oInvitCoach(null)">‹ Sommaire</button><button class="ob bgold" style="flex:1" onclick="oInvitQuiz(0,0)">↻ Recommencer</button></div></div>';return;}
+  var Q=INVIT_Q[n];
+  m.firstChild.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px">🏋️ Entraînement · '+(n+1)+'/'+INVIT_Q.length+'</b><button class="ob bgh bsm" style="margin-left:auto" onclick="document.getElementById(\'oinv\').remove()">✕</button></div>'
+    +'<div style="font-size:15px;font-weight:600;margin:12px 0 10px;line-height:1.45">'+esc(Q.q)+'</div>'
+    +Q.o.map(function(o,k){return'<button class="ob bgh iq-o" style="display:block;width:100%;text-align:left;margin-bottom:8px;white-space:normal;line-height:1.45;min-height:48px" onclick="invitRep('+n+','+score+','+k+',this)">'+esc(o)+'</button>';}).join('')+'<div id="iq-fb"></div>';}
+function invitRep(n,score,k,btn){var Q=INVIT_Q[n],ok=k===Q.b;document.querySelectorAll('#oinv .iq-o').forEach(function(b,j){b.disabled=true;if(j===Q.b){b.style.borderColor='#126A3C';b.style.background='#EEF7F1';}else if(j===k){b.style.borderColor='#C9A84C';b.style.background='#FFF7E0';}});
+  document.getElementById('iq-fb').innerHTML='<div style="font-size:13px;line-height:1.5;margin-top:4px"><b>'+(ok?'✅ Exactement.':'💡 Presque.')+'</b> '+esc(Q.e)+'</div><button class="ob bgold" style="width:100%;margin-top:10px" onclick="oInvitQuiz('+(n+1)+','+(score+(ok?1:0))+')">'+(n+1<INVIT_Q.length?'Question suivante ›':'Voir mon score')+'</button>';}
+// ── La permission avant d'envoyer le tunnel découverte ──
+function invitGatePref(){try{return localStorage.getItem('owlht_invit_gate')!=='off';}catch(e){return true;}}
+function invitGate(suite){
+  if(INVIT_PASS||!invitGatePref())return true;
+  var ex=RQ_CID?OC.find(function(x){return x.id===RQ_CID;}):null;if(ex&&ex.invit&&diffD(String(ex.invit.le).slice(0,10))>=-30)return true;
+  var c=oDecContact(),tu=invitTu(c),P=c.prenom||'la personne';
+  var old=document.getElementById('oinvg');if(old)old.remove();
+  var m=document.createElement('div');m.id='oinvg';m.style.cssText='position:fixed;inset:0;z-index:2160;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px';m.onclick=function(ev){if(ev.target===m)m.remove();};
+  var dm=ymd(new Date(Date.now()+864e5));
+  m.innerHTML='<div style="background:var(--bg,#fff);width:100%;max-width:460px;max-height:92vh;overflow:auto;border-radius:18px;padding:18px 16px">'
+    +'<div style="font-size:34px;text-align:center">🤝</div><div style="font-family:Georgia,serif;font-size:20px;font-weight:700;text-align:center;color:var(--g,#126A3C);margin:4px 0 6px">'+esc(P)+' est d\'accord ?</div>'
+    +'<div style="font-size:13px;color:var(--t2);text-align:center;line-height:1.55">Le tunnel s\'envoie après avoir demandé la permission : « Si je '+(tu?'t\'envoie la vidéo, est-ce que tu la regarderas':'vous envoie la vidéo, est-ce que vous la regarderez')+' ? »</div>'
+    +'<div style="margin-top:12px;font-size:12.5px;font-weight:700">Quand '+(c.prenom?esc(c.prenom)+' va-t-il/elle':'va-t-elle')+' la regarder ? <span class="t-muted" style="font-weight:400">(confirmation n°1)</span></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+['Ce soir','Demain','Ce week-end'].map(function(q){return'<label class="ofilter-chip" style="cursor:pointer"><input type="radio" name="ig-q" value="'+q+'" style="margin-right:4px">'+q+'</label>';}).join('')+'</div>'
+    +'<div style="margin-top:10px;font-size:12.5px;font-weight:700">Appel convenu pour avoir son avis <span class="t-muted" style="font-weight:400">(confirmation n°3)</span></div>'
+    +'<div style="display:flex;gap:6px;margin-top:4px"><input type="date" class="ofc" id="ig-d" value="'+dm+'" style="flex:2"><input type="time" class="ofc" id="ig-h" value="18:00" style="flex:1"></div>'
+    +'<button class="ob bgold" style="width:100%;margin-top:14px" onclick="invitOui()">✅ Oui, '+(tu?'il/elle a dit oui':'la personne a dit oui')+' — envoyer</button>'
+    +'<button class="ob bgh" style="width:100%;margin-top:8px" onclick="document.getElementById(\'oinvg\').remove();oInvitCoach(null,2)">📞 Pas encore : voir comment lui demander</button>'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px"><a style="color:var(--t3);cursor:pointer;text-decoration:underline" onclick="invitSans()">Envoyer sans accord noté</a><a style="color:var(--t3);cursor:pointer;text-decoration:underline" onclick="invitGateOff()">Ne plus me le demander</a></div></div>';
+  m._suite=suite;document.body.appendChild(m);return false;}
+function invitGo(m){var s=m._suite;m.remove();INVIT_PASS=true;try{s();}finally{INVIT_PASS=false;INVIT_PENDING=null;}}
+function invitOui(){var m=document.getElementById('oinvg');if(!m)return;var q=m.querySelector('input[name="ig-q"]:checked');
+  INVIT_PENDING={le:new Date().toISOString(),par:PARTNER_NOM(),quand:q?q.value:'',rd:document.getElementById('ig-d').value||'',rh:document.getElementById('ig-h').value||''};invitGo(m);}
+function invitSans(){var m=document.getElementById('oinvg');if(m)invitGo(m);}
+function invitGateOff(){try{localStorage.setItem('owlht_invit_gate','off');}catch(e){}oT('Rappel désactivé — réactivable dans Mon profil','s');invitSans();}
+function invitGateToggle(on){try{localStorage.setItem('owlht_invit_gate',on?'on':'off');}catch(e){}}
+// Appelé par oDecFiche : la permission et l'appel convenu sont notés sur la fiche
+function invitApply(c){var p=INVIT_PENDING;if(!p||!c)return;
+  c.invit={le:p.le,par:p.par,quand:p.quand};
+  jrnAdd(c,'note','🤝 Accord obtenu pour recevoir la découverte'+(p.quand?' — prévu de la regarder : '+p.quand.toLowerCase():'')+(p.rd?' · appel convenu le '+fD(p.rd)+(p.rh?' à '+p.rh:''):''));
+  if(p.rd)c.rappel={date:p.rd,heure:p.rh,pour:PARTNER_NOM(),texte:'📞 Appel convenu : son avis sur la vidéo découverte',par:PARTNER_NOM(),ts:new Date().toISOString(),invit:true};}
+// ═══ FIN COACH D'INVITATION ═══
 
 function mapMiseEnRelationMsg(c){
   var apps=(c.produits&&c.produits.length?c.produits.join(', '):'appareil OlyLife');
@@ -10972,10 +11075,12 @@ function oDecFiche(create,ints,note){
     else{if(!saved.emailConsent){saved.emailConsent=true;saved.emailConsentLe=new Date().toISOString();saved.emailConsentSrc='accord donné à '+(PARTNER_NOM()||'—')+' (découverte)';jrnAdd(saved,'systeme','📧 Consentement e-mail noté ('+saved.emailConsentSrc+')');}
       }   // v3.26 — l'inscription à « Découverte » est faite par le serveur à l'enregistrement
   }
+  try{invitApply(saved);}catch(ie){}
   oPush([saved]);return saved;
 }
 function oDecSend(kind){
   var c=oDecContact();if(!c.prenom||!c.tel){oT('Prénom et téléphone sont obligatoires','e');return;}
+  if(!invitGate(function(){oDecSend(kind);}))return;   // v4.04 — permission d'abord
   var ints=oDecInts(),msg=msgDecouverte(c,ints);
   oDecFiche(document.getElementById('dc-create').checked,ints,'🌱 Infos découverte envoyées'+(ints.length?' — '+ints.join(', '):''));
   if(kind==='wa'){window.open(mkWA(c.tel,msg),'_blank');oDecClose();oT('🌱 Message prêt — pensez à une relance dans quelques jours','s');}
@@ -10984,6 +11089,7 @@ function oDecSend(kind){
 }
 function oDecSendLien(){
   var c=oDecContact();var u=decouverteUrl(c);if(!u){oT('Lien indisponible — script Google à mettre à jour','e');return;}
+  if(!invitGate(oDecSendLien))return;   // v4.04 — permission d'abord
   var msg=msgDecLien(c);
   if(c.prenom&&c.tel)oDecFiche(document.getElementById('dc-create').checked,[],'🌱 Lien découverte envoyé (formulaire 1 minute)');
   if(c.tel)window.open(mkWA(c.tel,msg),'_blank');else window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
@@ -13067,7 +13173,7 @@ function sigEtatHtml(){
       +(L.length>1?'<button type="button" class="ob bgh bsm" style="color:#B23A3A" onclick="sigSuppr('+q+')">🗑</button>':'')+'</div></div>';}).join('')
     +'<button type="button" class="ob bgh bsm" style="margin-top:8px" onclick="oSigOpen(null,2)">➕ Nouvelle signature</button>';
 }
-function sigEtatMaj(){var b=document.getElementById('oprof-sig-st');if(b)b.innerHTML=sigEtatHtml();try{voeuxEtatMaj();}catch(e){}}
+function sigEtatMaj(){var b=document.getElementById('oprof-sig-st');if(b)b.innerHTML=sigEtatHtml();try{voeuxEtatMaj();}catch(e){}try{var ig=document.getElementById('inv-gate');if(ig)ig.checked=invitGatePref();}catch(e){}}
 function sigHtmlComplet(id){var o=sigParId(id),s=sigNorm(o||{});return sigHtml(s,s.qr!==false?((o&&o.id===sigDefId()&&USER.sigQr)||sigQrPng(s.qrUrl)):'');}
 function sigCopierHtml(id){
   var h=sigHtmlComplet(id),txt=((sigParId(id)||{}).waTxt)||'';
