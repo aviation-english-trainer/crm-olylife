@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.05 · 30/12';
+var APP_VERSION='v4.06 · 30/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -13722,9 +13722,24 @@ function leadAttribOk(l,ex){
   var tag=l.tag||l.userNom||'';if(!ex)return null;
   return ex.refere===tag||ex.refere===l.userNom||ex.referentNom===l.userNom||(ex.ctags||[]).indexOf(tag)>=0;
 }
+function leadMeme(l,c){var it={nom:l.nom,prenom:l.prenom,tel:l.tel,email:l.email};
+  if(!impNamesOk(it,c))return false;return impNamesMatch(it,c)||impTelEq(it,c)||impEmailEq(it,c)||!(l.nom||l.prenom);}
+// v4.06 — demande intégrée par erreur dans la fiche d'origine du lien (lien d'une fiche transmis à une autre personne)
+function leadMalInteg(l){if(l.statut!=='traite'||!l.cid)return null;var f=OC.find(function(x){return x.id===l.cid;});if(!f||leadMeme(l,f))return null;
+  var j=(f.journal||[]).slice().reverse().find(function(x){return/^📥 Demande d'inscription QR intégrée|^🌱 Demande de découverte intégrée/.test(String(x.texte||''))&&String(x.ts||'')>=String(l.ts||'');});return j?{f:f,j:j}:null;}
+function oLeadRepair(id){var l=leadById(id);if(!l)return;var m=leadMalInteg(l);if(!m)return;var f=m.f,item=leadItem(l,''),qui=((l.prenom||'')+' '+(l.nom||'')).trim();
+  if(!confirm('Créer la fiche de '+qui+' et retirer de la fiche de '+f.prenom+' '+f.nom+' les informations qui venaient de cette demande ?'))return;
+  var mm=String(m.j.texte).match(/complété : (.*)$/),keys=mm?mm[1].split(/,\s*/):[],ret=[];
+  keys.forEach(function(k){if(!(k in item))return;var v=item[k];
+    if(Array.isArray(v)){if(Array.isArray(f[k])){var n=f[k].length;f[k]=f[k].filter(function(x){return v.indexOf(x)<0;});if(f[k].length<n&&ret.indexOf(k)<0)ret.push(k);}return;}
+    if(f[k]!==undefined&&String(f[k])===String(v)){f[k]='';if(ret.indexOf(k)<0)ret.push(k);}});
+  if(item.notes&&f.notes&&f.notes.indexOf(item.notes)>=0){f.notes=f.notes.replace('\n\n'+item.notes,'').replace(item.notes,'');ret.push('notes');}
+  if(item.emailConsentSrc&&f.emailConsentSrc===item.emailConsentSrc){delete f.emailConsent;delete f.emailConsentLe;delete f.emailConsentSrc;ret.push('consentement e-mail');}
+  jrnAdd(f,'note','🔧 Correction : la demande d\'inscription de '+qui+' avait été intégrée par erreur dans cette fiche'+(ret.length?' — retiré : '+ret.join(', '):'')+'. Sa propre fiche est créée.');
+  oPush([f]);l.statut='nouveau';oLeadCreate(id);}
 function leadCheckHtml(l,ex){
   var tag=l.tag||l.userNom||'';
-  if(!ex){return l.statut==='traite'?'<span class="obdg brd" title="La demande est marquée intégrée mais aucune fiche ne correspond (téléphone, e-mail ou nom)">⚠️ aucune fiche trouvée</span>':'';}
+  if(!ex){var mi=leadMalInteg(l);if(mi)return'<span class="obdg brd">⚠️ intégrée par erreur dans la fiche de '+esc(mi.f.prenom+' '+mi.f.nom)+'</span> <button class="ob bgold bsm" style="min-height:32px" onclick="oLeadRepair(\''+l.id+'\')">🔧 Créer sa fiche et nettoyer celle de '+esc(prenom1(mi.f)||mi.f.nom)+'</button>';return l.statut==='traite'?'<span class="obdg brd" title="La demande est marquée intégrée mais aucune fiche ne correspond (téléphone, e-mail ou nom)">⚠️ aucune fiche trouvée</span>':'';}
   var ok=leadAttribOk(l,ex),suivi=suivisDe(ex).join(', ');
   var s=ok?'<span class="obdg bgr" title="La fiche porte bien le tag / référent de la personne qui a transmis le lien">✅ rattachée à '+esc(tag)+'</span>'
           :'<span class="obdg brd">⚠️ fiche sous « '+esc(ex.refere||'—')+' » — lien de '+esc(tag)+'</span>'+(ROLE()!=='referent'?' <button class="ob bgh bsm" style="min-height:32px" onclick="oLeadAttach(\''+l.id+'\')">🔗 Rattacher à '+esc(tag)+'</button>':'');
@@ -13751,9 +13766,8 @@ function oLeadDecSend(id){
   if(ex){var cur=interetsDe(ex);ints.forEach(function(i){if(cur.indexOf(i)<0)cur.push(i);});if(ints.length)ex.interets=cur;ex.decEnvoye=todayYMD();jrnAdd(ex,'note','🌱 Infos découverte envoyées'+(ints.length?' — '+ints.join(', '):''));oPush([ex]);}
   window.open(mkWA(l.tel,msgDecouverte(c,ints)),'_blank');
 }
-function oLeadCreate(id){
-  var l=leadById(id);if(!l)return;var isDec=l.type==='decouverte';
-  var sel=document.getElementById('ld-suivi-'+id);var suivi=sel?sel.value:'';
+// v4.06 — la fiche que construirait cette demande (partagé par l'intégration et la réparation)
+function leadItem(l,suivi){var isDec=l.type==='decouverte';
   var owner=USERS.find(function(u){return u.id===l.userId;});var tag=l.tag||(owner&&owner.tags&&owner.tags[0])||l.userNom||'';
   var item=isDec
     ?{nom:(l.nom||'?').toUpperCase(),prenom:l.prenom||'',tel:normPhone(l.tel),email:l.email||'',refere:tag,ctags:tag?[tag]:[],canal:'Lien découverte',qualification:'Tiède',etape:'Prospect',statut:ET2ST.Prospect,statutPar:PARTNER_NOM(),statutLe:new Date().toISOString(),interets:l.interets||[],notes:'Demande de découverte reçue via le lien de '+(l.userNom||'')+' le '+fD((l.ts||'').slice(0,10))+((l.interets||[]).length?' · intérêts : '+l.interets.join(', '):'')+(l.message?'\nMessage : '+l.message:'')}
@@ -13761,7 +13775,18 @@ function oLeadCreate(id){
   if(suivi)item.suiviPar=suivi;
   if(l.via){var vv=l.via,vwho=[vv.prenom,vv.nom].filter(Boolean).join(' ')+(vv.tel?' ('+vv.tel+')':'');item.notes+='\nDe la part de : '+vwho+(vv.match?' — reconnu : '+vv.matchNom:' — non reconnu dans le CRM');item.recommandePar=vv.match?vv.matchNom:vwho;if(!suivi&&vv.matchSuivi)item.suiviPar=vv.matchSuivi;}
   if(l.consentEmail&&l.email){item.emailConsent=true;item.emailConsentLe=l.ts||new Date().toISOString();item.emailConsentSrc=isDec?'formulaire découverte (lien de '+(l.userNom||'')+')':'formulaire d\'inscription (QR de '+(l.userNom||'')+')';}
-  var ex=(l.cid&&OC.find(function(x){return x.id===l.cid;}))||impFindExisting(item),c;   // v3.63.8 — formulaire pré-rempli depuis une fiche : on complète cette fiche-là
+  return item;
+}
+function oLeadCreate(id){
+  var l=leadById(id);if(!l)return;var isDec=l.type==='decouverte';
+  var sel=document.getElementById('ld-suivi-'+id);var suivi=sel?sel.value:'';
+  var item=leadItem(l,suivi);
+  // v3.63.8 — formulaire pré-rempli depuis une fiche : on complète cette fiche-là…
+  // v4.06 — …seulement si c'est bien la même personne. Un lien transmis à quelqu'un d'autre (un filleul) crée SA fiche, rattachée à la personne de la fiche d'origine.
+  var cidF=l.cid&&OC.find(function(x){return x.id===l.cid;}),pourAutre=cidF&&!leadMeme(l,cidF);
+  if(pourAutre){item.recommandePar=item.recommandePar||cidF.prenom+' '+cidF.nom;if(!item.sponsor&&cidF.memberIdOlyLife)item.sponsor=cidF.memberIdOlyLife;item.notes+='\nVenu(e) par le lien de la fiche de '+cidF.prenom+' '+cidF.nom+(cidF.memberIdOlyLife?' ('+cidF.memberIdOlyLife+', proposé comme parrain)':'');}
+  var ex=(cidF&&!pourAutre?cidF:null)||impFindExisting(item),c;
+  if(pourAutre&&ex&&ex.id===cidF.id)ex=null;
   if(ex){
     c=ex;var adds=[];
     Object.keys(item).forEach(function(k){if(k==='notes'||k==='statut'||k==='etape'||k==='statutPar'||k==='statutLe')return;if(Array.isArray(item[k])){c[k]=c[k]||[];item[k].forEach(function(v){if(c[k].indexOf(v)<0){c[k].push(v);adds.push(k);}});return;}if(item[k]&&!c[k]){c[k]=item[k];adds.push(k);}});
