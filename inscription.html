@@ -120,6 +120,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-s
       <label>Son e-mail <b>*</b></label><input id="viaEmail" type="email" placeholder="prenom@exemple.com" autocomplete="off" inputmode="email">
       <p style="margin:6px 0 0;font-size:11.5px;color:#5B6770">Cette personne recevra un simple e-mail de remerciement avec vos nom, prénom, e-mail et téléphone — rien d'autre.</p>
     </div>
+    <label class="chk" style="margin-top:14px;background:#F3F8FF;border:1px solid #C9DBF5;border-radius:12px;padding:10px 12px"><input type="checkbox" id="assurance"><span>🛡️ <b>Je souhaite l'option « Priority Order Care »</b> pour ma commande (+30 USD à ce jour) : proposée par OlyLife, elle protège votre colis contre la perte ou les dommages pendant la livraison, selon les conditions d'OlyLife. Facultatif.</span></label>
     <label style="margin-top:14px">Message (facultatif)</label><textarea id="message" rows="2" placeholder="Une précision, une question…"></textarea>
 
     <label class="chk"><input type="checkbox" id="consent"><span>J'accepte que ces informations soient transmises à mon référent Water Life High Tech et utilisées uniquement pour mon inscription OlyLife et le suivi de ma commande. Je peux en demander la suppression à tout moment. <b>*</b></span></label>
@@ -191,7 +192,7 @@ document.getElementById('f').addEventListener('submit',function(e){
   else if(document.getElementById('via').classList.contains('on')&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('viaEmail')))msg='L\'e-mail de la personne qui vous a parlé de nous ne semble pas valide.';
   if(msg){err.textContent=msg;err.style.display='block';err.scrollIntoView({behavior:'smooth',block:'center'});return;}
   var btn=document.getElementById('go');btn.disabled=true;btn.textContent='Envoi en cours…';
-  var o={op:'lead',cid:C,t:T,website:v('website'),nom:v('nom'),prenom:v('prenom'),pieceType:v('pieceType'),pieceId:v('pieceId').toUpperCase(),tel:v('tel'),email:v('email'),adresse:v('adresse'),cp:v('cp'),ville:v('ville'),pays:v('pays'),mdp:v('mdp'),message:v('message'),consent:true,consentEmail:document.getElementById('consentEmail').checked,lang:'fr',viaPrenom:v('viaPrenom'),viaNom:v('viaNom'),viaTel:v('viaTel'),viaEmail:v('viaEmail')};
+  var o={op:'lead',cid:C,t:T,website:v('website'),nom:v('nom'),prenom:v('prenom'),pieceType:v('pieceType'),pieceId:v('pieceId').toUpperCase(),tel:v('tel'),email:v('email'),adresse:v('adresse'),cp:v('cp'),ville:v('ville'),pays:v('pays'),mdp:v('mdp'),message:(document.getElementById('assurance').checked?'🛡️ Option Priority Order Care souhaitée. ':'')+v('message'),assurance:document.getElementById('assurance').checked,consent:true,consentEmail:document.getElementById('consentEmail').checked,lang:'fr',viaPrenom:v('viaPrenom'),viaNom:v('viaNom'),viaTel:v('viaTel'),viaEmail:v('viaEmail')};
   if(document.getElementById('livDiff').checked){o.livNom=v('livNom');o.livPrenom=v('livPrenom');o.livTel=v('livTel');o.livEmail=v('livEmail');o.livAdresse=v('livAdresse');o.livCp=v('livCp');o.livVille=v('livVille');o.livPays=v('livPays');
     /* compatibilité script < v3.22 : les champs fact* servent de transport pour la livraison */ o.factAdresse=o.livAdresse;o.factCp=o.livCp;o.factVille=o.livVille;o.factPays=o.livPays;o.livFlag=1;}
   post(o).then(function(d){

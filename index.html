@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.07 · 30/12';
+var APP_VERSION='v4.08 · 30/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -6468,10 +6468,11 @@ function oOpenF(id){
       +((c.factAdresse||c.factCp||c.factVille||c.factPays)?'<div class="od-row"><span class="od-lbl">Ancienne adresse de facturation</span><span class="od-val">'+esc([c.factAdresse,(c.factCp||'')+' '+(c.factVille||''),c.factPays].map(function(x){return String(x||'').trim();}).filter(Boolean).join(', '))+' <span class="t-muted">(saisie avant la v3.29.3 — à reporter dans l\'adresse si besoin)</span></span></div>':'')
       +'<div class="od-row"><span class="od-lbl">Essai de l\'appareil</span><span class="od-val">'+(c.essaiOk?'✅ accepte de faire essayer — '+essaiLbl(c):c.essaiMode==='non'?'Non':'—')+'</span></div>'
       +(c.geo?'<div class="od-row"><span class="od-lbl">Carte</span><span class="od-val"><a style="color:var(--aqua);cursor:pointer" onclick="oClose();oSw(\'carte\')">Voir sur la carte ↗</a></span></div>':''),false):'')
-    +((c.memberIdOlyLife||c.numCommande||c.rangOly||c.boCompte||c.pieceId)?odSec('🟢 OlyLife — compte & commande',
+    +((c.memberIdOlyLife||c.numCommande||c.rangOly||c.boCompte||c.pieceId||c.assuranceSouhait||c.assurance!==undefined)?odSec('🟢 OlyLife — compte & commande',
       '<div class="od-row"><span class="od-lbl">ID membre</span><span class="od-val">'+esc(c.memberIdOlyLife||'—')+'</span></div>'
       +(c.memberIdOlyLife&&!isRef?'<div class="od-row"><span class="od-lbl">1ʳᵉ commission</span><span class="od-val">'+(function(){var a=(c.actions||{}).premiereCommission;return stChip(!!(a&&a.done),a&&a.par,a&&a.doneAt,'Expliquée','À expliquer quand elle tombe')+' <button class="ob '+(a&&a.done?'bgh':'bgold')+' bsm" style="margin-left:6px" onclick="oCommOpen(\''+c.id+'\')">🎉 '+(a&&a.done?'Renvoyer':'Expliquer la première commission')+'</button>';})()+'</span></div>':'')
       +'<div class="od-row"><span class="od-lbl">Rang</span><span class="od-val">'+esc(c.rangOly||'Aucun rang')+'</span></div>'
+      +assuranceRow(c)
       +'<div class="od-row"><span class="od-lbl">Commande sur le BO de</span><span class="od-val">'+esc(c.boCompte||'—')+'</span></div>'
       +(c.pieceId?'<div class="od-row"><span class="od-lbl">Pièce d\'identité</span><span class="od-val"><span id="od-piece-'+c.id+'" style="font-family:monospace">'+esc(maskIdView(c.pieceId))+'</span>'+(can('identifiants')&&/^••••/.test(String(c.pieceId))?' <button type="button" class="ob bgh bsm" style="margin-left:6px" onclick="oPieceShow(\''+c.id+'\',this)">👁 Afficher</button>':'')+'</span></div>':'')
       +(c.numCommande?'<div class="od-row"><span class="od-lbl">N° commande</span><span class="od-val">'+c.numCommande+'</span></div>'
@@ -6860,6 +6861,24 @@ function boPaiement(t){
   if(!m)return null;var v=m[1].toLowerCase();
   return{mode:/ec.*credit|credit.*ec/.test(v)?'ec_cb':/ec.*binance/.test(v)?'ec_binance':/credit/.test(v)?'cb':/binance/.test(v)?'binance':/paypal/.test(v)?'paypal':'ec',fois:1};
 }
+// v4.08 — option « Priority Order Care » (protection du colis contre la perte ou les dommages, ajoutée par OlyLife en déc. 2026)
+// Sur la page de commande, le libellé « +$30.00 USD » s'affiche que la case soit cochée ou non : on le déduit des montants
+// (Total = Commande + Taxe + Frais + option) ou d'une mention explicite. Renvoie {oui, prix} ou null si on ne peut pas savoir.
+function assuranceRow(c){var v=c.assurance,px=c.assurancePrix||30;
+  return'<div class="od-row"><span class="od-lbl" title="Option OlyLife à la commande : protection du colis contre la perte ou les dommages">🛡️ Priority Order Care</span><span class="od-val"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" '+(v===true?'checked':'')+' onchange="oAssurance(\''+c.id+'\',this.checked)">'+(v===true?'<b style="color:var(--g,#126A3C)">souscrite</b> · +'+px+' USD':v===false?'non souscrite':'<span class="t-muted">non renseignée</span>')+'</label>'+(c.assuranceSouhait&&v!==true?' <span class="obdg bor" title="Demandée sur le formulaire d\'inscription">souhaitée à l\'inscription</span>':'')+'</span></div>';}
+function oAssurance(cid,on){var c=OC.find(function(x){return x.id===cid;});if(!c)return;c.assurance=!!on;if(on&&!c.assurancePrix)c.assurancePrix=30;
+  jrnAdd(c,'note','🛡️ Priority Order Care '+(on?'cochée : protection du colis (+'+(c.assurancePrix||30)+' USD)':'décochée'));oPush([c]);oSaveCache();oT(on?'🛡️ Option notée':'Option retirée','s');}
+function boAssurance(t){
+  t=String(t||'');if(!/priority\s*order\s*care/i.test(t))return null;
+  var num=function(rx){var m=t.match(rx);return m?parseFloat(String(m[1]).replace(/,/g,'')):NaN;};
+  var prix=num(/priority\s*order\s*care[^\n\d]{0,12}\+?\s*(?:USD)?\s*\$?\s*([\d.,]+)/i);if(!(prix>0))prix=30;
+  var tot=num(/total\s*amount\s*[:：]?\s*(?:USD)?\s*\$?\s*([\d.,]+)/i),cmd=num(/order\s*amount\s*[:：]?\s*(?:USD)?\s*\$?\s*([\d.,]+)/i),
+      tax=num(/\btax\s*[:：]\s*(?:USD)?\s*\$?\s*([\d.,]+)/i)||0,fr=num(/fees\s*and\s*charges\s*[:：]?\s*(?:USD)?\s*\$?\s*([\d.,]+)/i)||0;
+  if(tot>0&&cmd>0){var d=tot-cmd-tax-fr;if(Math.abs(d-prix)<0.6)return{oui:true,prix:prix};if(Math.abs(d)<0.6)return{oui:false,prix:prix};}
+  if(/priority\s*order\s*care\s*[:：]\s*(yes|oui|true|✓|✔)/i.test(t))return{oui:true,prix:prix};
+  if(/priority\s*order\s*care\s*[:：]\s*(no|non|false|0(?:\.00)?)\b/i.test(t))return{oui:false,prix:prix};
+  return null;
+}
 function boCapi(x){return String(x||'').toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase();});}
 function boProdMatch(nm){
   nm=String(nm||'').toLowerCase();if(!nm)return'';
@@ -6915,6 +6934,7 @@ function impCleanBO(it,txt){
     var pr=boProduits(txt);if(pr.length)it.produits=pr;
     else if((String(txt||'').match(/OLY-[A-Z0-9]{3,}/gi)||[]).length>=2)it.produits=[];   // plusieurs articles au catalogue sans quantité lisible : on préfère ne rien deviner
     var pay=boPaiement(txt);if(pay)it.paiement={mode:pay.mode,fois:1,note:'',par:PARTNER_NOM(),le:todayYMD()};
+    var asu=boAssurance(txt);if(asu){it.assurance=asu.oui;it.assurancePrix=asu.prix;}
   }catch(e){}
   return it;
 }
@@ -6925,7 +6945,7 @@ function impMergeSame(items){
     var tel=String(it.tel||'').replace(/\D/g,'').slice(-9),mail=String(it.email||'').toLowerCase();
     var tw=out.filter(function(x){var t2=String(x.tel||'').replace(/\D/g,'').slice(-9),m2=String(x.email||'').toLowerCase();
       return(tel&&t2&&tel===t2)||(mail&&m2&&mail===m2);})[0];
-    if(tw){var keep=tw._src;impFold(tw,it);if(it.produits&&it.produits.length)tw.produits=it.produits;if(it.paiement)tw.paiement=it.paiement;tw._src=keep;}
+    if(tw){var keep=tw._src;impFold(tw,it);if(it.produits&&it.produits.length)tw.produits=it.produits;if(it.paiement)tw.paiement=it.paiement;if(it.assurance!==undefined){tw.assurance=it.assurance;tw.assurancePrix=it.assurancePrix;}tw._src=keep;}
     else out.push(it);
   });
   return out;
@@ -11937,7 +11957,7 @@ function cptPrincipalVide(c){
   return !String(c.memberIdOlyLife||'').trim()&&!String(c.numCommande||'').trim()&&!String(c.tracking||'').trim()&&!((c.produits||[]).length);
 }
 // v3.53 — verser un « autre compte » dans le compte principal, directement depuis la fiche (sans passer par Modifier)
-var CPT_MLBL={memberIdOlyLife:'n° de distributeur',email:'e-mail du compte',numCommande:'n° de commande',dateCommande:'date de commande',transporteur:'transporteur',tracking:'n° de suivi',dateLivraison:'date de livraison',dateReception:'date de réception',dateInstall:'date d\'installation',installConfirm:'installation confirmée',produits:'appareil(s)',livraisons:'colis',rangOly:'rang',sponsor:'parrain',placement:'placement',cote:'côté binaire',paiement:'règlement',notes:'notes'};
+var CPT_MLBL={assurance:'Priority Order Care',assurancePrix:'prix de l\'option',memberIdOlyLife:'n° de distributeur',email:'e-mail du compte',numCommande:'n° de commande',dateCommande:'date de commande',transporteur:'transporteur',tracking:'n° de suivi',dateLivraison:'date de livraison',dateReception:'date de réception',dateInstall:'date d\'installation',installConfirm:'installation confirmée',produits:'appareil(s)',livraisons:'colis',rangOly:'rang',sponsor:'parrain',placement:'placement',cote:'côté binaire',paiement:'règlement',notes:'notes'};
 function oCptFusion(cid,i){
   var c=OC.find(function(x){return x.id===cid;});if(!c||!canEditContact(c))return;
   var k=(c.comptes||[])[i];if(!k){oT('Compte introuvable','e');return;}
@@ -12235,7 +12255,7 @@ function oCompteDel(i){oCompteCollect();var k=FORM_COMPTES[i];if(k&&(k.memberIdO
 
 // ── Import : un autre n° de distributeur de la même personne devient un compte de plus (pas un écrasement) ──
 var IMP_IDMODE={};
-var CPT_IMPORT_KEYS=['memberIdOlyLife','email','numCommande','dateCommande','transporteur','tracking','dateLivraison','rangOly','sponsor','placement','cote','livraisons'];
+var CPT_IMPORT_KEYS=['memberIdOlyLife','email','numCommande','dateCommande','transporteur','tracking','dateLivraison','rangOly','sponsor','placement','cote','livraisons','assurance','assurancePrix'];
 function impCompteRoute(it,ex){
   if(!ex||!it.memberIdOlyLife)return null;
   var ea=String(it.memberIdOlyLife).toUpperCase(),main=String(ex.memberIdOlyLife||'').toUpperCase();
@@ -13692,6 +13712,7 @@ function oLeadsRender(){
           +'<span>🧾 <b>'+esc([l.adresse,l.cp,l.ville,l.pays].filter(Boolean).join(', ')||'—')+'</b></span>')
         +((l.livAdresse||l.factAdresse||l.livNom)?'<span>📦 Livraison : <b>'+esc([[l.livNom,l.livPrenom].filter(Boolean).join(' '),l.livTel,l.livAdresse||l.factAdresse,l.livCp||l.factCp,l.livVille||l.factVille,l.livPays||l.factPays].filter(Boolean).join(', '))+'</b></span>':'')
         +(l.alerteA&&l.alerteA.length?'<span style="grid-column:1/-1;color:var(--t2)">✉️ Alerte envoyée à : <b>'+esc(l.alerteA.join(', '))+'</b>'+(l.recapEnvoye?' · récapitulatif envoyé au demandeur':'')+(l.viaMerciEnvoye?' · merci envoyé à '+esc(l.viaMerciEnvoye):'')+'</span>':'')
+        +((l.assurance||/priority order care/i.test(String(l.message||'')))?'<span style="grid-column:1/-1">🛡️ <b>Souhaite l\'option Priority Order Care</b> (protection du colis, cochée à la commande)</span>':'')
         +(l.message?'<span style="grid-column:1/-1">💬 '+esc(l.message)+'</span>':'')
         +leadViaHtml(l)
         +'<span>'+(l.consent?'✅ consentement donné':'<span style="color:var(--rd)">⚠️ sans consentement</span>')+(l.consentEmail?' · 📧 accepte nos e-mails':'')+'</span>'
@@ -13789,6 +13810,7 @@ function oLeadCreate(id){
   var l=leadById(id);if(!l)return;var isDec=l.type==='decouverte';
   var sel=document.getElementById('ld-suivi-'+id);var suivi=sel?sel.value:'';
   var item=leadItem(l,suivi);
+  if(l.assurance||/priority order care/i.test(String(l.message||''))){item.assuranceSouhait=true;item.notes+='\n🛡️ Option Priority Order Care souhaitée à la commande';}
   // v3.63.8 — formulaire pré-rempli depuis une fiche : on complète cette fiche-là…
   // v4.06 — …seulement si c'est bien la même personne. Un lien transmis à quelqu'un d'autre (un filleul) crée SA fiche, rattachée à la personne de la fiche d'origine.
   var cidF=l.cid&&OC.find(function(x){return x.id===l.cid;}),pourAutre=cidF&&!leadMeme(l,cidF);
