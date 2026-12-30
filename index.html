@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.06 · 30/12';
+var APP_VERSION='v4.07 · 30/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -13701,7 +13701,7 @@ function oLeadsRender(){
           +(isDec?'<button class="ob bwa bsm" style="min-height:40px" onclick="oLeadDecSend(\''+l.id+'\')">🌱 Envoyer les infos</button>':'')
           +'<button class="ob bgold bsm" style="min-height:40px" onclick="oLeadCreate(\''+l.id+'\')">'+(ex?'🔗 Compléter la fiche':'➕ Créer la fiche')+'</button>':'')
         +(!isDec&&canAssign?'<button class="ob bgh bsm" style="min-height:40px" onclick="oLeadMdp(\''+l.id+'\')">🔑 Mot de passe & pièce</button>':'')
-        +(l.tel&&!isDec?'<a class="ob bwa bsm" style="min-height:40px;text-decoration:none" target="_blank" href="'+mkWA(l.tel,'Bonjour '+(l.prenom||'').split(' ')[0]+' 🌿 J\'ai bien reçu vos informations d\'inscription OlyLife, je m\'en occupe et reviens vers vous très vite.\n'+rqSignature())+'">💬 WhatsApp</a>':'')
+        +(l.tel&&!isDec?'<a class="ob bwa bsm" style="min-height:40px;text-decoration:none" target="_blank" href="'+mkWA(l.tel,leadMsgAccueil(l)+'\n'+rqSignature())+'">💬 WhatsApp</a>':'')
         +(ex?'<button class="ob bgh bsm" style="min-height:40px" onclick="oOpenF(\''+ex.id+'\')">👁 Voir la fiche</button>':'')
         +(isAdm?'<button class="ob bsm" style="min-height:40px;background:var(--rdp);color:var(--rd);border:none;margin-left:auto" onclick="oLeadDel(\''+l.id+'\')">🗑</button>':'')
       +'</div></div>';
@@ -13722,6 +13722,14 @@ function leadAttribOk(l,ex){
   var tag=l.tag||l.userNom||'';if(!ex)return null;
   return ex.refere===tag||ex.refere===l.userNom||ex.referentNom===l.userNom||(ex.ctags||[]).indexOf(tag)>=0;
 }
+// v4.07 — premier message à une personne qui ne vous connaît pas encore : on dit qui l'a mise en relation
+function leadIntermediaire(l){var v=l.via,moi=normStr(PARTNER_NOM());
+  var n=v&&(v.prenom||v.nom)?(v.match&&v.matchNom?v.matchNom:boCapi(v.prenom||'')+' '+String(v.nom||'').toUpperCase()).trim():(l.userNom||'');
+  return n&&normStr(n)!==moi?n:'';}
+function leadMsgAccueil(l){var p=boCapi(String(l.prenom||'').split(/\s+/)[0]),inter=leadIntermediaire(l),moi=PARTNER_NOM()||'',isDec=l.type==='decouverte';
+  if(!inter)return'Bonjour '+p+' 🌿 J\'ai bien reçu vos informations'+(isDec?'':' d\'inscription OlyLife')+', je m\'en occupe et reviens vers vous très vite.';
+  var ip=String(inter).split(/\s+/).filter(function(w){return w!==w.toUpperCase();}).join(' ')||boCapi(String(inter).split(/\s+/)[0]);
+  return'Bonjour '+p+' 🌿\n\nJe me présente : '+moi+', de l\'association Water Life High Tech. '+inter+' m\'a transmis '+(isDec?'vos coordonnées : vous aimeriez découvrir les appareils OlyLife.':'le formulaire d\'inscription OlyLife rempli à votre nom : je m\'occupe de votre inscription avec '+ip+'.')+'\n\nJe reviens vers vous très vite. Enregistrez mon numéro pour reconnaître mes messages 🙂';}
 function leadMeme(l,c){var it={nom:l.nom,prenom:l.prenom,tel:l.tel,email:l.email};
   if(!impNamesOk(it,c))return false;return impNamesMatch(it,c)||impTelEq(it,c)||impEmailEq(it,c)||!(l.nom||l.prenom);}
 // v4.06 — demande intégrée par erreur dans la fiche d'origine du lien (lien d'une fiche transmis à une autre personne)
