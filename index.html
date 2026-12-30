@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.04 · 27/12';
+var APP_VERSION='v4.05 · 30/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7169,8 +7169,13 @@ function impForceNew(i,annuler){var it=IMP_PARSED[i];if(!it)return;var k=impKey(
 function impNamesOk(it,c){
   if(!(it.nom&&it.prenom&&c.nom&&c.prenom))return true;
   var iN=normStr(it.nom),iP=prem(it.prenom),cN=normStr(c.nom),cP=prem(c.prenom);
-  return(cN===iN&&cP===iP)||(cN===normStr(it.prenom)&&cP===prem(it.nom));
+  if((cN===iN&&cP===iP)||(cN===normStr(it.prenom)&&cP===prem(it.nom)))return true;
+  // v4.05 — même nom de famille et même premier prénom, quel que soit l'ordre lu sur le BO
+  // (« SOPHIE Patricia Paulette Corrado » = « CORRADO Sophie Patrica Paulette ») ; un autre prénom du même foyer reste une autre personne
+  var A=impNameToks(it),B=impNameToks(c),dans=function(L,w){return!!w&&L.indexOf(w)>=0;},mots=function(s){return normStr(s).toLowerCase().split(/[\s-]+/).filter(Boolean);};
+  return(mots(c.nom).every(function(w){return dans(A,w);})&&dans(A,cP))||(mots(it.nom).every(function(w){return dans(B,w);})&&dans(B,iP));
 }
+function impNameToks(x){return normStr((x.nom||'')+' '+(x.prenom||'')).toLowerCase().split(/[\s-]+/).filter(Boolean);}
 function impNamesMatch(it,c){return!!(it.nom&&it.prenom&&c.nom&&c.prenom)&&impNamesOk(it,c);}
 function impTelEq(it,c){var t=tel9(it.tel);return!!(t&&t.length>=9&&tel9(c.tel)===t);}
 function impEmailEq(it,c){return!!(it.email&&c.email&&c.email.toLowerCase().trim()===it.email.toLowerCase().trim());}
