@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.09 · 31/12';
+var APP_VERSION='v4.10 · 31/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -6945,7 +6945,7 @@ function impMergeSame(items){
     var tel=String(it.tel||'').replace(/\D/g,'').slice(-9),mail=String(it.email||'').toLowerCase();
     var tw=out.filter(function(x){var t2=String(x.tel||'').replace(/\D/g,'').slice(-9),m2=String(x.email||'').toLowerCase();
       return(tel&&t2&&tel===t2)||(mail&&m2&&mail===m2);})[0];
-    if(tw){var keep=tw._src;impFold(tw,it);if(it.produits&&it.produits.length)tw.produits=it.produits;if(it.paiement)tw.paiement=it.paiement;if(it.assurance!==undefined){tw.assurance=it.assurance;tw.assurancePrix=it.assurancePrix;}tw._src=keep;}
+    if(tw){var keep=tw._src;impFold(tw,it);if(it.produits&&it.produits.length){tw.produits=tw.produits||[];it.produits.forEach(function(p){if(tw.produits.indexOf(p)<0)tw.produits.push(p);});}if(it.paiement)tw.paiement=it.paiement;if(it.assurance!==undefined){tw.assurance=it.assurance;tw.assurancePrix=it.assurancePrix;}tw._src=keep;}
     else out.push(it);
   });
   return out;
@@ -12218,7 +12218,9 @@ function oCompteRender(){
   box.innerHTML=FORM_COMPTES.map(function(k,i){
     return'<div class="cpt-box" data-i="'+i+'"><div class="cpt-hd"><b>'+(i+2)+'ᵉ compte</b>'+(k.memberIdOlyLife?' <span style="color:var(--t3)">· '+esc(k.memberIdOlyLife)+'</span>':'')+'<button type="button" class="ob bgh bsm" onclick="oCompteMerge('+i+')" title="Ce n\'est pas un 2e compte : verser ses informations dans le compte principal et le retirer">⬆️ Fusionner</button> <button type="button" class="ob bgh bsm" onclick="oCompteSwap('+i+')" title="Ce compte devient le principal ; l\'actuel principal prend sa place ici">↔ Principal</button> <button type="button" class="ob bgh bsm" onclick="oCompteDel('+i+')">🗑 Retirer</button></div><div class="ofg">'
       +CPT_FIELDS.map(function(f){
-        var v=f[0]==='produit'?((k.produits||[])[0]||''):f[0]==='installConfirm'?(k.installConfirm?'Oui':''):(k[f[0]]||''),inp;
+        if(f[0]==='produit'){var kp=k.produits||[],L=PRODUCTS.concat(kp.filter(function(p){return PRODUCTS.indexOf(p)<0;}));   // v4.10 — plusieurs appareils sous un même n° de distributeur
+          return'<div class="ofg1" style="grid-column:1/-1"><label class="ofl">Appareil(s) de ce compte</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+L.map(function(P){var on=kp.indexOf(P)>=0;return'<label class="cpt-prod" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1.5px solid '+(on?'var(--g,#126A3C)':'var(--bd)')+';background:'+(on?'rgba(18,106,60,.08)':'transparent')+';font-size:12.5px;cursor:pointer"><input type="checkbox" value="'+esc(P)+'"'+(on?' checked':'')+' onchange="this.parentNode.style.borderColor=this.checked?\'var(--g,#126A3C)\':\'var(--bd)\';this.parentNode.style.background=this.checked?\'rgba(18,106,60,.08)\':\'transparent\'">'+esc(String(P).replace(/\s*\(.*\)$/,''))+'</label>';}).join('')+'</div></div>';}
+        var v=f[0]==='installConfirm'?(k.installConfirm?'Oui':''):(k[f[0]]||''),inp;
         if(f[2]==='select'){var o=f[0]==='cote'?['','Gauche','Droite']:f[0]==='installConfirm'?['','Oui']:['','P1 - Starter','P2 - Builder','P3 - Leader','P4 - Supervisor','P5 - Pioneer'];
           inp='<select class="ofc" data-f="'+f[0]+'">'+o.map(function(x){return'<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+(x||(f[0]==='cote'?'—':f[0]==='installConfirm'?'Non':'Aucun rang'))+'</option>';}).join('')+'</select>';}
         else inp='<input type="'+f[2]+'" class="ofc" data-f="'+f[0]+'" value="'+esc(v)+'"'+(f[3]?' placeholder="'+esc(f[3])+'"':'')+(f[0]==='sponsor'||f[0]==='placement'?' list="bo-list" autocomplete="off"':f[0]==='produit'?' list="prod-list" autocomplete="off"':f[0]==='transporteur'?' list="carrier-list"':'')+'>';
@@ -12229,8 +12231,9 @@ function oCompteRender(){
 function oCompteCollect(){
   document.querySelectorAll('#fo-comptes .cpt-box').forEach(function(b){
     var k=FORM_COMPTES[+b.getAttribute('data-i')];if(!k)return;
+    k.produits=[].slice.call(b.querySelectorAll('.cpt-prod input:checked')).map(function(i){return i.value;});
     b.querySelectorAll('[data-f]').forEach(function(el){var f=el.getAttribute('data-f'),v=el.value.trim();
-      if(f==='produit')k.produits=v?[v]:[];else if(f==='memberIdOlyLife')k[f]=v.toUpperCase();else if(f==='installConfirm')k[f]=v==='Oui';else if(f==='sponsor'||f==='placement')k[f]=eaNorm(v);else if(f==='email')k[f]=v.toLowerCase().trim();else k[f]=v;});
+      if(f==='produit')return;else if(f==='memberIdOlyLife')k[f]=v.toUpperCase();else if(f==='installConfirm')k[f]=v==='Oui';else if(f==='sponsor'||f==='placement')k[f]=eaNorm(v);else if(f==='email')k[f]=v.toLowerCase().trim();else k[f]=v;});
   });
   return FORM_COMPTES.filter(function(k){return k.memberIdOlyLife||k.numCommande||k.tracking||(k.produits&&k.produits.length);});
 }
@@ -12240,8 +12243,8 @@ function oCompteSwap(i){
   if(!confirm('Faire de '+(k.memberIdOlyLife||'ce compte')+' le compte principal de la fiche ? Les données actuelles du principal passent dans ce bloc (vous pourrez ensuite le retirer).'))return;
   var ids={memberIdOlyLife:'fl-memberid',numCommande:'fl-numcmd',dateCommande:'fl-datecmd',transporteur:'fl-transp',tracking:'fl-tracking',dateLivraison:'fl-datelivr',rangOly:'fo-rang',sponsor:'fe-sponsor',placement:'fe-placement',cote:'fe-cote'};
   Object.keys(ids).forEach(function(f){var el=document.getElementById(ids[f]);if(!el)return;var mv=el.value,kv=k[f]||'';el.value=kv;k[f]=mv;});
-  var kp=(k.produits||[])[0]||'',mp=[];document.querySelectorAll('#opg .oprd').forEach(function(p){var cb=p.querySelector('input');if(cb.checked)mp.push(cb.value);cb.checked=cb.value===kp;p.classList.toggle('on',cb.checked);});
-  k.produits=mp.slice(0,1);
+  var kp=(k.produits||[]).slice(),mp=[];document.querySelectorAll('#opg .oprd').forEach(function(p){var cb=p.querySelector('input');if(cb.checked)mp.push(cb.value);cb.checked=kp.indexOf(cb.value)>=0;p.classList.toggle('on',cb.checked);});
+  k.produits=mp;
   oCompteRender();oT('↔ Comptes échangés — vérifiez puis enregistrez','s');
 }
 // v3.51 — ce bloc n'était pas un vrai 2e compte (même commande importée deux fois) : on verse ses informations dans le compte principal
@@ -12249,13 +12252,13 @@ function oCompteMerge(i){
   oCompteCollect();var k=FORM_COMPTES[i];if(!k)return;
   var ids={memberIdOlyLife:'fl-memberid',numCommande:'fl-numcmd',dateCommande:'fl-datecmd',transporteur:'fl-transp',tracking:'fl-tracking',dateLivraison:'fl-datelivr',rangOly:'fo-rang',sponsor:'fe-sponsor',placement:'fe-placement',cote:'fe-cote'};
   var LBL={memberIdOlyLife:'n° de distributeur',numCommande:'n° de commande',dateCommande:'date de commande',transporteur:'transporteur',tracking:'n° de suivi',dateLivraison:'date de livraison',rangOly:'rang',sponsor:'parrain',placement:'placement',cote:'côté'};
-  var chg=[],prod=(k.produits||[])[0]||'';
+  var chg=[],prods=(k.produits||[]).slice();
   Object.keys(ids).forEach(function(f){var el=document.getElementById(ids[f]);if(!el)return;var kv=String(k[f]||'').trim(),mv=String(el.value||'').trim();
     if(kv&&kv!==mv)chg.push('• '+LBL[f]+' : '+(mv?mv+' → ':'')+kv);});
-  if(prod&&!document.querySelector('#opg .oprd input[value="'+prod.replace(/"/g,'&quot;')+'"]:checked'))chg.push('• appareil ajouté : '+prod);
+  prods.forEach(function(prod){if(!document.querySelector('#opg .oprd input[value="'+prod.replace(/"/g,'&quot;')+'"]:checked'))chg.push('• appareil ajouté : '+prod);});
   if(!confirm('Verser ce compte dans le compte principal de la fiche ?\n\n'+(chg.length?chg.join('\n'):'(rien de nouveau à reprendre)')+'\n\nLe bloc sera ensuite retiré.'))return;
   Object.keys(ids).forEach(function(f){var el=document.getElementById(ids[f]);if(!el)return;var kv=String(k[f]||'').trim();if(kv)el.value=kv;});
-  if(prod)document.querySelectorAll('#opg .oprd').forEach(function(pz){var cb=pz.querySelector('input');if(cb.value===prod&&!cb.checked){cb.checked=true;pz.classList.add('on');}});
+  document.querySelectorAll('#opg .oprd').forEach(function(pz){var cb=pz.querySelector('input');if(prods.indexOf(cb.value)>=0&&!cb.checked){cb.checked=true;pz.classList.add('on');}});
   if(k.installConfirm){var ic=document.getElementById('fl-install');if(ic&&!ic.checked)ic.checked=true;}
   FORM_COMPTES.splice(i,1);oCompteRender();oT('⬆️ Compte fusionné avec le principal — vérifiez puis enregistrez','s');
 }
