@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.10 · 31/12';
+var APP_VERSION='v4.11 · 31/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7006,7 +7006,10 @@ function parseOlyOrderOcr(text){
   var prods=[],prodName='';
   if(/p90\s*\+|p90plus|HCA002A/i.test(flat)){prods.push('Tera-P90+ (PEMF/Terahertz)');prodName='Tera-P90+';}
   else if(/tera[\s-]*p90|HCA002\b/i.test(flat)){prods.push('Tera-P90 (PEMF/Terahertz)');prodName='Tera-P90';}
-  PRODUCTS.forEach(function(P){if(/p90/i.test(P))return;var pk=P.toLowerCase().split('(')[0].trim();var w=pk.split(/\s+/)[0];if(w.length>=4&&new RegExp('\\b'+w,'i').test(flat)&&prods.indexOf(P)<0){prods.push(P);if(!prodName)prodName=pk;}});
+  PRODUCTS.forEach(function(P){if(/p90|galaxy/i.test(P))return;var pk=P.toLowerCase().split('(')[0].trim();var w=pk.split(/\s+/)[0];if(w.length>=4&&new RegExp('\\b'+w,'i').test(flat)&&prods.indexOf(P)<0){prods.push(P);if(!prodName)prodName=pk;}});
+  // v4.11 — lunettes Galaxy : le BO les appelle aussi « Eye Massager G1-Max » / « G-One », sans le mot Galaxy ; on distingue les deux modèles
+  var g1=/\bg1[-\s]?max\b/i.test(flat),g0=/\bg[-\s]?one\b/i.test(flat);if(!g1&&!g0&&/galaxy/i.test(flat))g0=true;
+  [[g1,PRODUCTS[5]],[g0,PRODUCTS[6]]].forEach(function(x){if(x[0]&&prods.indexOf(x[1])<0){prods.push(x[1]);if(!prodName)prodName=x[1].toLowerCase().split('(')[0].trim();}});
   var pz=flat.indexOf('OLY-')>=0?flat.slice(flat.indexOf('OLY-')):flat;var prix=after(/(\d{2,5}[.,]\d{2})\s*(?:\d{1,2}\s+)?(?:\S+\s+){0,4}?USD/i,pz)||after(/(\d{2,5}[.,]\d{2})\s*USD/i);var qte=after(/\d{2,5}[.,]\d{2}\s*(\d{1,2})\b/,pz)||after(/USD\s*(\d{1,2})\b/i)||'1';
   // Transporteur, tracking, date de livraison (tableau « Delivery information »)
   var transporteur='',trackingNums=[],dLivr='';
