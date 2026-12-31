@@ -1101,7 +1101,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
 @keyframes ovin{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
 .ob:active{transform:scale(.97);}
 .dk:active{transform:scale(.97);}
-.oimp-diff{font-size:10.5px;line-height:1.55;margin-top:3px;}
+.oimp-diff{font-size:10.5px;line-height:1.55;margin-top:3px;white-space:normal;}
 .oimp-diff .nw{color:var(--gr);font-weight:600;}
 .oimp-diff .kn{color:var(--t3);}
 /* ═══════════════ v3.2 — ARBRE MAGIQUE (généalogie à bulles) ═══════════════ */
@@ -2866,7 +2866,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.08 · 30/12';
+var APP_VERSION='v4.09 · 31/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -7358,7 +7358,7 @@ function oImpAnalyse(){
     else if(!ex){badge='<span class="obdg bgr">🆕 nouveau</span>';it._state='new';if(it._bo)detail='<div class="oimp-diff"><span class="nw" style="color:#C0392B">⚠️ L\'ID membre '+esc(it.memberIdOlyLife||'')+(it.numCommande?' / la commande n°'+esc(it.numCommande):'')+' figure déjà sur la fiche de <b>'+esc(it._bo)+'</b> (probable erreur de fusion). La nouvelle fiche est créée avec ses propres données.</span> <button type="button" class="ob bgh bsm" style="margin-top:4px" onclick="impCleanOther(\''+it._boId+'\',\''+esc(it.memberIdOlyLife||'')+'\',\''+esc(it.numCommande||'')+'\',this)">🧹 Retirer ces données de la fiche '+esc(it._bo)+'</button></div>';}
     else{
       var rt=impCompteRoute(it,ex),eaI=String(it.memberIdOlyLife||'').toUpperCase();
-      if(rt){badge='<span class="obdg baq">🧬 autre compte</span>';it._state='merge';
+      if(rt){badge='<span class="obdg baq">🧬 '+(rt.isNew?'n° ajouté à la fiche':'compte mis à jour')+'</span>';it._state='merge';it._cible=ex.nom+' '+(ex.prenom||'');it._ea=eaI;it._eaNew=!!rt.isNew;
         detail='<div class="oimp-diff"><span class="nw">🧬 Même personne que <b>'+esc(ex.nom+' '+(ex.prenom||''))+'</b> ('+esc(ex.memberIdOlyLife)+') : '+eaI+' sera '+(rt.isNew?'ajouté comme <b>autre n° de distributeur</b>':'mis à jour (compte déjà connu)')+(it.numCommande?' · commande '+esc(it.numCommande):'')+'</span><br><button type="button" class="ob bgh bsm" style="margin-top:4px" onclick="impIdMode(\''+eaI+'\',\'replace\')">↔ Non : remplacer l\'ID principal de la fiche</button></div>';}
       else{
       var d=impDiff(it,ex);
@@ -7382,7 +7382,15 @@ function oImpAnalyse(){
   var incRow=document.getElementById('oimp-inc-row');
   if(incRow){incRow.style.display=nbInc?'flex':'none';document.getElementById('oimp-inc-n').textContent=nbInc;document.getElementById('oimp-inc').checked=false;}
   var go=document.getElementById('oimp-go');
-  go.textContent='Importer '+(items.length-nbInc)+' fiche(s)'+(nbInc?' (+'+nbInc+' incomplètes ignorées)':'');
+  // v4.09 — dire ce qui va réellement se passer : nouvelles fiches, mises à jour, n° ajoutés à une fiche existante
+  var ok=items.filter(function(it){return!((!it.nom&&!it.prenom)||(!it.tel&&!it.email));}),nN=ok.filter(function(it){return it._state==='new';}).length,
+      cpt=ok.filter(function(it){return it._state==='merge'&&it._ea;}),nM=ok.filter(function(it){return it._state==='merge'&&!it._ea;}).length,nD=ok.filter(function(it){return it._state==='dup';}).length,parts=[];
+  if(nN)parts.push(nN+' nouvelle'+(nN>1?'s':'')+' fiche'+(nN>1?'s':''));
+  if(cpt.length)parts.push(cpt.length===1?(cpt[0]._eaNew?cpt[0]._ea+' ajouté à la fiche de '+cpt[0]._cible:'compte '+cpt[0]._ea+' de '+cpt[0]._cible+' mis à jour'):cpt.length+' n° de distributeur rattachés à des fiches existantes');
+  if(nM)parts.push(nM+' fiche'+(nM>1?'s':'')+' complétée'+(nM>1?'s':''));
+  if(nD)parts.push(nD+' doublon'+(nD>1?'s':'')+' ignoré'+(nD>1?'s':''));
+  document.getElementById('oimp-prev-ttl').textContent='Aperçu — '+(parts.join(' · ')||items.length+' fiche(s) détectée(s)');
+  go.textContent=(nN===0&&cpt.length===1&&!nM?'Importer : '+(cpt[0]._eaNew?'ajouter '+cpt[0]._ea+' à la fiche de '+cpt[0]._cible:'mettre à jour le compte '+cpt[0]._ea):'Importer '+(parts.join(' · ')||(items.length-nbInc)+' fiche(s)'))+(nbInc?' (+'+nbInc+' incomplètes ignorées)':'');
   go.style.display='block';
 }
 function oImpGo(){
