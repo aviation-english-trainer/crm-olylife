@@ -1771,6 +1771,7 @@ table.ctbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
               </div>
               <div class="ofg1"><label class="ofl">N° de tracking</label><input type="text" class="ofc" id="fl-tracking" placeholder="CA295337286DE"></div>
               <div class="ofg1"><label class="ofl">Date de livraison</label><input type="date" class="ofc" id="fl-datelivr"></div>
+              <div class="ofg1" style="grid-column:1/-1"><label class="ofl">📦 Lignes de commande — une par appareil (n° de commande et n° de suivi propres)</label><div id="fl-livs"></div></div>
               <div style="font-size:11px;color:var(--t3);background:var(--navy3);border:1px solid var(--bd);border-radius:var(--rs);padding:8px 12px;line-height:1.5">⚠️ Vérifiez que le téléphone du contact correspond bien au pays de livraison — sinon le facteur local ne peut pas le joindre.</div>
             </div>
           </div>
@@ -2866,7 +2867,7 @@ function applyParams(){
 var GAS_URL='',CODE='',TOKEN='',USER=null,OC=[],USERS=[],CFG={referents:[],suiveurs:[]},PARTNER_ID='',EID=null;
 // Mode "voir session d'un référent" — null = vue normale admin
 var VIEW_AS_TAG=null, VIEW_AS_NOM=null;
-var APP_VERSION='v4.11 · 31/12';
+var APP_VERSION='v4.12 · 31/12';
 function PARTNER_NOM(){return USER?USER.nom:'';}
 function ROLE(){return USER?USER.role:'';}
 // ── v3.28 — Super-admin & droits par rôle ──────────────────────────
@@ -6528,6 +6529,8 @@ function oEdit(id,focus){
   oTEQ();
   document.querySelectorAll('#opg .oprd').forEach(function(p){var cb=p.querySelector('input');cb.checked=(c.produits||[]).indexOf(cb.value)>=0;p.classList.toggle('on',cb.checked);});
   FORM_COMPTES=JSON.parse(JSON.stringify(c.comptes||[]));oCompteRender();
+  var flv=document.getElementById('fl-livs');if(flv){var autres=[];(c.comptes||[]).forEach(function(k){(k.produits||[]).forEach(function(p){autres.push(p);});});   // les appareils des autres n° de distributeur ont leurs lignes dans leur compte
+    flv.innerHTML=livEditorHtml(livRowsDe({livraisons:c.livraisons,produits:(c.produits||[]).filter(function(p){return autres.indexOf(p)<0;})}));}
   oSw('nouvelle',4);document.getElementById('ocont').scrollTop=0;
   var nm=resMark(c,focus&&focus!=='first'?focus:(focus==='first'?(resManqueX(c).filter(function(x){return x.id&&x.id.charAt(0)!=='@';})[0]||{}).id:''));
   if(nm)oT('✍️ '+nm+' champ'+(nm>1?'s':'')+' à compléter — surligné'+(nm>1?'s':'')+' en rouge','i');
@@ -6550,6 +6553,7 @@ function oReset(){
   oTEQ();
   document.querySelectorAll('#opg .oprd').forEach(function(p){p.classList.remove('on');p.querySelector('input').checked=false;});
   FORM_COMPTES=[];oCompteRender();
+  var flv0=document.getElementById('fl-livs');if(flv0)flv0.innerHTML=livEditorHtml([]);
   document.getElementById('offttl').textContent='Nouveau contact';
   document.getElementById('obtn-save').textContent='Enregistrer la fiche';
 }
@@ -6597,9 +6601,11 @@ function oSave(){
     estPartenaire:document.getElementById('fe-partenaire').checked,sponsor:eaNorm(document.getElementById('fe-sponsor').value),placement:eaNorm(document.getElementById('fe-placement').value),cote:document.getElementById('fe-cote').value,generation:document.getElementById('fe-gen').value,rang:document.getElementById('fe-rang').value,
     notes:document.getElementById('fc-notes').value,
     comptes:isRef?undefined:oCompteCollect(),
+    livraisons:livCollect(document.getElementById('fl-livs'))||undefined,
     referentId:PARTNER_ID,referentNom:PARTNER_NOM()
   };
   data.suiviPar=data.suivis.join(', ');if(data.comptes===undefined)delete data.comptes;
+  if(data.livraisons===undefined)delete data.livraisons;else{var tk0=data.tracking||'';data.tracking='';livSync(data);var tl=(data.tracking?data.tracking.split(' / '):[]);tk0.split(' / ').forEach(function(x){x=x.trim();if(x&&tl.indexOf(x)<0)tl.push(x);});data.tracking=tl.join(' / ');}
   if(!EID)data.createdBy=PARTNER_NOM();
   var prevC=EID?OC.find(function(x){return x.id===EID;}):null;
   var payNew=flPayRead(prevC&&prevC.paiement),payChg=payNew&&payNew!==(prevC&&prevC.paiement);if(payNew)data.paiement=payNew;
@@ -7414,7 +7420,7 @@ function oImpGo(){
       delete item._idMode;
       Object.keys(item).forEach(function(k){
         if(IMP_SKIP[k]||item[k]==null||item[k]==='')return;
-        if(k==='livraisons'){if(JSON.stringify(existing[k]||[])!==JSON.stringify(item[k])){existing[k]=item[k];adds.push(IMP_FLBL[k]);}return;}
+        if(k==='livraisons'){var mg=livMerge(existing[k],item[k]);if(JSON.stringify(existing[k]||[])!==JSON.stringify(mg)){existing[k]=mg;livSync(existing);adds.push(IMP_FLBL[k]);}return;}
         if(k==='notes'){
           if(item.numCommande&&String(existing.notes||'').indexOf(item.numCommande)>=0)return;
           existing.notes=(existing.notes?existing.notes+'\n\n':'')+item.notes;adds.push('notes');return;
@@ -11855,6 +11861,7 @@ function canalCode(c){var v=String((c&&c.canal)||'').toLowerCase();if(v.indexOf(
 // Nom d'appareil OlyLife (« Olylife THZ Tera-P90+ ») → entrée du catalogue
 function prodFromName(s){
   s=String(s||'');if(!s)return'';
+  if(/\bg1[-\s]?max\b/i.test(s))return PRODUCTS[5];if(/\bg[-\s]?one\b/i.test(s)||/galaxy/i.test(s))return PRODUCTS[6];   // v4.12 — « Eye Massager G1-Max »
   if(/p90\s*\+|p90plus|HCA002A/i.test(s))return PRODUCTS.find(function(P){return/p90\+/i.test(P);})||'Tera-P90+ (PEMF/Terahertz)';
   var flat=s.toLowerCase().replace(/[\s\-+]/g,'');
   return PRODUCTS.find(function(P){if(/p90/i.test(P))return false;var w=P.toLowerCase().split('(')[0].replace(/[\s\-+]/g,'');return w.length>=4&&flat.indexOf(w)>=0;})||'';
@@ -11890,9 +11897,39 @@ function delivApply(LR,trk,prods,setCar,setDate){
   LR.forEach(function(r){(r.tracking?r.tracking.split(' / '):[]).forEach(function(t){if(trk.indexOf(t)<0)trk.push(t);});if(r.transporteur&&cars.indexOf(r.transporteur)<0)cars.push(r.transporteur);if(r.date)dts.push(r.date);if(r.produit&&prods.indexOf(r.produit)<0)prods.push(r.produit);});
   if(cars.length)setCar(cars.join(' / '));if(dts.length)setDate(dts.sort()[dts.length-1]);
 }
+// v4.12 — chaque appareil a sa ligne de commande (n° « commande-1 », « commande-2 »…), son transporteur et son n° de suivi,
+// dans le compte principal comme dans chaque autre n° de distributeur de la fiche
+function livRowsDe(o){var L=(o.livraisons||[]).map(function(r){return Object.assign({},r);});
+  (o.produits||[]).forEach(function(p){if(!L.some(function(r){return r.produit===p;}))L.push({doc:'',produit:p,transporteur:'',tracking:'',date:''});});return L;}
+function livMerge(a,b){var L=(a||[]).map(function(r){return Object.assign({},r);});
+  (b||[]).forEach(function(r){var x=L.find(function(y){return r.doc&&y.doc===r.doc;})||L.find(function(y){return!y.doc&&r.produit&&y.produit===r.produit;});
+    if(!x){L.push(Object.assign({},r));return;}['doc','produit','transporteur','date'].forEach(function(f){if(r[f]&&!x[f])x[f]=r[f];});if(r.tracking&&r.tracking!==x.tracking)x.tracking=r.tracking;});return L;}
+var LIV_COLS='display:grid;grid-template-columns:1.5fr 1.2fr .8fr 1.3fr 1fr auto;gap:6px;align-items:center';
+function livLigneHtml(r){r=r||{};var opt=PRODUCTS.concat(r.produit&&PRODUCTS.indexOf(r.produit)<0?[r.produit]:[]);
+  return'<div class="liv-l" style="'+LIV_COLS+';margin-bottom:6px">'
+    +'<input class="ofc" data-l="doc" placeholder="N° de commande (…-1)" value="'+esc(r.doc||'')+'">'
+    +'<select class="ofc" data-l="produit"><option value="">— appareil —</option>'+opt.map(function(P){return'<option value="'+esc(P)+'"'+(P===r.produit?' selected':'')+'>'+esc(String(P).replace(/\s*\(.*\)$/,''))+'</option>';}).join('')+'</select>'
+    +'<input class="ofc" data-l="transporteur" list="carrier-list" placeholder="DHL" value="'+esc(r.transporteur||'')+'">'
+    +'<input class="ofc" data-l="tracking" placeholder="N° de suivi" value="'+esc(r.tracking||'')+'">'
+    +'<input class="ofc" type="date" data-l="date" title="Date d\'expédition" value="'+esc(r.date||'')+'">'
+    +'<button type="button" class="ob bgh bsm" title="Retirer cette ligne" onclick="this.parentNode.remove()">✕</button></div>';}
+function livAjout(btn){var d=document.createElement('div');d.innerHTML=livLigneHtml({});btn.previousElementSibling.appendChild(d.firstChild);}
+function livEditorHtml(L){return'<div class="liv-ed"><div style="'+LIV_COLS+';font-size:10.5px;color:var(--t3);font-weight:700;margin-bottom:3px"><span>N° DE COMMANDE</span><span>APPAREIL</span><span>TRANSPORTEUR</span><span>N° DE SUIVI</span><span>EXPÉDIÉ LE</span><span></span></div><div class="liv-ls">'+(L&&L.length?L:[{}]).map(livLigneHtml).join('')+'</div>'
+  +'<button type="button" class="ob bgh bsm" onclick="livAjout(this)">➕ Ajouter une ligne</button></div>';}
+function livCollect(box){if(!box)return null;var out=[];box.querySelectorAll('.liv-l').forEach(function(l){var r={};l.querySelectorAll('[data-l]').forEach(function(el){r[el.getAttribute('data-l')]=String(el.value||'').trim();});
+  if(r.tracking)r.tracking=trkClean(r.tracking)||r.tracking;if(r.doc||r.tracking||r.date)out.push(r);});return out;}
+// le champ « tracking » reste la liste de tous les n° de suivi (messages, étapes et rappels s'en servent)
+function livSync(o){var L=o.livraisons||[];if(!L.length)return o;var tk=[],car=[];
+  L.forEach(function(r){(r.tracking?r.tracking.split(' / '):[]).forEach(function(x){if(tk.indexOf(x)<0)tk.push(x);});if(r.transporteur&&car.indexOf(r.transporteur)<0)car.push(r.transporteur);if(r.produit&&o.produits&&o.produits.indexOf(r.produit)<0)o.produits.push(r.produit);});
+  if(tk.length)o.tracking=tk.join(' / ');if(car.length&&!o.transporteur)o.transporteur=car.join(' / ');
+  if(!o.numCommande){var d=(L.find(function(r){return/-\d+$/.test(r.doc||'');})||{}).doc;if(d)o.numCommande=d.replace(/-\d+$/,'');}return o;}
 function livHtml(c){
-  var L=c.livraisons||[];if(L.length<2)return'';
-  return L.map(function(r){var u=trackingUrl(r.transporteur,r.tracking);return'<div style="font-size:12px;line-height:1.6">📦 <b>'+esc((r.produit||'').split('(')[0].trim()||r.doc)+'</b> · '+(r.tracking?esc(r.transporteur||'')+' '+(u?'<a href="'+u+'" target="_blank" rel="noopener" style="color:var(--aqua)">'+esc(r.tracking)+' ↗</a>':esc(r.tracking))+(r.date?' · expédié le '+fD(r.date):''):'<span style="color:var(--t3)">pas encore expédié</span>')+'</div>';}).join('');
+  var autres=[];if(!c._ck)(c.comptes||[]).forEach(function(k){(k.produits||[]).forEach(function(p){autres.push(p);});});
+  var L=livRowsDe({livraisons:c.livraisons,produits:(c.produits||[]).filter(function(p){return autres.indexOf(p)<0;})});if(L.length<2&&!L.some(function(r){return/-\d+$/.test(r.doc||'');}))return'';
+  return L.map(function(r){var nm=esc((r.produit||'').split('(')[0].trim()||'Colis'),dc=r.doc?' <span style="color:var(--t3)">· n° '+esc(r.doc)+'</span>':'';
+    if(!r.doc&&!r.tracking)return'<div style="font-size:12px;line-height:1.6">📦 <b>'+nm+'</b> · <span style="color:var(--gold)">n° de commande et de suivi à compléter</span></div>';
+    var u=trackingUrl(r.transporteur,r.tracking);
+    return'<div style="font-size:12px;line-height:1.6">📦 <b>'+nm+'</b>'+dc+' · '+(r.tracking?esc(r.transporteur||'')+' '+(u?'<a href="'+u+'" target="_blank" rel="noopener" style="color:var(--aqua)">'+esc(r.tracking)+' ↗</a>':esc(r.tracking))+(r.date?' · expédié le '+fD(r.date):''):'<span style="color:var(--t3)">pas encore expédié</span>')+'</div>';}).join('');
 }
 function suiviTxt(c){
   var L=c.livraisons||[];
@@ -12222,7 +12259,7 @@ function oCompteRender(){
     return'<div class="cpt-box" data-i="'+i+'"><div class="cpt-hd"><b>'+(i+2)+'ᵉ compte</b>'+(k.memberIdOlyLife?' <span style="color:var(--t3)">· '+esc(k.memberIdOlyLife)+'</span>':'')+'<button type="button" class="ob bgh bsm" onclick="oCompteMerge('+i+')" title="Ce n\'est pas un 2e compte : verser ses informations dans le compte principal et le retirer">⬆️ Fusionner</button> <button type="button" class="ob bgh bsm" onclick="oCompteSwap('+i+')" title="Ce compte devient le principal ; l\'actuel principal prend sa place ici">↔ Principal</button> <button type="button" class="ob bgh bsm" onclick="oCompteDel('+i+')">🗑 Retirer</button></div><div class="ofg">'
       +CPT_FIELDS.map(function(f){
         if(f[0]==='produit'){var kp=k.produits||[],L=PRODUCTS.concat(kp.filter(function(p){return PRODUCTS.indexOf(p)<0;}));   // v4.10 — plusieurs appareils sous un même n° de distributeur
-          return'<div class="ofg1" style="grid-column:1/-1"><label class="ofl">Appareil(s) de ce compte</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+L.map(function(P){var on=kp.indexOf(P)>=0;return'<label class="cpt-prod" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1.5px solid '+(on?'var(--g,#126A3C)':'var(--bd)')+';background:'+(on?'rgba(18,106,60,.08)':'transparent')+';font-size:12.5px;cursor:pointer"><input type="checkbox" value="'+esc(P)+'"'+(on?' checked':'')+' onchange="this.parentNode.style.borderColor=this.checked?\'var(--g,#126A3C)\':\'var(--bd)\';this.parentNode.style.background=this.checked?\'rgba(18,106,60,.08)\':\'transparent\'">'+esc(String(P).replace(/\s*\(.*\)$/,''))+'</label>';}).join('')+'</div></div>';}
+          return'<div class="ofg1" style="grid-column:1/-1"><label class="ofl">📦 Lignes de commande de ce compte — une par appareil</label><div class="cpt-livs">'+livEditorHtml(livRowsDe(k))+'</div></div><div class="ofg1" style="grid-column:1/-1"><label class="ofl">Appareil(s) de ce compte</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+L.map(function(P){var on=kp.indexOf(P)>=0;return'<label class="cpt-prod" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1.5px solid '+(on?'var(--g,#126A3C)':'var(--bd)')+';background:'+(on?'rgba(18,106,60,.08)':'transparent')+';font-size:12.5px;cursor:pointer"><input type="checkbox" value="'+esc(P)+'"'+(on?' checked':'')+' onchange="this.parentNode.style.borderColor=this.checked?\'var(--g,#126A3C)\':\'var(--bd)\';this.parentNode.style.background=this.checked?\'rgba(18,106,60,.08)\':\'transparent\'">'+esc(String(P).replace(/\s*\(.*\)$/,''))+'</label>';}).join('')+'</div></div>';}
         var v=f[0]==='installConfirm'?(k.installConfirm?'Oui':''):(k[f[0]]||''),inp;
         if(f[2]==='select'){var o=f[0]==='cote'?['','Gauche','Droite']:f[0]==='installConfirm'?['','Oui']:['','P1 - Starter','P2 - Builder','P3 - Leader','P4 - Supervisor','P5 - Pioneer'];
           inp='<select class="ofc" data-f="'+f[0]+'">'+o.map(function(x){return'<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+(x||(f[0]==='cote'?'—':f[0]==='installConfirm'?'Non':'Aucun rang'))+'</option>';}).join('')+'</select>';}
@@ -12235,9 +12272,11 @@ function oCompteCollect(){
   document.querySelectorAll('#fo-comptes .cpt-box').forEach(function(b){
     var k=FORM_COMPTES[+b.getAttribute('data-i')];if(!k)return;
     k.produits=[].slice.call(b.querySelectorAll('.cpt-prod input:checked')).map(function(i){return i.value;});
+    var lv=livCollect(b.querySelector('.cpt-livs'));if(lv){k.livraisons=lv;}
     b.querySelectorAll('[data-f]').forEach(function(el){var f=el.getAttribute('data-f'),v=el.value.trim();
       if(f==='produit')return;else if(f==='memberIdOlyLife')k[f]=v.toUpperCase();else if(f==='installConfirm')k[f]=v==='Oui';else if(f==='sponsor'||f==='placement')k[f]=eaNorm(v);else if(f==='email')k[f]=v.toLowerCase().trim();else k[f]=v;});
   });
+  FORM_COMPTES.forEach(function(k){if(k.livraisons&&k.livraisons.length)livSync(k);});
   return FORM_COMPTES.filter(function(k){return k.memberIdOlyLife||k.numCommande||k.tracking||(k.produits&&k.produits.length);});
 }
 function oCompteAdd(){oCompteCollect();FORM_COMPTES.push({id:'k_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),produits:[]});oCompteRender();}
@@ -12248,6 +12287,7 @@ function oCompteSwap(i){
   Object.keys(ids).forEach(function(f){var el=document.getElementById(ids[f]);if(!el)return;var mv=el.value,kv=k[f]||'';el.value=kv;k[f]=mv;});
   var kp=(k.produits||[]).slice(),mp=[];document.querySelectorAll('#opg .oprd').forEach(function(p){var cb=p.querySelector('input');if(cb.checked)mp.push(cb.value);cb.checked=kp.indexOf(cb.value)>=0;p.classList.toggle('on',cb.checked);});
   k.produits=mp;
+  var flv=document.getElementById('fl-livs'),ml=livCollect(flv)||[];if(flv)flv.innerHTML=livEditorHtml(livRowsDe({livraisons:k.livraisons,produits:kp}));k.livraisons=ml;
   oCompteRender();oT('↔ Comptes échangés — vérifiez puis enregistrez','s');
 }
 // v3.51 — ce bloc n'était pas un vrai 2e compte (même commande importée deux fois) : on verse ses informations dans le compte principal
@@ -12263,6 +12303,7 @@ function oCompteMerge(i){
   Object.keys(ids).forEach(function(f){var el=document.getElementById(ids[f]);if(!el)return;var kv=String(k[f]||'').trim();if(kv)el.value=kv;});
   document.querySelectorAll('#opg .oprd').forEach(function(pz){var cb=pz.querySelector('input');if(prods.indexOf(cb.value)>=0&&!cb.checked){cb.checked=true;pz.classList.add('on');}});
   if(k.installConfirm){var ic=document.getElementById('fl-install');if(ic&&!ic.checked)ic.checked=true;}
+  var flv=document.getElementById('fl-livs');if(flv&&(k.livraisons||[]).length)flv.innerHTML=livEditorHtml(livMerge(livCollect(flv)||[],k.livraisons));
   FORM_COMPTES.splice(i,1);oCompteRender();oT('⬆️ Compte fusionné avec le principal — vérifiez puis enregistrez','s');
 }
 function oCompteDel(i){oCompteCollect();var k=FORM_COMPTES[i];if(k&&(k.memberIdOlyLife||k.numCommande)&&!confirm('Retirer le compte '+(k.memberIdOlyLife||k.numCommande)+' de cette fiche ?'))return;FORM_COMPTES.splice(i,1);oCompteRender();}
@@ -12288,10 +12329,12 @@ function impApplyCompte(item,ex,route,adds){
   if(route.isNew){k={id:'k_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),produits:[]};ex.comptes=ex.comptes||[];ex.comptes.push(k);adds.push('autre compte OlyLife '+item.memberIdOlyLife);}
   CPT_IMPORT_KEYS.forEach(function(f){
     var v=item[f];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;
+    if(f==='livraisons'){k.livraisons=livMerge(k.livraisons,v);delete item[f];return;}
     if(!k[f]||(IMP_FORCE[f]&&String(k[f])!==String(v))){if(!route.isNew)adds.push((IMP_FLBL[f]||f)+' ('+item.memberIdOlyLife+')');k[f]=v;}
     delete item[f];
   });
   (item.produits||[]).forEach(function(p){if(k.produits.indexOf(p)<0)k.produits.push(p);});
+  livSync(k);
   if(item.montantUSD){ex.achatsUSD=(+ex.achatsUSD||0)+(+item.montantUSD||0);adds.push('achats cumulés');}
   delete item.montantUSD;delete item.achatsUSD;
 }
